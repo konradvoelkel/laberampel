@@ -46,10 +46,17 @@ PYTHONPATH=src python3.11 -m pytest tests/ -v
       frame-for-frame. Currently only *believed* equivalent by careful source-reading; an
       instrumented Android test emitting reference values would close this gap and is worth doing
       before quoting any benchmark numbers in a report.
-- [ ] Labeled multi-speaker test data (see `DEVELOPMENT_PLAN.md` §3.2: public corpora like AMI
-      Meeting Corpus / VoxConverse plus self-recorded pilot sessions) — not yet sourced. Needs a
-      licensing/access check before downloading anything, and self-recorded sessions need explicit
-      consent from everyone recorded, per the project's own privacy stance.
+- [x] Labeled multi-speaker test data — small AMI Corpus pilot pulled (3 meetings, 2 mic
+      conditions each, CC BY 4.0, ~300MB, not committed to git). See `data/ami/PROVENANCE.md` for
+      exact sourcing/checksums and `scripts/fetch_ami_pilot.sh` to re-fetch it. VoxConverse and
+      CHiME-6 were considered too (licensing checked, both usable) but not pulled yet; self-
+      recorded pilot sessions still need this project's own consent process, separate from AMI's.
+- [ ] Convert AMI's NXT-XML segment annotations (`data/ami/annotations/extracted/segments/`) into
+      a simpler timestamp format (RTTM or similar) usable by a scoring script — not done yet, the
+      raw ground truth is downloaded but not yet parsed into anything the harness can score
+      against.
 - [ ] DER (Diarization Error Rate) / aggregate-proportion-error scoring script — not started; this
       harness only exercises the VAD stage so far, not full diarization (no embedding/clustering
-      model chosen yet, see `DEVELOPMENT_PLAN.md` §3.1).
+      model chosen yet, see `DEVELOPMENT_PLAN.md` §3.1). Running the VAD port against the AMI
+      pilot audio and comparing to the segment ground truth (once converted) is the next concrete
+      step.

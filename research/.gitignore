@@ -2,3 +2,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# Downloaded corpora: large binary data doesn't belong in git. PROVENANCE.md + checksums +
+# fetch_*.sh scripts under data/ are tracked (see each corpus's PROVENANCE.md) so the exact
+# same bytes can be re-obtained without depending on this checkout.
+data/**/audio/
+data/**/annotations/*.zip
+data/**/annotations/extracted/
+

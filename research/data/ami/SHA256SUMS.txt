@@ -1,0 +1,7 @@
+38887e3bf7b597fe348f3818e9fc9844d7a1e15382aab52e5316dc3228fb6c1d  data/ami/audio/ES2002a.Array1-01.wav
+9c76866990fcc8b84006dc32d273ad99df439090b748ebe72103bb78c3216ee7  data/ami/audio/ES2002a.Mix-Headset.wav
+d6d0732cba33a59397954da72ec7c5c3eeaa9f05cdf5c872aedacdc3b13ff83d  data/ami/audio/IS1000a.Array1-01.wav
+25c9a48237c1f23bc419702f89234467a1b9efedbac16d9673f52d6a8c1c6a57  data/ami/audio/IS1000a.Mix-Headset.wav
+46f81fb403e40a98c1b694c842404c0db24f3a6c67397b247faf0d3f42cf9163  data/ami/audio/TS3003a.Array1-01.wav
+b6ce59ff735c234afdd94b13744aa26f6785af746170543fd03b33160e920a6d  data/ami/audio/TS3003a.Mix-Headset.wav
+b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d  data/ami/annotations/ami_public_manual_1.6.2.zip
