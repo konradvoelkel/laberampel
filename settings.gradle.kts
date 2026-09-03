@@ -16,6 +16,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // JitPack: source for com.github.gkonovalov.android-vad (Silero VAD), see
+        // DEVELOPMENT_PLAN.md §4 Phase 1 / §7 for why this specific dependency was chosen.
+        maven { url = uri("https://jitpack.io") }
     }
 }
 

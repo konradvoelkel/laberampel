@@ -15,6 +15,10 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.konovalov.vad.silero.VadSilero
+import com.konovalov.vad.silero.config.FrameSize
+import com.konovalov.vad.silero.config.Mode
+import com.konovalov.vad.silero.config.SampleRate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,17 +27,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.log10
 
 /**
  * Continuous, lifecycle-safe capture backbone (Phase 1 of DEVELOPMENT_PLAN.md §4).
  *
  * Runs as a foreground service so it survives backgrounding/screen-off, per Android's
  * requirement for any sustained microphone use. Audio is read into a small bounded
- * [AudioRingBuffer] — never a file — and gated through a placeholder energy-based speech/silence
- * detector (candidate A from §3.1: cheap, but explicitly *not* sufficient for real diarization).
- * Replacing this with an actual VAD algorithm (WebRTC/Silero, per §4 Phase 1) is a separate,
- * deliberate step — see the decision log for why it wasn't bundled into this pass.
+ * [AudioRingBuffer] — never a file — and gated by Silero VAD (a real neural VAD, not the
+ * energy-heuristic placeholder this replaced) for the live speech/silence indicator.
  */
 class AudioCaptureService : Service() {
 
@@ -86,23 +87,28 @@ class AudioCaptureService : Service() {
     }
 
     private fun startCapture() {
-        val bufferSize = AudioRecord.getMinBufferSize(
+        // Silero VAD only accepts fixed frame sizes per sample rate (512/1024/1536 @ 16kHz) —
+        // the AudioRecord internal buffer just needs to be at least the platform minimum, sized
+        // up a bit so reads keep pace without underrunning.
+        val minBufferSizeBytes = AudioRecord.getMinBufferSize(
             SAMPLE_RATE_HZ,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
         )
-        if (bufferSize <= 0) {
-            Log.e(TAG, "AudioRecord.getMinBufferSize failed ($bufferSize); not starting capture")
+        if (minBufferSizeBytes <= 0) {
+            Log.e(TAG, "AudioRecord.getMinBufferSize failed ($minBufferSizeBytes); not starting capture")
             stopSelf()
             return
         }
+        val frameSize = FrameSize.FRAME_SIZE_512
+        val recordBufferSizeBytes = maxOf(minBufferSizeBytes, frameSize.value * BYTES_PER_SAMPLE * 4)
 
         // VOICE_RECOGNITION (falling back to MIC if unsupported) rather than plain MIC: it
         // typically disables AGC/noise suppression, which matters for consistent loudness
         // features and, later, embeddings — see STATUS.md "Notable issues".
-        val record = createAudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, bufferSize)
+        val record = createAudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, recordBufferSizeBytes)
             ?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
-            ?: createAudioRecord(MediaRecorder.AudioSource.MIC, bufferSize)
+            ?: createAudioRecord(MediaRecorder.AudioSource.MIC, recordBufferSizeBytes)
 
         if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
             Log.e(TAG, "Failed to initialize AudioRecord on any source")
@@ -112,36 +118,34 @@ class AudioCaptureService : Service() {
         audioRecord = record
         ringBuffer = AudioRingBuffer(SAMPLE_RATE_HZ * RING_BUFFER_SECONDS)
 
+        val vad = VadSilero(
+            applicationContext,
+            SampleRate.SAMPLE_RATE_16K,
+            frameSize,
+            Mode.NORMAL,
+            speechDurationMs = SPEECH_DURATION_MS,
+            silenceDurationMs = SILENCE_DURATION_MS,
+        )
+
         record.startRecording()
 
-        var consecutiveSpeechChunks = 0
-        var consecutiveSilenceChunks = 0
-
         captureJob = serviceScope.launch {
-            val audioData = ShortArray(bufferSize)
+            val frame = ShortArray(frameSize.value)
             try {
                 while (isActive) {
-                    val readSize = record.read(audioData, 0, audioData.size)
+                    val readSize = record.read(frame, 0, frame.size)
                     if (readSize > 0) {
-                        ringBuffer?.write(audioData, readSize)
-                        val loudnessDb = calculateLoudnessDb(audioData, readSize)
-                        if (loudnessDb >= SPEECH_THRESHOLD_DB) {
-                            consecutiveSpeechChunks++
-                            consecutiveSilenceChunks = 0
-                        } else {
-                            consecutiveSilenceChunks++
-                            consecutiveSpeechChunks = 0
-                        }
-                        if (consecutiveSpeechChunks >= HYSTERESIS_CHUNKS) {
-                            _isSpeechDetected.value = true
-                        } else if (consecutiveSilenceChunks >= HYSTERESIS_CHUNKS) {
-                            _isSpeechDetected.value = false
-                        }
+                        ringBuffer?.write(frame, readSize)
+                    }
+                    // Only a full frame matches the shape Silero's model expects.
+                    if (readSize == frame.size) {
+                        _isSpeechDetected.value = vad.isSpeech(frame)
                     }
                 }
             } finally {
                 record.stop()
                 record.release()
+                vad.close()
             }
         }
     }
@@ -168,15 +172,6 @@ class AudioCaptureService : Service() {
         audioRecord = null
         ringBuffer = null
         _isSpeechDetected.value = false
-    }
-
-    private fun calculateLoudnessDb(samples: ShortArray, length: Int): Double {
-        var sum = 0L
-        for (i in 0 until length) {
-            val s = samples[i].toLong()
-            sum += s * s
-        }
-        return 10 * log10(sum.toDouble() / length)
     }
 
     private fun buildNotification(): Notification {
@@ -213,12 +208,14 @@ class AudioCaptureService : Service() {
         private const val NOTIFICATION_ID = 1
         const val ACTION_STOP = "com.example.laberampel.action.STOP"
 
-        private const val SAMPLE_RATE_HZ = 44100
+        // Silero VAD requires 16kHz mono 16-bit PCM input (also what Phase 2's embedding models
+        // are likely to want — see DEVELOPMENT_PLAN.md §3.1), not the 44.1kHz used previously.
+        private const val SAMPLE_RATE_HZ = 16000
+        private const val BYTES_PER_SAMPLE = 2
         private const val RING_BUFFER_SECONDS = 2
 
-        // Placeholder energy gate (candidate A, §3.1) — not real VAD, just enough to prove the
-        // continuous-capture backbone and give live "is anyone talking" feedback in Phase 1.
-        private const val SPEECH_THRESHOLD_DB = 45.0
-        private const val HYSTERESIS_CHUNKS = 3
+        // README-recommended Silero VAD parameters.
+        private const val SPEECH_DURATION_MS = 50
+        private const val SILENCE_DURATION_MS = 300
     }
 }

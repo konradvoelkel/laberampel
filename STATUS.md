@@ -24,6 +24,14 @@ _Last reviewed: 2026-09-03. This file documents where the project actually stand
 > `DEVELOPMENT_PLAN.md` §4 Phase 1 for current state, including what's still a placeholder (the
 > energy gate stands in for a real VAD library, a deliberately deferred decision).
 
+> **Update, same day (fourth pass):** the RMS energy-heuristic placeholder mentioned just above has
+> been replaced with real Silero VAD (`com.github.gkonovalov.android-vad:silero`, via JitPack,
+> pinned to v2.0.6 for Kotlin-metadata compatibility with this project's Kotlin 1.9.0 — see
+> `DEVELOPMENT_PLAN.md` §4 Phase 1 for why that specific version). Capture is now 16kHz (was
+> 44.1kHz) to match what Silero VAD requires. Build and unit tests still pass under JDK 17; still
+> not run on a device. Debug APK is now ~72MB (mostly unstripped `onnxruntime-android` native libs
+> for all 4 ABIs) — expected to shrink a lot in a proper release build, not yet configured.
+
 ## Goal (from project brief)
 
 An Android app (Kotlin) that records audio and processes it **locally, in real time**, to distinguish speakers and track their speaking time — without permanently storing any audio or transcript. Intended for debate moderators or families ("who talked how much"), inspired by "Lärmampel" (noise-light) devices. On-device processing speed is a known open question, so multiple technical approaches need to be evaluated.
