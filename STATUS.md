@@ -2,7 +2,17 @@
 
 _Last reviewed: 2026-09-03. This file documents where the project actually stands, based on the code in this repository — not on what's planned or discussed elsewhere. See `DEVELOPMENT_PLAN.md` for where it's headed._
 
-> **Update, same day:** the two code issues flagged below under "Notable issues" (incomplete permission flow, leak-prone recording thread) have been fixed as Phase 0 work — see `DEVELOPMENT_PLAN.md` §4 Phase 0. The rest of this document otherwise still describes the pre-Phase-0 state accurately: still a one-shot 5-second loudness probe, still no diarization, still no git history until `git init` is run locally.
+> **Update, same day (second pass, with real SDK + shell access):** the two code issues flagged
+> below under "Notable issues" (incomplete permission flow, leak-prone recording thread) were fixed
+> as Phase 0 work in a prior session — see `DEVELOPMENT_PLAN.md` §4 Phase 0. Since then: `git init`
+> has been run and the working tree committed (two commits: initial baseline, then moving
+> `android-ci.yml` from `ci/` to `.github/workflows/`). The build has been verified for the first
+> time — `./gradlew testDebugUnitTest assembleDebug` succeeds — but only under JDK 17
+> (`/usr/lib/jvm/java-1.17.0-openjdk-amd64`); the system default JDK on this machine is 25, which
+> Gradle 8.4/AGP 8.3.0 cannot run under (`JAVA_HOME` must be set explicitly, or an Android
+> Studio–managed JBR used, until the Gradle/AGP version bump below happens). The rest of this
+> document otherwise still describes the pre-Phase-0 state accurately: still a one-shot 5-second
+> loudness probe, still no diarization.
 
 ## Goal (from project brief)
 
@@ -46,14 +56,22 @@ That's the entire feature set: a one-shot, timed loudness logger. There is no sp
 
 ## Project hygiene
 
-- **No git repository.** `.gitignore` exists (225 bytes, standard Android Studio content) but there's no `.git` folder — the project isn't version-controlled or backed up via git at all.
-- No README, no design notes, no architecture doc, and no reference to "prior work" on diarization/VAD approaches anywhere in this folder — if that research exists, it's stored somewhere outside this project directory.
+- **Git repository now initialized** (was not, for the ~2.5 years the project sat untouched). Two
+  commits so far: the initial baseline import, and moving `android-ci.yml` into
+  `.github/workflows/`. No remote configured yet.
+- No README, no design notes beyond `DEVELOPMENT_PLAN.md`, and no reference to "prior work" on
+  diarization/VAD approaches anywhere in this folder — if that research exists, it's stored
+  somewhere outside this project directory.
 - `local.properties` (machine-specific SDK path) is present and correctly untracked-by-convention.
+- CI workflow lives at `.github/workflows/android-ci.yml` and targets JDK 17 — matches what's
+  actually needed to build (see above).
 
 ## Suggested next steps
 
-1. **Initialize git** and make an initial commit so the current (minimal) state is preserved and future work is tracked.
-2. **Decide and document the diarization/VAD approach(es) to evaluate** — this is explicitly called out as an open question in the project brief and nothing has been chosen or benchmarked yet. Candidates worth comparing for on-device speed: energy/pitch-based heuristics, WebRTC VAD + simple speaker clustering (e.g. MFCC + online clustering), vs. a lightweight on-device embedding model (e.g. TFLite speaker-embedding net) with cosine-distance clustering.
-3. **Replace the one-shot 5-second recorder** with a continuous, lifecycle-safe recording pipeline (foreground service or coroutine-based), with explicit start/stop and a running session concept.
-4. **Add a results UI** — even a minimal per-speaker time bar — since currently nothing is visible to the user besides the record button.
-5. **Fix the permission flow** to handle denial and re-request properly.
+1. ~~Initialize git~~ — done.
+2. **Decide the AGP/Kotlin/compileSdk version bump** (pinned to AGP 8.3.0 / Kotlin 1.9.0 /
+   compileSdk 34 since March 2024) — via Android Studio's AGP Upgrade Assistant, now that the build
+   is verifiable. Not yet done.
+3. **Decide and document the diarization/VAD approach(es) to evaluate** — this is explicitly called out as an open question in the project brief and nothing has been chosen or benchmarked yet. Candidates worth comparing for on-device speed: energy/pitch-based heuristics, WebRTC VAD + simple speaker clustering (e.g. MFCC + online clustering), vs. a lightweight on-device embedding model (e.g. TFLite speaker-embedding net) with cosine-distance clustering.
+4. **Replace the one-shot 5-second recorder** with a continuous, lifecycle-safe recording pipeline (foreground service or coroutine-based), with explicit start/stop and a running session concept.
+5. **Add a results UI** — even a minimal per-speaker time bar — since currently nothing is visible to the user besides the record button.
