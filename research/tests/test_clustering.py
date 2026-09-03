@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from laberampel_research.clustering import OnlineClusterer
+from laberampel_research.clustering import OnlineClusterer, merge_similar_clusters
 
 
 def test_first_segment_creates_cluster_zero():
@@ -46,3 +46,35 @@ def test_centroid_updates_as_running_mean():
     # A vector closer to the running mean of cluster 0 than to cluster 1 should rejoin cluster 0.
     idx = clusterer.assign(np.array([0.9, 0.1]))
     assert idx == 0
+
+
+def test_merge_similar_clusters_merges_near_duplicates():
+    centroids = [
+        np.array([1.0, 0.0]),
+        np.array([0.99, 0.01]),  # near-duplicate of cluster 0
+        np.array([0.0, 1.0]),  # distinct
+    ]
+    mapping = merge_similar_clusters(centroids, merge_threshold=0.95)
+    assert mapping[0] == mapping[1]
+    assert mapping[2] != mapping[0]
+
+
+def test_merge_similar_clusters_no_merge_below_threshold():
+    centroids = [np.array([1.0, 0.0]), np.array([0.0, 1.0])]
+    mapping = merge_similar_clusters(centroids, merge_threshold=0.95)
+    assert mapping[0] != mapping[1]
+
+
+def test_merge_similar_clusters_is_transitive():
+    # 0-1 similar, 1-2 similar, 0-2 less so -- must still end up in one group via chaining.
+    centroids = [
+        np.array([1.0, 0.0, 0.0]),
+        np.array([0.7, 0.7, 0.0]),
+        np.array([0.0, 1.0, 0.0]),
+    ]
+    mapping = merge_similar_clusters(centroids, merge_threshold=0.68)
+    assert len(set(mapping.values())) == 1
+
+
+def test_merge_similar_clusters_empty_input():
+    assert merge_similar_clusters([], merge_threshold=0.9) == {}

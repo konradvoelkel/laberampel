@@ -71,7 +71,16 @@ k2-fsa/sherpa-onnx) is now implemented and scored the same way — see `research
 measured improvement, and the clear better direction of the two. Neither is close to shippable
 yet, and both share the same over-fragmentation pattern (hitting the 6-speaker cap almost
 everywhere), suggesting the online clustering policy itself is a real lever still untried,
-independent of the feature choice.)*
+independent of the feature choice.
+
+Tested a post-hoc cluster-merge pass to address that — see `research/README.md` "Clustering
+policy tuning" for the full writeup, including the same collapse-to-1-cluster trap from
+candidate B's earlier bug re-applied as a caveat here (some raw DER gains are genuine, some are
+degenerate collapse, reported separately). Net: it's a genuine, low-cost improvement for
+candidate B (DER improved on every file checked even after excluding degenerate collapses), but
+a mixed bag for candidate C at the thresholds tried — helped on some files, hurt on others. The
+right clustering policy isn't independent of the feature representation; more tuning (a proper
+per-candidate threshold sweep, and jointly with similarity_threshold) is still open.)*
 
 1. **Build a tiny offline benchmark harness in Python first**, not in the app. The user's own background makes this the natural place to prototype: implement (B), (C), and (D) against a fixed set of short labeled recordings, and compute Diarization Error Rate (DER = (false alarm + missed speech + speaker confusion) / total speech time) plus a simpler "aggregate proportion error" metric that reflects what the app actually needs (how far off is the reported 62/23/15% split from ground truth). This produces a hard accuracy number per approach before any Kotlin/ONNX porting work happens.
 2. **Use a small mix of public and self-recorded audio.** Public meeting-diarization datasets (e.g. AMI Meeting Corpus, VoxConverse) are a reasonable starting point but don't match the target scenario (a single phone mic on a table, close-talking, 2–4 people, possibly children's voices). Record and hand-label a handful of short (~5 minute) pilot sessions in the actual target settings — with the consent of everyone recorded, and delete the raw files once labeled/converted to features, consistent with the project's own privacy stance. This step matters: a model tuned on studio-quality meeting audio can fail badly on a phone mic across a kitchen table.

@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from laberampel_research.clustering import OnlineClusterer
+from laberampel_research.clustering import OnlineClusterer, relabel_with_merge
 from laberampel_research.mfcc import mfcc
 from laberampel_research.vad_pipeline import SAMPLE_RATE, compute_speech_frames, speech_intervals
 
@@ -57,8 +57,14 @@ def diarize(
     model_path: Path,
     similarity_threshold: float,
     max_speakers: int,
+    merge_threshold: float | None = None,
 ) -> list[tuple[str, float, float]]:
-    """Returns hypothesis segments as (speaker_label, start_s, end_s) tuples, sorted by start."""
+    """Returns hypothesis segments as (speaker_label, start_s, end_s) tuples, sorted by start.
+
+    `merge_threshold`, if given, applies a post-hoc consolidation pass (clustering.merge_similar_
+    clusters) over the found cluster centroids before returning -- see research/README.md
+    "Clustering policy tuning" for why this was added (both B and C were over-fragmenting).
+    """
     detected, frames = compute_speech_frames(wav_path, model_path)
     frame_size = frames.shape[1] if frames.size else 0
     intervals = speech_intervals(detected, frame_size or 1, SAMPLE_RATE.value)
@@ -83,4 +89,4 @@ def diarize(
         speaker_idx = clusterer.assign(feature_vector)
         hypothesis.append((f"spk{speaker_idx}", start_s, end_s))
 
-    return hypothesis
+    return relabel_with_merge(hypothesis, clusterer, merge_threshold)

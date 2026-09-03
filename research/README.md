@@ -203,3 +203,44 @@ Results (full table in `results/diarization_embedding_results.md`, same `max_spe
 **Conclusion: candidate C clearly beats candidate B and is the more promising direction**, though
 neither is close to a shippable DER yet, and the shared over-fragmentation issue suggests the
 clustering policy itself (not just B vs. C's feature choice) is a real lever left untried.
+
+## Clustering policy tuning: a post-hoc merge pass (2026-09-03)
+
+Both B and C hit the 6-speaker cap in nearly every file despite 4 true speakers. Tested one fix:
+`clustering.merge_similar_clusters` (`evaluate_clustering_policy.py`), a batch/offline
+consolidation pass run *after* each file finishes — union-find over the found clusters'
+centroids, merging any pair above `merge_threshold`. `similarity_threshold` held fixed per
+candidate (B=0.5, C=0.4, representative values from the earlier sweeps) so only the merge pass's
+effect is isolated. `merge_threshold` ranges (B: 0.6/0.7/0.8, C: 0.4/0.5/0.6) were picked after
+inspecting real pairwise centroid similarities on an over-fragmenting file per candidate, not
+guessed — full table in `results/clustering_policy_results.md`.
+
+**Caveat applied before reading any of this as "improvement":** merging can trivially collapse
+many clusters down to 1 or 2, and per the lesson from candidate B's c0 bug, a near-single-cluster
+hypothesis can score deceptively well on DER for files with one dominant talker. So results below
+are reported two ways: the raw DER change, and the DER change restricted to rows where the merged
+cluster count landed within 1 of the true count (4) — i.e., excluding degenerate collapses to
+distinguish genuine consolidation from accidentally-lucky trivialization.
+
+- **Candidate B: merging helps, genuinely, not just via degenerate collapse.** At
+  `merge_threshold=0.6-0.7`, even restricted to the "found count within 1 of true" rows, DER
+  improved on every file checked: ES2002a/Array1-01 0.876→0.697, IS1000a/Mix-Headset
+  0.735→0.593, TS3003a/Mix-Headset 0.672→0.563, TS3003a/Array1-01 0.774→0.767 (marginal). Some of
+  the *largest*-looking gains in the raw table (e.g. ES2002a/Mix-Headset 0.674→0.609, IS1000a/
+  Array1-01 0.630→0.539) come from collapsing to 1 cluster — real DER improvements per the
+  metric, but not evidence the clustering itself got smarter, so weighted less here.
+- **Candidate C: merging is a mixed bag, not a clear win**, at the thresholds tried. Restricted to
+  plausible cluster counts: TS3003a/Mix-Headset and ES2002a/Mix-Headset improved slightly
+  (0.289→0.285, 0.331→0.301), but IS1000a/Mix-Headset and IS1000a/Array1-01 got *worse*
+  (0.370→0.467, 0.405→0.475). TitaNet embeddings already occupy a lower, more separated
+  similarity range than MFCC means did (see "Candidate C" above); the merge thresholds tried here
+  may simply be too aggressive for that scale and worth a lower range in a future pass, rather
+  than concluding merging doesn't help C at all.
+
+**Conclusion: the merge pass is a genuine, low-cost win for candidate B, and an open question
+(not yet a win) for candidate C** — different enough behavior between the two that the "right"
+clustering policy is not a single fixed answer independent of the feature representation. Not
+pursued further this round: a proper per-candidate merge-threshold sweep (rather than the 3
+values tried per candidate here) and combining merge tuning with a re-sweep of
+`similarity_threshold` (both were held fixed here to isolate the merge effect, which leaves the
+two-parameter joint optimum unexplored).
