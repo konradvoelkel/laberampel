@@ -1,0 +1,9 @@
+# Pinned to match what actually runs on-device (see models/PROVENANCE.md):
+# com.microsoft.onnxruntime:onnxruntime-android:1.16.3, pulled in transitively by
+# com.github.gkonovalov.android-vad:silero:2.0.6 (the version this project's app depends on).
+#
+# onnxruntime 1.16.3 has no Python 3.12 wheel; use Python 3.11 or 3.10 for this environment.
+onnxruntime==1.16.3
+numpy<2  # onnxruntime 1.16.3's wheel predates numpy 2.0's C-API break; numpy>=2 segfaults on session.run
+soundfile
+pytest

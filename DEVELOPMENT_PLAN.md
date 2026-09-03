@@ -46,6 +46,14 @@ This is the open question the project brief explicitly flags, and it's the highe
 
 ### 3.2 Evaluation methodology (do this before committing to an approach)
 
+*(Started 2026-09-03 — see `research/README.md`. A Python port of the exact `VadSilero` Kotlin
+class + the exact bundled `silero_vad.onnx` model now exists (`research/src/laberampel_research/vad_silero.py`,
+provenance in `research/models/PROVENANCE.md`), with `onnxruntime` pinned to match the on-device
+version. Sanity/determinism tests pass. Not yet done: true cross-platform parity proof against
+real Kotlin output (only verified by careful source-reading so far, not by comparing actual
+numbers), labeled test data, or any DER/proportion-error scoring — this only covers the VAD stage
+of step 1 below, not diarization.)*
+
 1. **Build a tiny offline benchmark harness in Python first**, not in the app. The user's own background makes this the natural place to prototype: implement (B), (C), and (D) against a fixed set of short labeled recordings, and compute Diarization Error Rate (DER = (false alarm + missed speech + speaker confusion) / total speech time) plus a simpler "aggregate proportion error" metric that reflects what the app actually needs (how far off is the reported 62/23/15% split from ground truth). This produces a hard accuracy number per approach before any Kotlin/ONNX porting work happens.
 2. **Use a small mix of public and self-recorded audio.** Public meeting-diarization datasets (e.g. AMI Meeting Corpus, VoxConverse) are a reasonable starting point but don't match the target scenario (a single phone mic on a table, close-talking, 2–4 people, possibly children's voices). Record and hand-label a handful of short (~5 minute) pilot sessions in the actual target settings — with the consent of everyone recorded, and delete the raw files once labeled/converted to features, consistent with the project's own privacy stance. This step matters: a model tuned on studio-quality meeting audio can fail badly on a phone mic across a kitchen table.
 3. **Port only the winning approach's model(s) to ONNX Runtime Mobile or TensorFlow Lite** and re-measure *on an actual Android device* — inference-graph latency in Python/desktop is not a reliable predictor of on-device latency, and this is exactly the "evaluate whether on-device processing is fast enough" step the project brief calls out as a risk. Measure on at least one mid-range device in addition to the primary development phone.
