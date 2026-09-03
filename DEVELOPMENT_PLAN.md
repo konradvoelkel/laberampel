@@ -53,10 +53,11 @@ version. A small AMI Corpus pilot (3 meetings, CC BY 4.0, provenance in
 `research/data/ami/PROVENANCE.md`) was pulled and a first VAD-only evaluation run — see
 `research/README.md` "First results" for the actual numbers. Headline: the far-field/table-mic
 condition (closest to Laberampel's real use case) scores meaningfully worse than the clean
-headset condition, and the VAD under-detects more than it over-detects. Directional only, n=3.
-Not yet done: true cross-platform parity proof against real Kotlin output (only verified by
-source-reading so far), and any diarization/DER scoring — this only covers the VAD stage, not
-speaker attribution, which is blocked on Phase 2.)*
+headset condition, and the VAD under-detects more than it over-detects. Directional only, n=3. Cross-platform parity between the Python port and real on-device Kotlin
+is now confirmed exactly (0 mismatches across 625 frames on a fixed real-speech fixture — see
+`research/README.md` "Cross-platform parity"), so the VAD-only numbers above describe actual
+production behavior, not just a Python approximation of it. Not yet done: any diarization/DER
+scoring — this only covers the VAD stage, not speaker attribution, which is blocked on Phase 2.)*
 
 1. **Build a tiny offline benchmark harness in Python first**, not in the app. The user's own background makes this the natural place to prototype: implement (B), (C), and (D) against a fixed set of short labeled recordings, and compute Diarization Error Rate (DER = (false alarm + missed speech + speaker confusion) / total speech time) plus a simpler "aggregate proportion error" metric that reflects what the app actually needs (how far off is the reported 62/23/15% split from ground truth). This produces a hard accuracy number per approach before any Kotlin/ONNX porting work happens.
 2. **Use a small mix of public and self-recorded audio.** Public meeting-diarization datasets (e.g. AMI Meeting Corpus, VoxConverse) are a reasonable starting point but don't match the target scenario (a single phone mic on a table, close-talking, 2–4 people, possibly children's voices). Record and hand-label a handful of short (~5 minute) pilot sessions in the actual target settings — with the consent of everyone recorded, and delete the raw files once labeled/converted to features, consistent with the project's own privacy stance. This step matters: a model tuned on studio-quality meeting audio can fail badly on a phone mic across a kitchen table.

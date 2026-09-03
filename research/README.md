@@ -27,6 +27,33 @@ This matters for the reproducibility standard a later technical report needs: ev
 harness produces should be traceable to a specific model file (checksummed), a specific runtime
 version (pinned), and a specific piece of ported logic (cited against the Kotlin source it mirrors).
 
+## Cross-platform parity
+
+Confirmed exact (see checklist above). To re-verify after any change to `vad_silero.py`, the
+model, or `VadSilero.kt`'s pinned version:
+
+```bash
+# 1. Regenerate the Python reference for the fixed fixture
+PYTHONPATH=src python3.11 scripts/gen_parity_reference.py
+
+# 2. Build, install, and run the on-device half (targets whichever single device/emulator you pick)
+cd .. && JAVA_HOME=<jdk17> ./gradlew assembleDebug assembleDebugAndroidTest
+adb -s <device> install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s <device> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s <device> shell am instrument -w -e class com.example.laberampel.VadSileroParityTest \
+    com.example.laberampel.test/androidx.test.runner.AndroidJUnitRunner
+
+# 3. Pull the on-device result and diff
+adb -s <device> pull /sdcard/Android/data/com.example.laberampel/files/vad_parity_android_result.json \
+    research/results/vad_parity_android_result.json
+cd research && python3.11 scripts/check_parity_result.py
+```
+
+Deliberately run via `adb shell am instrument` rather than `./gradlew connectedDebugAndroidTest`:
+the Gradle task auto-uninstalls both APKs after the run (wiping the external-files-dir result
+before it can be pulled) unless `-Pandroid.injected.androidTest.leaveApksInstalled=true` is
+passed — the manual `am instrument` route avoids that footgun entirely.
+
 ## Setup
 
 Needs Python 3.10 or 3.11 — `onnxruntime==1.16.3` has no Python 3.12 wheel, and `numpy` must stay
@@ -57,8 +84,15 @@ PYTHONPATH=src python3.11 -m pytest tests/ -v
       results in `results/vad_pilot_results.{csv,md}`. Scope note: this scores VAD only (is
       anyone speaking), not diarization (who) — DER proper needs speaker attribution, which
       doesn't exist yet (Phase 2 unstarted). See "First results" below.
-- [ ] True cross-platform parity proof against actual on-device Kotlin output — still open, see
-      above.
+- [x] **Cross-platform parity confirmed exactly.** `app/src/androidTest/.../VadSileroParityTest.kt`
+      runs the real on-device `VadSilero` over a fixed 20s fixture
+      (`app/src/androidTest/assets/vad_parity_fixture.wav`, a real-speech excerpt from the AMI
+      pilot spanning a silence→speech transition) and writes its frame-by-frame output to the
+      app's external files dir. `research/scripts/gen_parity_reference.py` runs the Python port
+      over the identical fixture bytes. `research/scripts/check_parity_result.py` diffed the two:
+      **0 mismatches across all 625 frames** — the Python port is not just "believed equivalent
+      by source-reading," it's byte-for-byte behaviorally identical to production on real device
+      hardware, on this run.
 - [ ] Diarization (speaker-attributed) scoring — blocked on Phase 2 (no embedding/clustering
       model chosen yet, `DEVELOPMENT_PLAN.md` §3.1).
 
