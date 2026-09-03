@@ -1,70 +1,83 @@
 package com.example.laberampel
 
 import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
-import android.media.AudioFormat
-import android.media.AudioRecord
-import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
-import android.util.Log
+import android.os.IBinder
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
-import kotlin.math.log10
+import kotlinx.coroutines.launch
 
 /**
- * Phase 0 state: this Activity still just runs a fixed-duration loudness probe, same as
- * before. What changed here (see DEVELOPMENT_PLAN.md, Phase 0) is fixing two lifecycle bugs:
- * the permission flow had no result handling at all, and the recording thread had no way to
- * be stopped if the Activity was destroyed while it was running. Both the one-shot 5-second
- * duration and the raw background Thread are intentionally still here — Phase 1 replaces this
- * whole approach with a foreground Service driving continuous capture.
+ * Phase 1 (see DEVELOPMENT_PLAN.md §4): drives [AudioCaptureService], a continuous foreground-
+ * service capture backbone, instead of the old one-shot 5-second recorder. This Activity only
+ * starts/stops the session and reflects its live speech/silence state — the actual capture and
+ * placeholder VAD gate live in the service so they survive backgrounding.
  */
 class MainActivity : AppCompatActivity() {
 
-    // Fires once the user answers the system RECORD_AUDIO permission dialog. This replaces
-    // ActivityCompat.requestPermissions() + overriding onRequestPermissionsResult() and
-    // matching a request code by hand -- the old code called requestPermissions() but never
-    // implemented the callback, so a first-time "Allow" tap did nothing until the button was
-    // tapped again with permission already granted.
-    private val requestRecordAudioPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                startRecording()
-            } else {
-                Log.w(TAG, "RECORD_AUDIO permission denied by user")
-                // TODO(Phase 3 UI): surface this to the user instead of only logging it.
-            }
+    private lateinit var btnRecord: MaterialButton
+    private lateinit var tvStatus: android.widget.TextView
+
+    private var isSessionRunning = false
+    private var isBound = false
+    private var boundService: AudioCaptureService? = null
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val binder = service as AudioCaptureService.LocalBinder
+            boundService = binder.getService()
+            isBound = true
+            isSessionRunning = true
+            updateUiForRunningState()
+            observeSpeechState()
         }
 
-    // Guards against a second tap starting a second AudioRecord/Thread while one is already
-    // running, and lets onDestroy() ask the recording thread to stop instead of leaking it.
-    @Volatile
-    private var isRecording = false
-    private var recordingThread: Thread? = null
+        override fun onServiceDisconnected(name: ComponentName?) {
+            boundService = null
+            isBound = false
+        }
+    }
+
+    private val requestPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            if (results[Manifest.permission.RECORD_AUDIO] == true) {
+                startSession()
+            } else {
+                tvStatus.text = getString(R.string.status_stopped)
+                // TODO(Phase 3 UI): surface denial to the user instead of only resetting status.
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
-        val btnRecord = findViewById<MaterialButton>(R.id.btnRecord)
+        btnRecord = findViewById(R.id.btnRecord)
+        tvStatus = findViewById(R.id.tvStatus)
+
         btnRecord.setOnClickListener {
-            if (isRecording) return@setOnClickListener
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                == PackageManager.PERMISSION_GRANTED
-            ) {
-                startRecording()
+            if (isSessionRunning) {
+                stopSession()
             } else {
-                requestRecordAudioPermission.launch(Manifest.permission.RECORD_AUDIO)
+                requestPermissionsThenStart()
             }
         }
 
-        // below is something I don't get yet
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
@@ -72,50 +85,78 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        // Ask the recording thread to stop rather than leaking it past Activity destruction.
-        isRecording = false
-        recordingThread?.interrupt()
-    }
-
-    companion object {
-        private const val TAG = "AudioRecording"
-        const val RECORDER_SAMPLERATE = 44100 // Example value, CD quality
-        const val RECORDER_CHANNELS = AudioFormat.CHANNEL_IN_MONO // Example value
-        const val RECORDER_AUDIO_ENCODING = AudioFormat.ENCODING_PCM_16BIT // Example value
-    }
-
-    private fun startRecording() {
-        val bufferSize = AudioRecord.getMinBufferSize(RECORDER_SAMPLERATE, RECORDER_CHANNELS, RECORDER_AUDIO_ENCODING)
-        val recorder = AudioRecord(MediaRecorder.AudioSource.MIC, RECORDER_SAMPLERATE, RECORDER_CHANNELS, RECORDER_AUDIO_ENCODING, bufferSize)
-        val audioData = ShortArray(bufferSize)
-        isRecording = true
-        recorder.startRecording()
-
-        recordingThread = Thread {
-            try {
-                val endTime = System.currentTimeMillis() + 5000 // Record for 5 seconds
-                while (isRecording && System.currentTimeMillis() < endTime && !Thread.currentThread().isInterrupted) {
-                    val readSize = recorder.read(audioData, 0, audioData.size)
-                    if (readSize > 0) {
-                        val loudness = calculateLoudness(audioData.copyOfRange(0, readSize))
-                        Log.v(TAG, "Current loudness: $loudness dB")
-                    }
-                }
-            } finally {
-                recorder.stop()
-                recorder.release()
-                isRecording = false
-            }
-        }.also { it.start() }
-    }
-
-    private fun calculateLoudness(audioSamples: ShortArray): Double {
-        var sum: Long = 0
-        audioSamples.forEach { sample ->
-            sum += sample * sample
+    override fun onStart() {
+        super.onStart()
+        // Flags = 0 (no BIND_AUTO_CREATE): binds to the service only if it's already running,
+        // which lets the UI recover the right start/stop state after e.g. a rotation without
+        // starting a session that wasn't already there.
+        val bound = bindService(Intent(this, AudioCaptureService::class.java), connection, 0)
+        if (!bound) {
+            isSessionRunning = false
+            updateUiForRunningState()
         }
-        return 10 * log10(sum.toDouble() / audioSamples.size)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isBound) {
+            unbindService(connection)
+            isBound = false
+        }
+        // Deliberately not stopping the service here: a running session must survive the
+        // Activity being backgrounded, per Phase 1's exit criteria.
+    }
+
+    private fun requestPermissionsThenStart() {
+        val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            needed += Manifest.permission.POST_NOTIFICATIONS
+        }
+        val missing = needed.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            startSession()
+        } else {
+            requestPermissions.launch(missing.toTypedArray())
+        }
+    }
+
+    private fun startSession() {
+        val intent = Intent(this, AudioCaptureService::class.java)
+        ContextCompat.startForegroundService(this, intent)
+        bindService(intent, connection, Context.BIND_AUTO_CREATE)
+    }
+
+    private fun stopSession() {
+        if (isBound) {
+            unbindService(connection)
+            isBound = false
+        }
+        boundService = null
+        stopService(Intent(this, AudioCaptureService::class.java))
+        isSessionRunning = false
+        updateUiForRunningState()
+    }
+
+    private fun observeSpeechState() {
+        val service = boundService ?: return
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                service.isSpeechDetected.collect { speechDetected ->
+                    tvStatus.text = getString(
+                        if (speechDetected) R.string.status_listening_speech
+                        else R.string.status_listening_silence,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun updateUiForRunningState() {
+        btnRecord.text = getString(if (isSessionRunning) R.string.stop else R.string.record)
+        if (!isSessionRunning) {
+            tvStatus.text = getString(R.string.status_stopped)
+        }
     }
 }

@@ -14,6 +14,16 @@ _Last reviewed: 2026-09-03. This file documents where the project actually stand
 > document otherwise still describes the pre-Phase-0 state accurately: still a one-shot 5-second
 > loudness probe, still no diarization.
 
+> **Update, same day (third pass):** Phase 1 of `DEVELOPMENT_PLAN.md` §4 is now implemented — see
+> `AudioCaptureService.kt` (foreground service, bounded `AudioRingBuffer`, live speech/silence
+> state via a placeholder RMS energy gate) and the updated `MainActivity.kt` (start/stop session
+> UI, rebinds on restart to reflect real service state). Build and unit tests pass under JDK 17;
+> **not yet run on a device or emulator** — none was available in that session, so this needs a
+> real on-device check before Phase 1 is considered done. The "What exists" / "Notable issues"
+> sections below describe the pre-Phase-1 one-shot recorder and no longer reflect the code — see
+> `DEVELOPMENT_PLAN.md` §4 Phase 1 for current state, including what's still a placeholder (the
+> energy gate stands in for a real VAD library, a deliberately deferred decision).
+
 ## Goal (from project brief)
 
 An Android app (Kotlin) that records audio and processes it **locally, in real time**, to distinguish speakers and track their speaking time — without permanently storing any audio or transcript. Intended for debate moderators or families ("who talked how much"), inspired by "Lärmampel" (noise-light) devices. On-device processing speed is a known open question, so multiple technical approaches need to be evaluated.

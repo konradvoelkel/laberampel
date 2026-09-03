@@ -1,4 +1,12 @@
 <resources>
     <string name="app_name">Laberampel</string>
     <string name="record">Losi los</string>
+    <string name="stop">Stop</string>
+    <string name="status_stopped">Not listening</string>
+    <string name="status_listening_silence">Listening — silence</string>
+    <string name="status_listening_speech">Listening — speech detected</string>
+    <string name="notification_channel_name">Laberampel listening</string>
+    <string name="notification_title">Laberampel is listening</string>
+    <string name="notification_text">Audio is processed on-device and never stored.</string>
+    <string name="notification_stop_action">Stop</string>
 </resources>
