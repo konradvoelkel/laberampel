@@ -9,3 +9,5 @@ soundfile
 pytest
 scipy==1.17.1     # DCT for MFCC (fftpack) and simpleder's Hungarian-algorithm speaker mapping
 simpleder==0.0.5  # standard reference DER implementation (https://github.com/wq2012/SimpleDER)
+sherpa-onnx==1.13.7  # feature extraction + inference for the TitaNet-small ONNX embedding model,
+                     # see models/PROVENANCE_titanet.md for why this instead of hand-rolled features

@@ -64,8 +64,14 @@ feature-normalization bug (c0/energy dominating cosine similarity) caught and fi
 trusting any number. After the fix: DER is uniformly poor, 0.53–0.88 across every meeting/stream/
 threshold combination tested, confirming (not just assuming) this table's own prediction that
 candidate B is "noticeably worse than modern embeddings." Not pursuing further tuning of B —
-moving to candidate C (VAD + speaker embeddings) next, which needs its own model-sourcing/
-licensing decision first.)*
+
+Candidate C (VAD + NeMo TitaNet-small embeddings, CC-BY-4.0, obtained pre-converted to ONNX from
+k2-fsa/sherpa-onnx) is now implemented and scored the same way — see `research/README.md`
+"Candidate C" for the full writeup. Best DER 0.289 vs. candidate B's best of 0.53: a real,
+measured improvement, and the clear better direction of the two. Neither is close to shippable
+yet, and both share the same over-fragmentation pattern (hitting the 6-speaker cap almost
+everywhere), suggesting the online clustering policy itself is a real lever still untried,
+independent of the feature choice.)*
 
 1. **Build a tiny offline benchmark harness in Python first**, not in the app. The user's own background makes this the natural place to prototype: implement (B), (C), and (D) against a fixed set of short labeled recordings, and compute Diarization Error Rate (DER = (false alarm + missed speech + speaker confusion) / total speech time) plus a simpler "aggregate proportion error" metric that reflects what the app actually needs (how far off is the reported 62/23/15% split from ground truth). This produces a hard accuracy number per approach before any Kotlin/ONNX porting work happens.
 2. **Use a small mix of public and self-recorded audio.** Public meeting-diarization datasets (e.g. AMI Meeting Corpus, VoxConverse) are a reasonable starting point but don't match the target scenario (a single phone mic on a table, close-talking, 2–4 people, possibly children's voices). Record and hand-label a handful of short (~5 minute) pilot sessions in the actual target settings — with the consent of everyone recorded, and delete the raw files once labeled/converted to features, consistent with the project's own privacy stance. This step matters: a model tuned on studio-quality meeting audio can fail badly on a phone mic across a kitchen table.

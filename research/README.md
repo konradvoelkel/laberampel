@@ -165,3 +165,41 @@ representation is deprioritized — the plan's own comparison table already pred
 and the more productive next step is candidate C (VAD + a real speaker-embedding model), which
 needs its own model-sourcing/licensing decision before implementation, similar to the VAD library
 choice earlier in this project.
+
+## Candidate C: TitaNet-small embeddings + online clustering (2026-09-03)
+
+Model: NVIDIA NeMo TitaNet-small (192-dim embeddings, CC-BY-4.0, ~40.3MB), obtained as a
+pre-converted ONNX file from
+[k2-fsa/sherpa-onnx's model releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models)
+rather than converted in-house — full provenance and the model's actual I/O contract (read
+directly from the ONNX graph, not assumed) in `research/models/PROVENANCE_titanet.md`. Feature
+extraction (an 80-bin log-mel-filterbank with NeMo-specific per-feature normalization) is
+delegated to the `sherpa_onnx` Python package rather than hand-rolled, specifically because
+candidate B's c0 bug demonstrated how easy it is to get audio feature preprocessing subtly wrong
+without an obvious symptom.
+
+Same pipeline shape as candidate B (`diarize_embedding.py` mirrors `diarize_baseline.py`: same
+VAD gate, same segmentation, same `OnlineClusterer`) so any DER difference is attributable to the
+feature representation, not incidental pipeline differences. Checked the embedding
+similarity spread empirically before picking a threshold sweep range (same discipline as
+candidate B, after getting burned once) — TitaNet embeddings occupy a much lower, more spread-out
+cosine-similarity range (~0.0–0.5) than either version of the MFCC features did.
+
+Results (full table in `results/diarization_embedding_results.md`, same `max_speakers=6`,
+`similarity_threshold` swept over 0.2–0.5):
+
+- **Best DER: 0.289** (TS3003a, Mix-Headset, threshold=0.4) — a real, measured improvement over
+  candidate B's best of 0.53. Most Mix-Headset conditions land in the 0.29–0.37 range.
+- **Still hits the 6-speaker cap in nearly every cell**, same over-fragmentation pattern as
+  candidate B — but DER is much better despite it, meaning the spurious extra clusters are more
+  often genuine same-speaker sub-splits than random noise. The clustering *policy* (not just the
+  features) looks like a real opportunity for further improvement, independent of which feature
+  representation is used.
+- **TS3003a/Array1-01 is still clearly the hardest condition** (DER 0.59–0.76) — consistent with
+  it being the outlier in the VAD-only benchmark too. Not investigated further per instruction to
+  deprioritize that specific outlier, but it's worth noting the same file keeps being the hardest
+  across two independent evaluations, not just noise in one run.
+
+**Conclusion: candidate C clearly beats candidate B and is the more promising direction**, though
+neither is close to a shippable DER yet, and the shared over-fragmentation issue suggests the
+clustering policy itself (not just B vs. C's feature choice) is a real lever left untried.
