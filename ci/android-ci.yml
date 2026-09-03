@@ -1,0 +1,47 @@
+name: Android CI
+
+# Builds the debug variant and runs unit tests on every push/PR to main.
+# Needs a git remote to actually run — see the repo's DEVELOPMENT_PLAN.md
+# (Phase 0) for the local `git init` steps that come before this is live.
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # Explicit, rather than relying on whatever happens to be cached on the
+      # runner image, so this doesn't silently break when GitHub changes the
+      # preinstalled Android SDK contents.
+      - name: Install Android SDK platform and build-tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk

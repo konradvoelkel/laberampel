@@ -1,0 +1,165 @@
+# Laberampel — Development Plan
+
+_Written 2026-09-03. Companion to `STATUS.md`, which documents the current (near-empty) state of the repo. This plan starts from that baseline and lays out how to get to a working product._
+
+## 1. Vision and success criteria
+
+Laberampel gives moderators and families live, on-device feedback on how speaking time is distributed among the people in a room — without ever storing audio or transcripts. The device (a phone) sits on the table, listens, and shows something like "Person A: 62%, Person B: 23%, Person C: 15%" updating continuously during a conversation, the digital equivalent of a Lärmampel.
+
+The project succeeds when:
+
+- It runs a live session of at least 30–45 minutes (a typical debate/meal) without crashing, overheating, or draining the battery unreasonably.
+- It distinguishes 2–5 recurring voices in a normal room (some background noise, people not always facing the mic) with **diarization error rate (DER) low enough that the *proportions* it reports are trustworthy** — exact turn-by-turn accuracy matters less than the aggregate percentages being right, which is a materially easier bar and should be exploited in the design.
+- All processing happens on-device; no audio, embeddings, or transcript ever leaves the phone or touches disk, and this is verifiable (not just asserted) via tests and a runtime audit.
+- Everyone in the room can tell the app is listening (Android's mic indicator plus an explicit in-app/foreground-service notification) and can stop it instantly.
+
+Non-goals for now: identifying speakers *by name* or persisting a voice profile across sessions, transcription, multi-device/networked use, and iOS.
+
+## 2. Requirements
+
+### Functional
+- Start/stop a session from the UI; show live per-speaker time and percentage while running.
+- Automatically detect a new speaker joining and give it a new slot (up to a configurable cap, e.g. 6) without any enrollment step.
+- Reset a session; optionally see a short end-of-session summary (in memory only — gone when the app is closed or the session is reset).
+- Graceful behavior when only one person has spoken so far, when everyone is silent, and when the speaker cap is exceeded (fold overflow into "other" rather than crashing or silently misattributing).
+
+### Non-functional
+- **Privacy**: no raw audio, features, or embeddings written to persistent storage at any point, including crash logs, caches, or `Log.*` calls in release builds. This needs to be an explicit, tested property, not an accident of "we haven't added storage yet" (which is the current state, per `STATUS.md`).
+- **Latency**: the *displayed* per-speaker time should update within roughly 1–2 seconds of a speaker turn ending — tight enough to feel "live" without requiring frame-accurate diarization.
+- **Compute budget**: sustained inference on the audio stream must leave the phone usable (not pegged at 100% CPU, no thermal throttling within a session) on a mid-range device, not just the developer's own phone.
+- **Battery**: a 45-minute session should not be dramatically worse than 45 minutes of any other continuous-microphone app (e.g. a voice recorder).
+- **Robustness to device diversity**: must be validated on more than one SoC/Android version — the current `minSdk 29 / targetSdk 34` range spans hardware from 2019–2024 phones.
+
+## 3. Technical approach: what has to be evaluated, and how
+
+This is the open question the project brief explicitly flags, and it's the highest-risk part of the plan — get this wrong and nothing downstream matters. The task is **online (streaming) speaker diarization**: continuously deciding "who is speaking now" from a live mic feed, using only on-device compute, with no enrollment step and no cloud fallback.
+
+### 3.1 Candidate pipelines
+
+| # | Approach | How it works | On-device cost | Expected accuracy | Notes |
+|---|---|---|---|---|---|
+| A | Energy/pitch heuristic (current code's ancestor) | RMS loudness ± pitch tracking to distinguish "someone is talking" from silence; no actual speaker distinction | Negligible | Can barely do VAD, can't do diarization at all | Useful only as a fallback gate or first prototype; **not sufficient on its own**, must be superseded |
+| B | Classic VAD + short-term spectral features (MFCC) + online clustering | WebRTC VAD or Silero VAD gates speech segments; MFCC or similar hand-crafted features per segment; incremental clustering (e.g. leader-follower / online agglomerative with a cosine or Euclidean threshold) assigns segments to speaker slots | Low — no heavy neural embedding model, runs comfortably in real time on any phone in this SDK range | Moderate; classic MFCC-based speaker separation is noticeably worse than modern embeddings, especially with more than 2–3 speakers or noisy rooms | Good **baseline** to get an end-to-end pipeline and UI working fast; may end up being "good enough" given the plan only needs proportions, not perfect turn boundaries |
+| C | Neural VAD (Silero, ONNX) + lightweight speaker-embedding model (e.g. a small ECAPA-TDNN or TitaNet-small variant, ONNX/TFLite) + online clustering on embeddings | Silero VAD is small and CPU-cheap and has existing ONNX Runtime Android integrations ([RealTimeCutVADLibraryForAndroid](https://github.com/helloooideeeeea/RealTimeCutVADLibraryForAndroid)); the embedding model runs on short speech segments (~1–2s) to produce a fixed-size vector, then the same incremental clustering as (B) but on much more speaker-discriminative features | Moderate — one small neural forward pass per segment rather than per frame; the practical question this plan needs to answer empirically is whether that pass fits the latency/battery budget on mid-range hardware | Meaningfully better than (B), this is the likely production approach | This is squarely where **on-device speed needs to be measured, not assumed** — see the benchmarking plan below |
+| D | Full neural diarization pipeline via [sherpa-onnx](https://k2-fsa.github.io/sherpa/onnx/index.html) (VAD + segmentation + embedding + clustering, with existing Kotlin/Android bindings) | Ready-made toolkit, offline-first design (processes a chunk and outputs speaker-labeled segments); real-time/streaming use needs to be verified against the current release rather than assumed from the docs | Higher — a more complete pipeline than rolling a custom one, cost depends on the specific bundled models | Likely the best out-of-the-box accuracy | Worth prototyping early precisely *because* it removes weeks of "does an embedding+clustering pipeline even work" risk — even if it's later replaced by a hand-tuned (C) for latency, it's a fast way to get a working reference implementation and an accuracy ceiling to benchmark (B)/(C) against |
+| E | End-to-end neural diarization (EEND-style, e.g. overlap-aware low-latency online diarization) | A single model directly outputs "who is speaking" per frame, handling overlapping speech natively, which (B)/(C)/(D)'s cluster-after-embed approach cannot | Highest — these models are the current research state of the art for *accuracy* (see the [2024 evaluation of online diarization latency](https://arxiv.org/html/2407.04293) and [overlap-aware EEND work](https://ar5iv.labs.arxiv.org/html/2109.06483)) but are not designed with phone-class inference budgets in mind | Best, especially with overlapping speech (people talking over each other — common at a kitchen table or in a heated debate) | Track as a **future direction**, not part of the initial build: worth a spike only after (B)–(D) have established a working, benchmarked baseline and overlap handling is shown to be a real problem in pilot recordings |
+
+### 3.2 Evaluation methodology (do this before committing to an approach)
+
+1. **Build a tiny offline benchmark harness in Python first**, not in the app. The user's own background makes this the natural place to prototype: implement (B), (C), and (D) against a fixed set of short labeled recordings, and compute Diarization Error Rate (DER = (false alarm + missed speech + speaker confusion) / total speech time) plus a simpler "aggregate proportion error" metric that reflects what the app actually needs (how far off is the reported 62/23/15% split from ground truth). This produces a hard accuracy number per approach before any Kotlin/ONNX porting work happens.
+2. **Use a small mix of public and self-recorded audio.** Public meeting-diarization datasets (e.g. AMI Meeting Corpus, VoxConverse) are a reasonable starting point but don't match the target scenario (a single phone mic on a table, close-talking, 2–4 people, possibly children's voices). Record and hand-label a handful of short (~5 minute) pilot sessions in the actual target settings — with the consent of everyone recorded, and delete the raw files once labeled/converted to features, consistent with the project's own privacy stance. This step matters: a model tuned on studio-quality meeting audio can fail badly on a phone mic across a kitchen table.
+3. **Port only the winning approach's model(s) to ONNX Runtime Mobile or TensorFlow Lite** and re-measure *on an actual Android device* — inference-graph latency in Python/desktop is not a reliable predictor of on-device latency, and this is exactly the "evaluate whether on-device processing is fast enough" step the project brief calls out as a risk. Measure on at least one mid-range device in addition to the primary development phone.
+4. **Decide the production approach from measured numbers**, not from which paper sounds best. If (C) or (D) can't hit the latency/battery budget on mid-range hardware, fall back to (B) rather than over-engineering; the aggregate-proportion framing in §1 means a "good enough" cheaper approach may well be the right production call even if a heavier model scores better on paper.
+
+### 3.3 Recommended target architecture (pending §3.2 results)
+
+A two-tier design, regardless of which candidate wins:
+
+- **Fast tier (always running)**: VAD gates the stream so the expensive path only runs on actual speech, not silence/background noise. This alone is a big cost saving over the current code's "always sampling" loop.
+- **Assignment tier (runs per detected speech segment, not per frame)**: feature/embedding extraction + incremental clustering assigns the segment to a speaker slot and updates that slot's running duration. Because this only needs to run once per ~1–2 second segment rather than continuously, it has a much easier latency budget than a naive "classify every frame" design.
+- **Aggregation**: a simple in-memory map of `speakerSlot → totalDurationMs`, updated as segments are assigned, feeding the UI directly. No raw audio or embeddings are retained past the segment that produced them — only the running totals persist for the session, in memory.
+
+```mermaid
+flowchart LR
+    Mic[AudioRecord stream] --> RingBuf[Small in-memory ring buffer]
+    RingBuf --> VAD[VAD: Silero/WebRTC]
+    VAD -- silence --> Discard[Drop, nothing stored]
+    VAD -- speech segment --> Feat[Embedding / feature extraction]
+    Feat --> Cluster[Incremental speaker clustering]
+    Cluster --> Agg[Per-speaker duration aggregator]
+    Agg --> UI[Live UI: bars + percentages]
+```
+
+## 4. Phased roadmap
+
+Each phase ends with something runnable and a clear go/no-go before the next one. Rough effort is for a solo developer working part-time; treat it as ordering, not a promise.
+
+### Phase 0 — Foundations (repo hygiene, not features)
+- `git init`, initial commit of the current state, `.gitignore` review, push to a remote for backup.
+- Set up basic CI (build + unit tests) even though there's almost nothing to test yet — cheap now, painful to retrofit later.
+- Fix the two known bugs in `MainActivity.kt`: implement `onRequestPermissionsResult`/Activity Result API properly, and move recording off a raw `Thread`. *(Done 2026-09-03 — see commit; permission handling now uses `registerForActivityResult`, and the recording thread is tracked and interrupted on `onDestroy()` instead of leaking. Both fixes stay within already-declared dependencies since this session had no way to build-verify a new dependency resolving cleanly.)*
+- Bump `compileSdk`/`targetSdk`/AGP/Kotlin versions if they've fallen behind current stable releases (they're pinned to early-2024 versions: AGP 8.3.0, Kotlin 1.9.0, compileSdk 34). *(Deliberately deferred rather than hand-edited: as of the September 2026 check, stable AGP is at 9.x and Kotlin at 2.4.0 — a two-major-version jump from what's pinned, likely to need real migration steps (AGP 8→9 has known breaking changes per JetBrains' own migration notes). This cloud environment has no Android SDK to build-verify such a bump, and this session has no shell access to the development machine either. Recommendation: run Android Studio's built-in **AGP Upgrade Assistant** locally — `Tools > AGP Upgrade Assistant` — which is built exactly for this and can be checked with a real build in between, rather than trusting a blind multi-version edit.)*
+- **Exit criteria**: clean `git log`, CI green, permission flow handles grant/deny correctly. *(CI workflow drafted 2026-09-03 but parked at `ci/android-ci.yml` — the remote bridge that wrote it refused direct writes into `.github/workflows/` (blocked path); move it to `.github/workflows/android-ci.yml` locally and delete the `ci/` folder. The `git log` half needs `git init` run locally too — this session had no shell access to the development machine at all. Both are now step 1–2 in `CLAUDE.md` for whoever picks this up next with real SDK/shell access.)*
+
+### Phase 1 — Continuous capture backbone
+- Replace the 5-second one-shot recorder with a proper **foreground service** (required on modern Android for any sustained microphone use): declare `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, and `RECORD_AUDIO`, set `android:foregroundServiceType="microphone"`, call `startForeground()` with `FOREGROUND_SERVICE_TYPE_MICROPHONE`, and show a persistent notification while listening (also the honest, user-visible "yes, this is recording" signal the privacy goal implies). Note the platform restriction that this service cannot be started while the app is backgrounded — session start must happen from the foreground UI.
+- Implement a bounded in-memory ring buffer for raw audio (bounded specifically so "no persistent storage" is a structural guarantee, not a policy).
+- Wire VAD (start with the cheapest workable option — WebRTC VAD or Silero VAD via ONNX Runtime Mobile) onto the buffer; show live "is anyone talking" state in the UI as the first visible milestone.
+- **Exit criteria**: app can run a 10+ minute session in the background/screen-off state without being killed, with correct VAD-driven silence/speech indication and zero disk writes (verified, see §5).
+
+### Phase 2 — Speaker distinction (the core research phase)
+- Execute the offline benchmark methodology from §3.2: implement and score approaches (B), (C), and ideally a quick (D) prototype in Python against labeled pilot recordings.
+- Port the winning approach's model(s) to ONNX Runtime Mobile/TFLite and integrate into the Phase 1 pipeline behind the VAD gate.
+- Build the incremental clustering / speaker-slot assignment logic, including: cold-start behavior (first speaker(s) heard), new-speaker detection threshold, and the speaker-cap overflow behavior from §2.
+- **Exit criteria**: a documented on-device latency and (rough) DER number for the chosen approach on at least two physical devices, and a pipeline that assigns live speech segments to speaker slots end-to-end (still no polished UI — console/log output is fine at this stage, gated behind a debug build flag).
+
+### Phase 3 — Aggregation and UI
+- Per-speaker running-duration aggregator wired to the assignment output.
+- Live UI: per-speaker bars/percentages, updating on the ~1–2s cadence from §2, start/stop/reset controls, and a simple end-of-session view.
+- Handle edge cases visibly: nobody has spoken yet, one dominant speaker, speaker cap exceeded.
+- **Exit criteria**: a friend/family test session (not just the developer) runs end-to-end and the reported percentages match their own honest impression of who talked most.
+
+### Phase 4 — Privacy hardening and testing
+- Explicit audit (see §5) that no audio/features/embeddings touch disk anywhere, including third-party library defaults (ONNX Runtime/TFLite temp files, crash reporters if any are ever added, `Log` calls stripped in release).
+- Instrumented tests feeding pre-recorded WAV fixtures through the full pipeline (see §6) to make VAD/clustering behavior regression-testable without a live mic.
+- Battery/thermal profiling across a full session length on at least a mid-range device.
+- **Exit criteria**: privacy claims in the project brief are backed by an automated check, not just code review.
+
+### Phase 5 — Polish and release prep
+- Settings: sensitivity/threshold tuning, speaker-count cap, accessible (not purely color-based) fairness indicator given the "Lärmampel" inspiration is a literal traffic light.
+- Accessibility pass (contrast, TalkBack labels, touch target sizes).
+- Store listing / release build signing, if the intent is to distribute beyond personal/family use.
+
+## 5. Verifying the privacy guarantee (concrete, not aspirational)
+
+"No audio is stored" needs to be something you can point to, given it's the app's core promise:
+
+- Code review checklist item: nothing in the audio/feature/embedding path is ever passed to a `File`, `SharedPreferences`, a database, or a logging call that survives in release builds.
+- An instrumented test that runs a session against the app's own private storage directories before/after and asserts no new or growing files appear there.
+- Explicit check of what ONNX Runtime/TFLite do with model *inputs* at runtime (as opposed to the model file itself, which is bundled app data, not user data) — some inference runtimes memory-map or cache intermediate tensors; confirm none of that lands on disk.
+- A short privacy note in-app (and in the README once one exists) stating exactly what is processed, for how long, and where it goes (nowhere) — this also gets ahead of the legal wrinkle in §7.
+
+## 6. Testing and validation strategy
+
+- **Unit tests**: clustering/assignment logic (given a sequence of synthetic embeddings, does it produce the expected speaker-slot assignments and correctly detect a "new speaker"?), aggregator math, overflow/edge-case handling from §2 — all pure-Kotlin, no device needed.
+- **Instrumented/on-device tests**: feed fixed WAV fixtures (a handful of labeled short multi-speaker clips, checked into the repo as test assets) through `AudioRecord`-shaped mocks or directly through the VAD → embedding → clustering pipeline, and assert against known-good outputs. This is what makes Phase 2's model swap-in/swap-out safe to iterate on.
+- **Accuracy tracking**: keep the DER/proportion-error numbers from §3.2 as a small tracked benchmark (even a checked-in CSV/markdown table) so future model or threshold changes can be compared against a baseline instead of "it felt better."
+- **Device matrix**: at minimum, the primary development phone plus one noticeably lower-spec device, across at least two Android versions within the `minSdk 29`–current range, given foreground-service and background-mic behavior has changed release to release.
+- **Manual scenario testing**: overlapping speech, a quiet speaker vs. a loud one, someone leaving/re-joining mid-session, phone in a pocket vs. on the table.
+
+## 7. Risks
+
+| Risk | Why it matters | Mitigation |
+|---|---|---|
+| On-device inference too slow/battery-hungry for the chosen model | This is the exact risk flagged in the project brief | §3.2's device-measured benchmarking before committing; two-tier architecture keeps the expensive path off the silence-heavy majority of a session |
+| Overlapping speech (people talking over each other) | Cluster-after-embed approaches (B/C/D) don't natively handle overlap; a debate or family dinner has plenty of it | Start by measuring how often it actually occurs in pilot recordings and how much it skews the *aggregate* proportions (may matter less than turn-level accuracy would suggest); track EEND-style approaches (E) as a later option if it turns out to matter a lot |
+| Cold start / few-speakers-heard ambiguity | Clustering has nothing to compare against for the first speaker(s) | Explicit, tested cold-start policy (first N segments seed initial slots) rather than leaving it as emergent behavior |
+| Processing other people's voices without robust consent handling | Even with nothing stored, live processing of others' speech (and, transiently, voice-biometric-like embeddings) is worth treating carefully — this is a room full of non-users, not just the app's owner | Visible recording indicator (the foreground-service notification is mandatory anyway), a simple in-app statement of what happens to the audio, and treating "everyone in the room should know" as a product requirement, not just a legal footnote |
+| Model licensing | Pretrained speaker-embedding/VAD models often carry non-commercial or attribution terms | Check the license of whichever specific model checkpoint is bundled (Silero, ECAPA-TDNN variants, sherpa-onnx's bundled models) before any distribution beyond personal use |
+| Foreground-service/background-mic platform changes | Android has tightened background microphone access release over release, and the current `targetSdk 34` will need to keep moving | Track Android release notes as part of each targetSdk bump; test the exact "cannot start a microphone foreground service from the background" restriction explicitly (see Phase 1) |
+| Device fragmentation | A pipeline tuned/benchmarked only on the developer's own phone can silently fail on the hardware real users have | §6's device matrix, not skipped as "we'll deal with it later" |
+
+## 8. Tooling and dependencies to add
+
+Nothing beyond the Phase-0 default template exists yet (`gradle/libs.versions.toml` currently has no audio/ML libraries at all — see `STATUS.md`). Expect to add, roughly in the order they're needed:
+
+- Kotlin coroutines (`kotlinx-coroutines-android`) for the capture/processing pipeline, replacing the raw `Thread` usage.
+- An ONNX Runtime Mobile (`onnxruntime-android`) or TensorFlow Lite dependency, depending on which format the chosen VAD/embedding models ship in.
+- Test dependencies for instrumented audio-fixture tests (the existing `androidx.test`/Espresso deps are already present but unused beyond the template stub).
+- A Python environment (outside the Android project, e.g. a `research/` subfolder with its own `requirements.txt`) for the offline benchmarking harness in §3.2 — kept clearly separate from the shipped app.
+- Basic CI config (GitHub Actions or equivalent) once the repo has a remote (Phase 0).
+
+## 9. Decisions log
+
+Resolved with the project owner on 2026-09-03 (superseding the original "open questions" list):
+
+1. **Speaker count**: configurable cap, default ~6. Design the clustering/UI for both the small-debate and larger-family-table cases rather than picking one; the cap is a setting, not a hard architectural limit (Phase 3 UI, Phase 2 clustering).
+2. **Minimum device tier**: 2023+ mid-range phone floor. Phase 2's model choice can lean on this rather than over-constraining for very old hardware — still validated on more than one device per §6, just not the oldest end of the `minSdk 29` range.
+3. **Data export**: strict — nothing survives closing the app. No export feature, opt-in or otherwise, for the initial build. This is the simplest stance to build and to honestly explain to everyone in the room, and it's a strict subset of "allow opt-in export" so it doesn't foreclose adding that later if wanted.
+4. **Distribution scope**: public distribution (e.g. Play Store) is a goal, not just personal/family use. Consequences:
+   - The model-licensing check in §7 (whichever VAD/embedding model Phase 2 selects) needs to happen *before* that model ships, not deferred to a hypothetical future release.
+   - Phase 5's release-signing setup is real work to schedule, not a maybe.
+   - The privacy story (§5) and the in-app disclosure of what's processed (§7) need to be solid enough to stand up to Play Store review and to strangers' scrutiny, not just to people who already trust the developer.
+   - Everyone-in-the-room consent handling (§7) matters more once "everyone in the room" might not know the developer at all.
+
+The fairness-indicator styling question (literal red/yellow/green vs. bars-only) is left for Phase 3, when the UI is actually being built — it doesn't affect anything upstream of that.
