@@ -51,12 +51,39 @@ PYTHONPATH=src python3.11 -m pytest tests/ -v
       exact sourcing/checksums and `scripts/fetch_ami_pilot.sh` to re-fetch it. VoxConverse and
       CHiME-6 were considered too (licensing checked, both usable) but not pulled yet; self-
       recorded pilot sessions still need this project's own consent process, separate from AMI's.
-- [ ] Convert AMI's NXT-XML segment annotations (`data/ami/annotations/extracted/segments/`) into
-      a simpler timestamp format (RTTM or similar) usable by a scoring script — not done yet, the
-      raw ground truth is downloaded but not yet parsed into anything the harness can score
-      against.
-- [ ] DER (Diarization Error Rate) / aggregate-proportion-error scoring script — not started; this
-      harness only exercises the VAD stage so far, not full diarization (no embedding/clustering
-      model chosen yet, see `DEVELOPMENT_PLAN.md` §3.1). Running the VAD port against the AMI
-      pilot audio and comparing to the segment ground truth (once converted) is the next concrete
-      step.
+- [x] AMI's NXT-XML segment annotations converted to RTTM (`results/rttm/`) and a frame-level
+      speech/silence reference array, via `src/laberampel_research/ami_labels.py`.
+- [x] First VAD evaluation run against the AMI pilot: `src/laberampel_research/evaluate_vad.py`,
+      results in `results/vad_pilot_results.{csv,md}`. Scope note: this scores VAD only (is
+      anyone speaking), not diarization (who) — DER proper needs speaker attribution, which
+      doesn't exist yet (Phase 2 unstarted). See "First results" below.
+- [ ] True cross-platform parity proof against actual on-device Kotlin output — still open, see
+      above.
+- [ ] Diarization (speaker-attributed) scoring — blocked on Phase 2 (no embedding/clustering
+      model chosen yet, `DEVELOPMENT_PLAN.md` §3.1).
+
+## First results (2026-09-03, AMI pilot, n=3 meetings — read as directional, not conclusive)
+
+Full table in `results/vad_pilot_results.md`. Headline pattern:
+
+- **The far-field/table-mic condition (`Array1-01`) is meaningfully harder than the clean
+  headset mix** — e.g. TS3003a drops from F1=0.885 (Mix-Headset) to F1=0.622 (Array1-01),
+  missing more than half the actual speech (recall 0.457). This is the condition closest to
+  Laberampel's real use case (phone lying on a table), so it's the one that matters most, and
+  right now it's clearly the weakest.
+- **The VAD under-detects more than it over-detects** across every file — recall is
+  consistently lower than precision, and detected speech-time is consistently *less* than
+  reference speech-time. If this generalizes, the app is more likely to undercount total
+  speaking time than to fabricate speech from noise.
+- **The production hysteresis config (50ms speech / 300ms silence) helps** — F1 is higher than
+  the no-hysteresis "raw" config in every single row, confirming those aren't just cosmetic
+  defaults copied from the library's README.
+- One outlier worth a closer look before trusting the pattern too far: TS3003a/Array1-01's
+  37 percentage-point proportion error is much worse than every other cell — worth checking
+  whether that's a genuinely harder recording or something specific to that one channel/session
+  (mic placement, gain) before generalizing "far-field is ~2x worse" from it.
+
+Caveats: n=3 meetings is a small pilot, not a statistically robust benchmark; frame-level
+accuracy is reported for completeness but the proportion-error column is the one that matches
+what the app's UI actually needs to get right (`DEVELOPMENT_PLAN.md` §1); `inference_wall_s` in
+the CSV is Python/desktop wall-clock time and says nothing about on-device latency.
