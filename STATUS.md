@@ -32,6 +32,16 @@ _Last reviewed: 2026-09-03. This file documents where the project actually stand
 > not run on a device. Debug APK is now ~72MB (mostly unstripped `onnxruntime-android` native libs
 > for all 4 ABIs) — expected to shrink a lot in a proper release build, not yet configured.
 
+> **Update, same day (fifth pass):** actually ran on-device — a Pixel 9 Pro XL emulator (API 36)
+> was already running via `adb` in this environment, so no AVD setup was needed. Installed the
+> debug APK and drove it through `adb`/`uiautomator`: launches cleanly, foreground service starts
+> with the correct notification, the Silero ONNX model loads and runs, the UI live-updates to
+> "Listening — silence" end-to-end, survives ~10s backgrounded, Stop cleanly tears everything down.
+> No crashes anywhere in this run. **Still not verified**: real speech detection (emulator has no
+> live audio routed to its virtual mic — only the silence branch was exercised), the full 10+
+> minute session duration (only ~20s tested), and the zero-disk-writes privacy claim (no audit run
+> yet — see `DEVELOPMENT_PLAN.md` §5). See §4 Phase 1 there for full detail.
+
 ## Goal (from project brief)
 
 An Android app (Kotlin) that records audio and processes it **locally, in real time**, to distinguish speakers and track their speaking time — without permanently storing any audio or transcript. Intended for debate moderators or families ("who talked how much"), inspired by "Lärmampel" (noise-light) devices. On-device processing speed is a known open question, so multiple technical approaches need to be evaluated.
