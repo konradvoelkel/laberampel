@@ -19,7 +19,15 @@ Non-goals for now: identifying speakers *by name* or persisting a voice profile 
 
 ### Functional
 - Start/stop a session from the UI; show live per-speaker time and percentage while running.
-- Automatically detect a new speaker joining and give it a new slot (up to a configurable cap, e.g. 6) without any enrollment step.
+- **User provides (or accepts a default) expected speaker count at session start — default 3 —
+  rather than the system silently auto-discovering speakers up to a loose cap.** *(Revised
+  2026-09-03, supersedes the original "auto-detect up to a configurable cap" framing — see §9
+  decision 1 for the reasoning. Checked whether this would also fix §3.2's over-fragmentation
+  problem on its own: it mostly doesn't, average DER is essentially unchanged — the decision
+  stands on usability grounds, not a measured accuracy win.)* New speakers beyond that
+  count still fold into the nearest existing slot rather than spawning new ones without limit —
+  same overflow mechanism as before, just driven by a real user estimate instead of a generous
+  fixed upper bound.
 - Reset a session; optionally see a short end-of-session summary (in memory only — gone when the app is closed or the session is reset).
 - Graceful behavior when only one person has spoken so far, when everyone is silent, and when the speaker cap is exceeded (fold overflow into "other" rather than crashing or silently misattributing).
 
@@ -193,7 +201,20 @@ Nothing beyond the Phase-0 default template exists yet (`gradle/libs.versions.to
 
 Resolved with the project owner on 2026-09-03 (superseding the original "open questions" list):
 
-1. **Speaker count**: configurable cap, default ~6. Design the clustering/UI for both the small-debate and larger-family-table cases rather than picking one; the cap is a setting, not a hard architectural limit (Phase 3 UI, Phase 2 clustering).
+1. **Speaker count**: ~~configurable cap, default ~6, auto-discovered~~ **REVISED 2026-09-03: user
+   provides (or accepts a default of) the expected speaker count at session start, default 3.**
+   Checked empirically whether this would also fix §3.2's over-fragmentation problem on its own —
+   it mostly doesn't: average DER across the AMI pilot is essentially unchanged (0.416 vs. the old
+   cap's 0.417), a wash, not a fix (see `research/README.md` "Known speaker count" for the
+   per-file numbers, which are similarly mixed — small gains on some files, small regressions on
+   others). **The decision stands on its own merits, not on a DER improvement that didn't
+   materialize**: it makes the *found* speaker count reliably match what the user was told to
+   expect (3, or whatever they set) instead of an arbitrary number up to 6, which matters for
+   usability even when the underlying per-frame accuracy is similar, and it sets up cleanly for a
+   planned future feature — letting users name speakers, which already requires asking who's in
+   the room, so asking for a count upfront isn't a new UX burden. Overflow beyond the estimate
+   still folds into the nearest existing slot (unchanged from the original decision) rather than
+   spawning unlimited new slots.
 2. **Minimum device tier**: 2023+ mid-range phone floor. Phase 2's model choice can lean on this rather than over-constraining for very old hardware — still validated on more than one device per §6, just not the oldest end of the `minSdk 29` range.
 3. **Data export**: strict — nothing survives closing the app. No export feature, opt-in or otherwise, for the initial build. This is the simplest stance to build and to honestly explain to everyone in the room, and it's a strict subset of "allow opt-in export" so it doesn't foreclose adding that later if wanted.
 4. **Distribution scope**: public distribution (e.g. Play Store) is a goal, not just personal/family use. Consequences:

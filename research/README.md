@@ -5,6 +5,13 @@ methodology `DEVELOPMENT_PLAN.md` §3.2 calls for ("build a tiny offline benchma
 Python first"). Deliberately kept separate from the shipped Android app (`../app`); nothing here
 ships in the APK.
 
+**Chosen approach (2026-09-03, per the project owner — see "Known speaker count" below):**
+candidate C — Silero VAD (already shipping) + TitaNet-small speaker embeddings + online
+clustering, with a user-provided expected speaker count (default 3) rather than auto-discovery
+up to a loose cap. Further B/C/D comparison was deliberately stopped in favor of moving forward
+with what's already been measured; the sections below document how that conclusion was reached,
+kept for the eventual technical report, not as an invitation to keep re-litigating it.
+
 ## Why a Python port instead of just calling upstream Silero VAD
 
 `src/laberampel_research/vad_silero.py` is a line-by-line behavioral port of
@@ -244,3 +251,34 @@ pursued further this round: a proper per-candidate merge-threshold sweep (rather
 values tried per candidate here) and combining merge tuning with a re-sweep of
 `similarity_threshold` (both were held fixed here to isolate the merge effect, which leaves the
 two-parameter joint optimum unexplored).
+
+## Known speaker count (2026-09-03)
+
+Project decision (`DEVELOPMENT_PLAN.md` §9, decision 1, revised): the app will ask the user for
+an expected speaker count at session start (default 3) instead of silently auto-discovering
+speakers up to a loose cap of ~6. Per the owner's explicit direction, this closed out further
+B/C/D comparison — candidate C (TitaNet embeddings) is the chosen approach going forward, at
+whatever tuning level was already reached, not a further-optimized one.
+
+Before locking in the reasoning, checked one thing empirically rather than assuming it:
+does giving the clusterer the *right* speaker count (instead of the old loose cap) also fix the
+over-fragmentation problem from "Candidate C" above, on its own? `evaluate_known_speaker_count.py`
+ran candidate C (similarity_threshold=0.4, no merge pass) with `max_speakers` set to the AMI
+pilot's true count (4, every meeting here), the app's actual default (3 — a deliberate
+under-estimate for these particular files, a realistic case since real users will sometimes guess
+wrong), and the old cap (6), for comparison. Full table in `results/known_speaker_count_results.md`.
+
+**It mostly doesn't fix accuracy — average DER across the 6 files is essentially unchanged:
+0.416 (true count 4) vs. 0.416 (default 3) vs. 0.417 (old cap 6).** Per-file results are mixed,
+not uniformly better: most files improve slightly with a tighter count (e.g. ES2002a/Array1-01
+0.518→0.509), but not all (TS3003a/Mix-Headset gets slightly *worse*, 0.289→0.305). This is
+consistent with the clustering-policy finding above — merely limiting the cluster count doesn't
+reliably improve clustering quality on its own; it just controls how many labels the system is
+allowed to invent.
+
+**The decision to ask for a speaker count still stands, on different grounds than accuracy:**
+it makes the number of speakers *shown* to the user reliably match what they were told to expect,
+which matters for a usable UI independent of the underlying per-frame DER, and it sets up the
+planned speaker-naming feature. Worth being explicit that this is a product/UX justification, not
+an accuracy one — the DER hope didn't pan out on this pilot, and pretending otherwise would
+misrepresent what was actually measured.
