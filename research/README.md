@@ -121,3 +121,47 @@ Caveats: n=3 meetings is a small pilot, not a statistically robust benchmark; fr
 accuracy is reported for completeness but the proportion-error column is the one that matches
 what the app's UI actually needs to get right (`DEVELOPMENT_PLAN.md` §1); `inference_wall_s` in
 the CSV is Python/desktop wall-clock time and says nothing about on-device latency.
+
+## Candidate B: MFCC + online clustering (2026-09-03)
+
+First diarization candidate from `DEVELOPMENT_PLAN.md` §3.1 — `src/laberampel_research/mfcc.py`
+(a from-scratch, checkable-by-formula MFCC implementation, not a third-party speech-features
+dependency), `clustering.py` (online leader-follower clustering on cosine similarity, matching
+the streaming constraint the real app has to operate under), and `diarize_baseline.py` (ties the
+already-parity-confirmed VAD gate to segmentation, feature extraction, and clustering). Scored
+with [simpleder](https://github.com/wq2012/SimpleDER), a standard DER implementation, rather than
+a hand-rolled scorer.
+
+**A real bug was caught and fixed before trusting any number**, worth recording because it's
+exactly the kind of thing that would otherwise quietly invalidate a result: the first run fed the
+clusterer the full 13-coefficient MFCC mean vector, including c0. c0 is ~log-energy (loudness),
+not spectral shape, and its magnitude (~10–60) dwarfs c1–c12 (~O(1)) — left in, it dominates
+cosine similarity so completely that *every* segment looks ~0.99+ similar regardless of speaker,
+and the clusterer collapses almost everything into one cluster. This was caught by printing a
+pairwise similarity matrix over real segments (see the diagnostic in the commit that fixed this),
+not by DER alone — the first (buggy) DER numbers looked plausible (0.3–0.75) purely because
+"everyone is one cluster" happens to score tolerably on meetings with one dominant talker, which
+is a trap worth flagging for future work on this codebase: **a DER score alone doesn't prove the
+clustering is doing anything — check `num_speakers_found` and a similarity matrix too.**
+
+After dropping c0 (`feature_vector = coeffs[:, 1:].mean(axis=0)`) and rescaling the similarity-
+threshold sweep to match the corrected range, results (full table in
+`results/diarization_baseline_results.md`, `max_speakers=6` per the app's default cap):
+
+- **DER is uniformly poor: 0.53–0.88 across every meeting/stream/threshold combination.** No
+  threshold in the swept range (0.3–0.85) gets close to a usable diarization result.
+- The clusterer now over-fragments instead of under-fragmenting — it hits the 6-speaker cap in
+  most cells despite only 4 true speakers, meaning short-term MFCC similarity varies more with
+  *what's being said* (phonetic content) than *who's* saying it, at least with this simple a
+  feature (a single mean-pooled vector per ~1.5–2s chunk, no delta features, no per-session
+  normalization).
+- This is consistent with — and now empirically confirms rather than just assumes —
+  `DEVELOPMENT_PLAN.md` §3.1's own prediction that candidate B is "noticeably worse than modern
+  embeddings, especially with more than 2-3 speakers." It was expected to be beaten; it's useful
+  as a measured floor, not as a candidate worth further tuning.
+
+**Conclusion: candidate B is not viable as-is.** Further hyperparameter search on this feature
+representation is deprioritized — the plan's own comparison table already predicts this ceiling,
+and the more productive next step is candidate C (VAD + a real speaker-embedding model), which
+needs its own model-sourcing/licensing decision before implementation, similar to the VAD library
+choice earlier in this project.

@@ -56,8 +56,16 @@ condition (closest to Laberampel's real use case) scores meaningfully worse than
 headset condition, and the VAD under-detects more than it over-detects. Directional only, n=3. Cross-platform parity between the Python port and real on-device Kotlin
 is now confirmed exactly (0 mismatches across 625 frames on a fixed real-speech fixture — see
 `research/README.md` "Cross-platform parity"), so the VAD-only numbers above describe actual
-production behavior, not just a Python approximation of it. Not yet done: any diarization/DER
-scoring — this only covers the VAD stage, not speaker attribution, which is blocked on Phase 2.)*
+production behavior, not just a Python approximation of it.
+
+Candidate B (MFCC + online clustering) is now implemented and scored with a standard DER tool
+(simpleder) — see `research/README.md` "Candidate B" for the full writeup, including a real
+feature-normalization bug (c0/energy dominating cosine similarity) caught and fixed before
+trusting any number. After the fix: DER is uniformly poor, 0.53–0.88 across every meeting/stream/
+threshold combination tested, confirming (not just assuming) this table's own prediction that
+candidate B is "noticeably worse than modern embeddings." Not pursuing further tuning of B —
+moving to candidate C (VAD + speaker embeddings) next, which needs its own model-sourcing/
+licensing decision first.)*
 
 1. **Build a tiny offline benchmark harness in Python first**, not in the app. The user's own background makes this the natural place to prototype: implement (B), (C), and (D) against a fixed set of short labeled recordings, and compute Diarization Error Rate (DER = (false alarm + missed speech + speaker confusion) / total speech time) plus a simpler "aggregate proportion error" metric that reflects what the app actually needs (how far off is the reported 62/23/15% split from ground truth). This produces a hard accuracy number per approach before any Kotlin/ONNX porting work happens.
 2. **Use a small mix of public and self-recorded audio.** Public meeting-diarization datasets (e.g. AMI Meeting Corpus, VoxConverse) are a reasonable starting point but don't match the target scenario (a single phone mic on a table, close-talking, 2–4 people, possibly children's voices). Record and hand-label a handful of short (~5 minute) pilot sessions in the actual target settings — with the consent of everyone recorded, and delete the raw files once labeled/converted to features, consistent with the project's own privacy stance. This step matters: a model tuned on studio-quality meeting audio can fail badly on a phone mic across a kitchen table.

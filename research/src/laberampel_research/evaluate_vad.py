@@ -22,10 +22,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
 
 from laberampel_research.ami_labels import load_meeting_segments, speech_frame_reference, write_rttm
-from laberampel_research.vad_silero import FrameSize, Mode, SampleRate, VadSilero
+from laberampel_research.vad_pipeline import FRAME_SIZE, SAMPLE_RATE, compute_speech_frames
 
 RESEARCH_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = RESEARCH_DIR / "data" / "ami"
@@ -33,9 +32,6 @@ RESULTS_DIR = RESEARCH_DIR / "results"
 
 MEETINGS = ["ES2002a", "IS1000a", "TS3003a"]
 STREAMS = ["Mix-Headset", "Array1-01"]
-
-FRAME_SIZE = FrameSize.FRAME_SIZE_512
-SAMPLE_RATE = SampleRate.SAMPLE_RATE_16K
 
 CONFIGS = {
     "production": dict(speech_duration_ms=50, silence_duration_ms=300),
@@ -86,38 +82,19 @@ class RunResult:
         return abs(det_pct - ref_pct)
 
 
-def frame_audio(audio: np.ndarray, frame_size: int) -> np.ndarray:
-    n_frames = len(audio) // frame_size
-    return audio[: n_frames * frame_size].reshape(n_frames, frame_size)
-
-
 def run_one(meeting: str, stream: str, config_name: str) -> RunResult:
     wav_path = DATA_DIR / "audio" / f"{meeting}.{stream}.wav"
-    audio, sr = sf.read(wav_path, dtype="int16")
-    assert sr == SAMPLE_RATE.value, f"expected {SAMPLE_RATE.value}Hz, got {sr}Hz for {wav_path}"
+    model_path = RESEARCH_DIR / "models" / "silero_vad.onnx"
 
-    frames = frame_audio(audio, FRAME_SIZE.value)
+    t0 = time.perf_counter()
+    detected, frames = compute_speech_frames(wav_path, model_path, CONFIGS[config_name])
+    inference_wall_s = time.perf_counter() - t0
+
     num_frames = len(frames)
-    duration_s = len(audio) / sr
+    duration_s = num_frames * FRAME_SIZE.value / SAMPLE_RATE.value
 
     segments = load_meeting_segments(DATA_DIR / "annotations" / "extracted", meeting)
     reference = speech_frame_reference(segments, num_frames, FRAME_SIZE.value, SAMPLE_RATE.value)
-
-    vad = VadSilero(
-        sample_rate=SAMPLE_RATE,
-        frame_size=FRAME_SIZE,
-        mode=Mode.NORMAL,
-        model_path=RESEARCH_DIR / "models" / "silero_vad.onnx",
-        **CONFIGS[config_name],
-    )
-    detected = np.zeros(num_frames, dtype=bool)
-    t0 = time.perf_counter()
-    try:
-        for i in range(num_frames):
-            detected[i] = vad.is_speech(frames[i])
-    finally:
-        vad.close()
-    inference_wall_s = time.perf_counter() - t0
 
     tp = int(np.sum(detected & reference))
     fp = int(np.sum(detected & ~reference))

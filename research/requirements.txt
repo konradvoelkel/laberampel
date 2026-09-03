@@ -7,3 +7,5 @@ onnxruntime==1.16.3
 numpy<2  # onnxruntime 1.16.3's wheel predates numpy 2.0's C-API break; numpy>=2 segfaults on session.run
 soundfile
 pytest
+scipy==1.17.1     # DCT for MFCC (fftpack) and simpleder's Hungarian-algorithm speaker mapping
+simpleder==0.0.5  # standard reference DER implementation (https://github.com/wq2012/SimpleDER)
