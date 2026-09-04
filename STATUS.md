@@ -155,16 +155,31 @@ Pixel 10 Pro too (not re-run there this pass, nor were the new ones).
   live "themed icons" toggle on either device. See `DEVELOPMENT_PLAN.md` §10.3. A 512×512 PNG for
   the Play Store listing itself also isn't produced yet.
 
+**Alpha-launch prep pass, 2026-09-04**: with the physical device unavailable until evening, most
+of the Play Store prep that doesn't need it got done — see `DEVELOPMENT_PLAN.md` §14.2 for the
+full writeup. New: `store_listing/LISTING.md` (listing text, draft content-rating/data-safety
+answers), `store_listing/screenshots/` (4 real emulator screenshots), `store_listing/assets/`
+(the 512×512 hi-res icon — composited from the actual launcher icon layers, closing the §10.3 gap
+below — and a first-pass feature graphic), and `PRIVACY_POLICY.md`'s text published as a designed
+page (link in §14.2 — currently private, needs sharing or a permanent host). **Blocked, not
+skipped**: the release keystore (an attempt to generate it was refused by the harness's own
+permission classifier, not a choice made here — needs the owner to run the documented `keytool`
+command or explicitly authorize it), and creating the Google Play Developer account itself (a real
+account + fee, squarely the owner's own action).
+
 ## Suggested next steps
 
-1. The on-device remember/forget flow (§11.2) and the rename-dialog interaction (§11.1) both still
-   need a real live-session check — do them together, see "What's NOT yet verified" above.
-2. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
+1. **Generate the release keystore** — either the owner runs the command in
+   `app/keystore.properties.example`, or explicitly authorizes it being run on their behalf
+   (`DEVELOPMENT_PLAN.md` §14.2). Nothing else in the release-build path is blocked on this.
+2. Once the physical device is back: the live multi-speaker screenshot for the store listing, the
+   on-device remember/forget flow + rename-dialog interaction check (§11.1/§11.2), and — separately
+   — a Google Play Developer account, sharing/hosting `PRIVACY_POLICY.md` properly, and the actual
+   Play Console submission (tester list for Closed testing, content rating, data safety form).
+3. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
    technically met, but not independently tried).
-3. When actually approaching publication: generate the real release keystore (owner explicitly
-   deferred this, see `app/keystore.properties.example` and `DEVELOPMENT_PLAN.md` §14.2), review
-   and host `PRIVACY_POLICY.md`, then the Play Console/store-listing work.
 4. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
    procedure ready) — the one remaining Phase 4 exit-criterion gap, held back this pass at the
    owner's request.
-5. Launcher icon's monochrome/themed-icon variant, and the 512×512 Play Store PNG (§10.3).
+5. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
+   toggle on either device (the 512×512 Play Store PNG itself is now done, see above).

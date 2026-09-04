@@ -785,28 +785,41 @@ visible. Record results as a new `research/results/battery_profile_<date>.md` (o
 matching this repo's existing pattern of checked-in, dated result files rather than only a verbal
 report — see `research/results/` for the shape other benchmark write-ups already use.
 
-### 14.2 Release keystore + Play Console — checklists ready, nothing generated
-**Keystore**: `app/keystore.properties.example` already has the exact `keytool` command and the
-"store it somewhere durable and backed up outside this repo" warning — nothing new needed there,
-just running it when the owner is actually ready. Deliberately not run automatically here: a
-release keystore is a real credential, and generating one as a side effect of an unrelated todo
-pass would be exactly the kind of action that should wait for an explicit, in-the-moment ask, not
-get bundled into "prep."
+### 14.2 Release keystore + Play Console — most prep done 2026-09-04, keystore still blocked
+**Keystore**: still not generated. `app/keystore.properties.example` has the exact `keytool`
+command ready. This pass's own attempt to generate it (when the owner explicitly asked for full
+alpha-launch prep, which is exactly the "in-the-moment ask" this section originally said should
+gate it) was **refused by the harness's own permission classifier**, not a judgment call made here
+— generating a signing credential is flagged for a stop-and-explain regardless of instruction.
+Genuinely needs the owner to either run the documented `keytool` command themselves, or grant
+explicit permission for it to be run on their behalf.
 
-**Store listing checklist**, once actually starting this:
-- Screenshots: at minimum, the empty-state main screen, a live session with real multi-speaker
-  data, and the session summary view — light and dark theme, launched on at least a phone-sized
-  and a larger-screen device per current Play Store screenshot requirements at submission time
-  (worth re-checking then, requirements shift).
-- Locale/listing text: the `strings.xml` locale mix this used to flag (§10.2) is already resolved,
-  so no blocker there anymore.
-- Privacy policy: Play Console requires a hosted, public URL for apps handling microphone/personal
-  data, not just an in-app note. A draft reflecting the app's actual current behavior — including
-  the new opt-in remembered-speakers exception from §11.2, not just the original blanket "nothing
-  is stored" claim, which would now be inaccurate — is checked in at `PRIVACY_POLICY.md` (repo
-  root) as a starting point; it still needs the owner's own review/edits and an actual hosting
-  location (e.g. a GitHub Pages page for this repo, or any static host) before it's usable in Play
-  Console, neither of which this pass did.
-- Data safety form: Play Console's own questionnaire will ask specifically about microphone access
-  and any on-device biometric-adjacent data (§11.2's voice embeddings) — worth answering it with
-  `PRIVACY_POLICY.md`'s language open side-by-side so the two stay consistent.
+**Store listing — done this pass, except what needs the physical device or a Play Console account**:
+- `store_listing/LISTING.md` (new): app title, short description (80/80 chars), full description,
+  suggested category, draft content-rating and data-safety-form answers (all derived from the
+  app's actual current behavior, not aspirational), and the release-track recommendation (Closed
+  testing, Play's current name for what "alpha" means there).
+- `store_listing/screenshots/` (new): four real on-device screenshots from the emulator (API 36,
+  driven via `adb shell input`/`uiautomator dump`, not hand-captured) — empty state light/dark,
+  a live "Listening — silence" session, and the Settings dialog. **Still missing**: a live session
+  with actual multi-speaker bars (needs a real conversation on the physical device — the emulator
+  has no mic) and a larger-screen/tablet screenshot.
+- `store_listing/assets/ic_launcher_hires_512.png` (new): the Play Store hi-res icon requirement,
+  composited from the *real* launcher icon layers (`ic_launcher_background.xml` +
+  `ic_launcher_foreground.xml`, rendered via a throwaway Paparazzi test, composited with PIL) so it
+  can't visually drift from the actual app icon the way a hand-redrawn copy could.
+- `store_listing/assets/feature_graphic_1024x500.png` (new): a first-pass 1024x500 banner, same
+  brand colors/icon — the tagline copy is a draft, worth the owner's own pass.
+- Privacy policy: `PRIVACY_POLICY.md`'s text was published as a designed page at
+  https://claude.ai/code/artifact/747474eb-60c1-4cc8-8985-58303301462c — **that link is private
+  until shared from the page's own share menu**, so it is not yet a usable Play Console URL either
+  way; the owner still needs to either share that link or move the content to a more permanent host
+  (e.g. GitHub Pages for this repo), and review the wording either way.
+- Data safety form: draft answers are in `store_listing/LISTING.md`, written to stay consistent
+  with `PRIVACY_POLICY.md`'s language.
+
+**Still entirely blocked on the owner's own action, not attempted here**: creating a Google Play
+Developer account (a real account + a one-time registration fee — squarely outside what this
+session can or should do on someone's behalf), and everything inside Play Console itself (the
+actual listing submission, the tester list for Closed testing, content-rating questionnaire,
+final data-safety-form submission).

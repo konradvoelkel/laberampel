@@ -1,8 +1,12 @@
 # Laberampel Privacy Policy
 
 _Draft, prepared 2026-09-04 as prep for a future Play Store listing (see `DEVELOPMENT_PLAN.md`
-§14.2). Not yet reviewed by the app's owner or hosted anywhere public — needs both before it can
-be linked from a Play Console listing. Reflects the app's actual behavior as of this commit; keep
+§14.2). Not yet reviewed by the app's owner. A designed version of this same text is published at
+https://claude.ai/code/artifact/747474eb-60c1-4cc8-8985-58303301462c as a starting point for a real
+hosting location — **that link is private until shared from the page's own share menu**, so it is
+not yet usable as a Play Console privacy policy URL. Either share it and use that link, or move
+this content to a more permanent host (e.g. GitHub Pages for this repo). Reflects the app's actual
+behavior as of this commit; keep
 this in sync with `CLAUDE.md`'s privacy guarantee and `DEVELOPMENT_PLAN.md` §5/§11.2 as the app
 changes, don't let it drift into an inaccurate claim in either direction — over- or under-stating
 what the app does is equally a problem for something making a privacy claim to strangers via an
