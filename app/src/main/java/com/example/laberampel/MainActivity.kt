@@ -6,32 +6,38 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.RadioGroup
-import android.widget.SeekBar
+import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.slider.Slider
 import com.konovalov.vad.silero.config.Mode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.google.android.material.R as MaterialR
 
 /**
  * Drives [AudioCaptureService], a continuous foreground-service capture backbone (Phase 1, see
@@ -40,18 +46,25 @@ import kotlin.math.roundToInt
  * speech/silence state and per-speaker running durations as proportional bars (Phase 3) — the
  * actual capture, VAD, embedding, and clustering all live in the service so they survive
  * backgrounding.
+ *
+ * UI is built from idiomatic Material 3 components (Phase 5 redesign, DEVELOPMENT_PLAN.md §10):
+ * a [MaterialToolbar] top app bar (settings lives there as a menu action instead of a floating
+ * button that used to overlap other content), an [ExtendedFloatingActionButton] for the primary
+ * record/stop action, and [MaterialCardView] + [LinearProgressIndicator] per speaker row instead
+ * of hand-built [View]s.
  */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var btnRecord: MaterialButton
+    private lateinit var btnRecord: ExtendedFloatingActionButton
     private lateinit var tvStatus: TextView
     private lateinit var tvSpeakerCount: TextView
     private lateinit var btnSpeakerCountMinus: MaterialButton
     private lateinit var btnSpeakerCountPlus: MaterialButton
-    private lateinit var btnSettings: MaterialButton
     private lateinit var tvListLabel: TextView
     private lateinit var speakerListContainer: LinearLayout
     private lateinit var settings: AppSettings
+
+    private var settingsMenuItem: MenuItem? = null
 
     private var isSessionRunning = false
     private var isBound = false
@@ -102,12 +115,13 @@ class MainActivity : AppCompatActivity() {
 
         settings = AppSettings(this)
 
+        setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
+
         btnRecord = findViewById(R.id.btnRecord)
         tvStatus = findViewById(R.id.tvStatus)
         tvSpeakerCount = findViewById(R.id.tvSpeakerCount)
         btnSpeakerCountMinus = findViewById(R.id.btnSpeakerCountMinus)
         btnSpeakerCountPlus = findViewById(R.id.btnSpeakerCountPlus)
-        btnSettings = findViewById(R.id.btnSettings)
         tvListLabel = findViewById(R.id.tvListLabel)
         speakerListContainer = findViewById(R.id.speakerListContainer)
 
@@ -134,13 +148,26 @@ class MainActivity : AppCompatActivity() {
                 updateSpeakerCountLabel()
             }
         }
-        btnSettings.setOnClickListener { showSettingsDialog() }
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_main, menu)
+        settingsMenuItem = menu.findItem(R.id.action_settings).apply { isEnabled = !isSessionRunning }
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_settings) {
+            showSettingsDialog()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
     }
 
     override fun onStart() {
@@ -268,19 +295,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildSpeakerRow(slot: Int, ms: Long, fraction: Float): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val card = MaterialCardView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(16) }
+            ).apply { bottomMargin = dp(12) }
+            radius = dp(12).toFloat()
+            cardElevation = 0f
+            strokeWidth = dp(1)
+            strokeColor = MaterialColors.getColor(this, MaterialR.attr.colorOutlineVariant)
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(14))
         }
 
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val nameView = TextView(this).apply {
             text = getString(R.string.speaker_row_format, slot + 1)
-            textSize = 15f
-            setTypeface(typeface, Typeface.BOLD)
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleMedium)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val detailView = TextView(this).apply {
@@ -289,39 +323,39 @@ class MainActivity : AppCompatActivity() {
                 formatDuration(ms),
                 (fraction * 100).roundToInt(),
             )
-            textSize = 13f
-            alpha = 0.75f
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
+            setTextColor(MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant))
         }
         header.addView(nameView)
         header.addView(detailView)
 
-        val barRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val progress = LinearProgressIndicator(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(12),
-            ).apply { topMargin = dp(6) }
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+            isIndeterminate = false
+            max = PROGRESS_MAX
+            progress = (fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt()
+            trackCornerRadius = dp(4)
+            setIndicatorColor(speakerColor(slot))
+            trackColor = MaterialColors.getColor(this, MaterialR.attr.colorSurfaceVariant)
         }
-        val fillWeight = fraction.coerceIn(0f, 1f)
-        barRow.addView(barSegment(speakerColor(slot), fillWeight))
-        barRow.addView(barSegment(ContextCompat.getColor(this, R.color.bar_track), 1f - fillWeight))
 
-        row.addView(header)
-        row.addView(barRow)
-        return row
-    }
-
-    private fun barSegment(color: Int, weight: Float): View = View(this).apply {
-        setBackgroundResource(R.drawable.bg_bar_segment)
-        backgroundTintList = ColorStateList.valueOf(color)
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weight)
+        content.addView(header)
+        content.addView(progress)
+        card.addView(content)
+        return card
     }
 
     private fun placeholderTextView(@StringRes resId: Int, subtle: Boolean = false): TextView =
         TextView(this).apply {
             text = getString(resId)
-            textSize = if (subtle) 12f else 15f
-            alpha = if (subtle) 0.6f else 0.8f
+            setTextAppearance(
+                if (subtle) MaterialR.style.TextAppearance_Material3_BodySmall
+                else MaterialR.style.TextAppearance_Material3_BodyMedium,
+            )
+            setTextColor(MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant))
             if (subtle) setPadding(0, dp(8), 0, 0)
         }
 
@@ -347,11 +381,12 @@ class MainActivity : AppCompatActivity() {
         // TalkBack reads contentDescription over visible text when both are set -- without this,
         // a screen reader would always announce "record" even while the button reads "Stop".
         btnRecord.contentDescription = label
+        btnRecord.setIconResource(if (isSessionRunning) R.drawable.ic_stop_24 else R.drawable.ic_mic_24)
         btnSpeakerCountMinus.isEnabled = !isSessionRunning
         btnSpeakerCountPlus.isEnabled = !isSessionRunning
         // Settings (VAD sensitivity, clustering threshold) only take effect at session start --
         // disabled while running so it's clear a mid-session change wouldn't do anything yet.
-        btnSettings.isEnabled = !isSessionRunning
+        settingsMenuItem?.isEnabled = !isSessionRunning
         if (!isSessionRunning) {
             tvStatus.text = getString(R.string.status_stopped)
         }
@@ -361,7 +396,7 @@ class MainActivity : AppCompatActivity() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_settings, null)
         val rgVadMode = dialogView.findViewById<RadioGroup>(R.id.rgVadMode)
         val tvThresholdValue = dialogView.findViewById<TextView>(R.id.tvThresholdValue)
-        val sbThreshold = dialogView.findViewById<SeekBar>(R.id.sbThreshold)
+        val sliderThreshold = dialogView.findViewById<Slider>(R.id.sliderThreshold)
 
         fun modeToRadioId(mode: Mode) = when (mode) {
             Mode.AGGRESSIVE -> R.id.rbVadAggressive
@@ -375,27 +410,22 @@ class MainActivity : AppCompatActivity() {
             else -> Mode.NORMAL
         }
 
-        fun renderThreshold(progress: Int) {
-            tvThresholdValue.text = "%.2f".format(progress / 100f)
+        fun renderThreshold(value: Int) {
+            tvThresholdValue.text = "%.2f".format(value / 100f)
         }
 
         rgVadMode.check(modeToRadioId(settings.vadMode))
-        val initialProgress = (settings.clusteringThreshold * 100).roundToInt()
-        sbThreshold.progress = initialProgress
-        renderThreshold(initialProgress)
-        sbThreshold.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) =
-                renderThreshold(progress)
-            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
-        })
+        val initialValue = (settings.clusteringThreshold * 100).roundToInt()
+        sliderThreshold.value = initialValue.toFloat()
+        renderThreshold(initialValue)
+        sliderThreshold.addOnChangeListener { _, value, _ -> renderThreshold(value.roundToInt()) }
 
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.settings)
             .setView(dialogView)
             .setPositiveButton(R.string.settings_save) { _, _ ->
                 settings.vadMode = radioIdToMode(rgVadMode.checkedRadioButtonId)
-                settings.clusteringThreshold = sbThreshold.progress / 100f
+                settings.clusteringThreshold = sliderThreshold.value / 100f
             }
             .setNegativeButton(R.string.settings_cancel, null)
             .setNeutralButton(R.string.settings_reset) { _, _ -> settings.resetToDefaults() }
@@ -405,6 +435,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val MIN_SPEAKER_COUNT = 1
         private const val MAX_SPEAKER_COUNT = 8
+        private const val PROGRESS_MAX = 1000
 
         private val SPEAKER_COLORS = intArrayOf(
             R.color.speaker_1,

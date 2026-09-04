@@ -231,11 +231,14 @@ Resolved with the project owner on 2026-09-03 (superseding the original "open qu
 
 ## 10. Backlog (added 2026-09-04): automated UI testing and a design review
 
-**Not started** — deliberately scoped as a todo list only, per explicit owner instruction ("let's
-not dive into work right now, let's just write a good todo list for later"). Partly distilled from
-`HOW-TO-ANDROID-ONNX.md` (project root, untracked — owner-provided reference doc from a separate
-shipped Android/ONNX vision app; genuinely useful, references below are to its section numbers).
-Whoever picks this up should also just read that doc directly rather than only this summary.
+Originally scoped as a todo-list-only backlog, per explicit owner instruction ("let's not dive
+into work right now, let's just write a good todo list for later"). The owner then asked for
+§10.2's redesign specifically ("First come up with a better UI, based on Material 3 components,
+idiomatic. Only then write tests."), which is **done** as of 2026-09-04 — see §10.2 below for what
+changed. §10.1 (automated UI testing) is genuinely next, now unblocked. Partly distilled from
+`HOW-TO-ANDROID-ONNX.md` (project root, now committed — owner-provided reference doc from a
+separate shipped Android/ONNX vision app; genuinely useful, references below are to its section
+numbers). Whoever picks this up should also just read that doc directly, not only this summary.
 
 ### 10.1 Automated UI/instrumented testing (currently zero — a real gap)
 The app has zero UI tests today: `ExampleInstrumentedTest.kt` is still the unedited template
@@ -256,7 +259,7 @@ the UI layer. Roughly cheapest-to-build first:
    once Bluetooth/wired-headset routing is handled at all, not just rotation).
 4. Screenshot/config-matrix testing (e.g. Paparazzi — JVM-only, no emulator needed) across
    light/dark mode × at least two screen widths, with golden images diffed on every change. Would
-   have caught the settings-button overlap bug in §10.2 without needing a physical device
+   have caught the settings-button overlap bug fixed in §10.2 without needing a physical device
    (HOW-TO-ANDROID-ONNX.md §4.6).
 5. The blanket "no error surface visible" check pattern (HOW-TO-ANDROID-ONNX.md §4.2) — not
    directly applicable yet since this app doesn't use Snackbar/Toast for errors (the permission-
@@ -268,46 +271,69 @@ the UI layer. Roughly cheapest-to-build first:
    already tracked elsewhere, not duplicated here: a labeled multi-speaker WAV fixture + expected-
    output regression test, see `STATUS.md` "What's NOT yet verified" and §6 above.
 
-### 10.2 UI/visual design — a real critical review, not just incremental fixes
+### 10.2 UI/visual design — real critical review, now implemented (done 2026-09-04)
 Explicit owner feedback (2026-09-04): the current UI isn't good, citing the settings button
-overlapping other elements as a concrete example. That specific bug is real and reproducible, not
-a taste question — worth fixing on its own before any broader redesign:
-- **Known bug**: `activity_main.xml`'s `btnSettings` (top-right, `layout_marginTop="24dp"`) and
-  `speakerCountRow` (centered, spanning most of the width, `layout_marginTop="32dp"`) sit at
-  almost the same vertical position with no width reservation between them — on a narrow phone,
-  `speakerCountRow`'s right edge (the `+` stepper button) can run directly under/into
-  `btnSettings`. Needs either an explicit `layout_marginEnd` on `speakerCountRow` that reserves
-  `btnSettings`'s width, or (more robust) both rebuilt into one properly constrained top bar
-  (a `Barrier` or horizontal chain), not independent parent-relative constraints that only happen
-  not to collide at one specific screen width.
-- **The bigger, open question the owner raised**: is the visual design actually Material Design,
-  and which version? Current understanding, worth re-verifying properly rather than trusting this
-  note as-is: the **theme** is Material 3 (`Theme.Material3.DayNight.NoActionBar`, `material`
-  1.10.0 in `gradle/libs.versions.toml`), but the **screen construction** mostly isn't idiomatic
-  M3 — `MainActivity` builds speaker rows and placeholders as raw `LinearLayout`/`TextView`/`View`
-  calls in Kotlin (`buildSpeakerRow`, `barSegment`, `placeholderTextView`) rather than M3
-  components: `LinearProgressIndicator` instead of hand-built weighted `View`s for the bars, the
-  M3 typography scale (`TextAppearance.Material3.*`) instead of raw `textSize` values, M3 spacing
-  tokens instead of hand-picked `dp` values, `MaterialAlertDialogBuilder` instead of plain
-  `AlertDialog.Builder` for the settings dialog. None of this is broken, but it's not
-  idiomatically M3 either, which is likely part of what reads as "bad" — a real design pass should
-  either commit to M3 components throughout or make a deliberate, documented choice not to.
-- Also worth a proper look while in there: dark-mode contrast (`bar_track` = `#E0E0E0` was picked
-  against a light background only, never checked against `Theme.Material3.DayNight`'s dark
-  variant), and whether `MainActivity`'s fully-manual, imperative view construction (no Compose,
-  no XML-declared list items) is the right long-term structure versus migrating to Jetpack
-  Compose, now the more current idiomatic choice for exactly this kind of dynamic, data-driven
-  list UI.
-- **Locale inconsistency spotted while reading `strings.xml` for this list**: the default
-  `values/strings.xml` mixes English (`"Stop"`, `"Not listening"`, `"Speakers:"`) with one
-  untranslated German string (`record` = `"Losi los"`, colloquial South German/Austrian for "come
-  on, let's go") — no `values-de/strings.xml` exists. Given the app's own name is German
-  ("Laberampel"), worth deciding deliberately whether this should be a German-first app needing a
-  full `values-de` (with `values/strings.xml` as the English fallback) or an English-first app
-  where `"Losi los"` should just become `"Start"`/`"Go"` — not left as an accidental mix.
-  HOW-TO-ANDROID-ONNX.md §4.5 also flags a cheap pure-JVM test worth adding once locales exist:
-  parse `strings.xml` files directly and diff key sets/values between the default and each
-  override, catching exactly this kind of drift automatically going forward.
+overlapping other elements as a concrete example, followed by an explicit instruction to redesign
+around **idiomatic Material 3 components** before writing any UI tests (§10.1), and to defer the
+locale question (below) until closer to the Play Store listing. Asked whether this should be a
+bigger Compose migration or stay View-based with real M3 widgets — owner chose the latter (lower
+risk, keeps Espresso as the natural next-phase test tool).
+
+What changed, all in `app/src/main/res/layout/activity_main.xml` and `MainActivity.kt`:
+- **Settings button overlap bug, fixed by removing the floating button entirely.** Settings is now
+  a `MaterialToolbar` action icon (`res/menu/menu_main.xml`, standard `setSupportActionBar` +
+  `onCreateOptionsMenu`/`onOptionsItemSelected` pattern) instead of a hand-positioned button
+  competing for the same screen region as the speaker-count row — the overlap can't recur because
+  the toolbar owns and lays out its own action-icon space.
+- **Root layout rebuilt around `CoordinatorLayout` + `AppBarLayout`**, the standard Material
+  structure for "app bar on top, scrollable content below, a floating primary action" — replacing
+  the previous flat `ConstraintLayout` with independent parent-relative constraints (the actual
+  mechanism behind the overlap bug). Content lives in a `NestedScrollView` so it doesn't clip on
+  short screens with several speaker cards.
+- **Record/stop button is now an `ExtendedFloatingActionButton`** (mic/stop icon + text, swapped
+  in `updateUiForRunningState()`) instead of a `MaterialButton` painted with a hand-drawn red oval
+  drawable (`bg_recording_button.xml`, now deleted along with the now-unused `red` color) — the FAB
+  picks up Material's theme-driven primary-container color automatically, light and dark alike.
+- **Speaker rows are `MaterialCardView` + `LinearProgressIndicator`** instead of a hand-built
+  `LinearLayout` of weighted `View`s (`bg_bar_segment.xml`, now deleted). This incidentally fixes
+  the dark-mode contrast gap flagged in the previous version of this note: the track color is now
+  resolved at runtime via `MaterialColors.getColor(view, R.attr.colorSurfaceVariant)` instead of a
+  hardcoded `#E0E0E0` picked only against a light background.
+- **Settings dialog uses `MaterialAlertDialogBuilder` and a real `Slider`** (with tick marks, a
+  themed thumb/track) instead of `AlertDialog.Builder` + a raw `SeekBar`.
+- **Speaker-count stepper uses M3 outlined icon buttons** (`Widget.Material3.Button.IconButton.Outlined`
+  with `ic_add_24`/`ic_remove_24`) instead of text-glyph (`"−"`/`"+"`) `MaterialButton`s.
+- **Typography now uses the M3 scale throughout** (`TextAppearance.Material3.*` via
+  `?attr/textAppearanceTitleMedium` in XML and `setTextAppearance(MaterialR.style....)` in code)
+  instead of raw `textSize`/`Typeface.BOLD` calls.
+- New vector icons added (`ic_mic_24`, `ic_stop_24`, `ic_add_24`, `ic_remove_24`, `ic_settings_24`);
+  `androidx.coordinatorlayout:coordinatorlayout` added as an explicit dependency (previously only
+  pulled transitively through `material`); the unused `material-v140`/`materialVersion` catalog
+  cruft flagged in the old §10.3 was removed as part of this pass.
+
+**Verified**: `assembleDebug` + `testDebugUnitTest` clean (14/14 unit tests unaffected — no pipeline
+logic touched), installed and exercised on the physical Pixel 10 Pro end-to-end with no crashes:
+launch → a live session with real multi-speaker data (cards render correctly with per-speaker
+colors and progress) → stop → frozen "Session summary" → settings dialog open/Slider/Cancel. Not
+yet covered by an automated test — that gap is exactly §10.1, next.
+
+**Left open, deliberately**: whether to migrate to Jetpack Compose long-term (owner chose the
+smaller View-based M3 pass for now, per the question above) remains a valid future question if the
+UI keeps growing in complexity, but isn't revisited here. Jetpack Compose is a bigger lift and
+changes the testing story from Espresso to Compose UI testing, so re-open explicitly before
+starting §10.1's tests if that changes.
+
+**Locale inconsistency — explicitly deferred by the owner**, not fixed this pass: the default
+`values/strings.xml` mixes English (`"Stop"`, `"Not listening"`, `"Speakers:"`) with one
+untranslated German string (`record` = `"Losi los"`, colloquial South German/Austrian for "come
+on, let's go") — no `values-de/strings.xml` exists. Given the app's own name is German
+("Laberampel"), decide deliberately whether this should be a German-first app needing a full
+`values-de` (with `values/strings.xml` as the English fallback) or an English-first app where
+`"Losi los"` should just become `"Start"`/`"Go"` — not left as an accidental mix. Owner's
+instruction: revisit before the Play Store listing (§4 Phase 5's "Store listing" item), not now.
+HOW-TO-ANDROID-ONNX.md §4.5 also flags a cheap pure-JVM test worth adding once locales exist: parse
+`strings.xml` files directly and diff key sets/values between the default and each override,
+catching exactly this kind of drift automatically going forward.
 
 ### 10.3 Smaller items pulled from HOW-TO-ANDROID-ONNX.md, not yet applied here
 - `packaging { jniLibs { useLegacyPackaging = false } }` is not set in `app/build.gradle.kts` —
@@ -323,9 +349,8 @@ a taste question — worth fixing on its own before any broader redesign:
   crash with `NoClassDefFoundError`/`UnsatisfiedLinkError` — a "works in debug, breaks in release"
   trap called out explicitly in HOW-TO-ANDROID-ONNX.md §3.4, which also has the exact keep-rule
   block to adapt.
-- `gradle/libs.versions.toml` has both `material = "1.10.0"` and an apparently-unused
-  `materialVersion = "1.4.0"` / `material-v140` alias — worth checking whether `material-v140` is
-  actually referenced anywhere and removing it if not, simple catalog hygiene.
+- ~~`gradle/libs.versions.toml` unused `materialVersion`/`material-v140` catalog cruft~~ **fixed as
+  part of §10.2's redesign pass.**
 - Native/JNI cancellation discipline (HOW-TO-ANDROID-ONNX.md §3.5.3): `AudioCaptureService`'s
   capture loop only checks `isActive` once per frame at the top of the `while` loop, not between
   the VAD/embed/cluster/aggregate sub-stages within a single frame's processing. Low priority

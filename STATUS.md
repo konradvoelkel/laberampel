@@ -10,7 +10,10 @@ Phases 0–2 are done and on-device verified, including a real multi-person live
 the owner's physical device (2026-09-04, reported successful). Phase 3 (aggregation + UI), a
 first pass of Phase 4 (privacy hardening), and a first pass of Phase 5 (settings, accessibility,
 release-signing scaffolding) are now also done — see `DEVELOPMENT_PLAN.md` §4 for full detail on
-each, including exactly what's still open.
+each, including exactly what's still open. The UI has since been rebuilt around idiomatic
+Material 3 components (§10.2 below, also 2026-09-04) — the "settings, accessibility" work above
+still stands functionally, but its *visuals* are now the redesigned ones, not what's described in
+git history before this rebuild.
 
 ## What exists in the app
 
@@ -25,15 +28,22 @@ each, including exactly what's still open.
   — the segmentation/embedding/clustering/aggregation pipeline, unchanged since Phase 2 (see prior
   status notes in git history for what each does).
 - **`MainActivity`** — speaker-count stepper (default 3), start/stop, live speech/silence status,
-  and now (Phase 3, 2026-09-04): proportional colored bars per speaker with duration + percentage
-  labels, an empty-state placeholder when nobody's spoken yet, a "speaker cap reached" hint once
-  the found-speaker count hits what the user was asked for, and a frozen "Session summary" view
-  after stop instead of the list being cleared. A persistent in-app privacy note is always visible.
-  Fairness-indicator styling decision: per-speaker distinguishing colors, not a literal
-  red/yellow/green traffic light — see `DEVELOPMENT_PLAN.md` §9 decision 5. Now (Phase 5,
-  2026-09-04) also has a Settings dialog for VAD sensitivity and the clustering similarity
-  threshold, and a fixed accessibility bug (the record/stop button's `contentDescription` was
-  static, so TalkBack always announced "record" even while the button read "Stop").
+  proportional per-speaker cards with duration + percentage, an empty-state placeholder when
+  nobody's spoken yet, a "speaker cap reached" hint once the found-speaker count hits what the
+  user was asked for, and a frozen "Session summary" view after stop instead of the list being
+  cleared. A persistent in-app privacy note is always visible. Fairness-indicator styling
+  decision: per-speaker distinguishing colors, not a literal red/yellow/green traffic light — see
+  `DEVELOPMENT_PLAN.md` §9 decision 5. Also has a Settings dialog for VAD sensitivity and the
+  clustering similarity threshold, and a fixed accessibility bug (the record/stop button's
+  `contentDescription` was static, so TalkBack always announced "record" even while the button
+  read "Stop"). **Rebuilt around idiomatic Material 3 components 2026-09-04** (§10.2 below): a
+  `MaterialToolbar` top app bar (settings moved there from a floating button that used to overlap
+  the speaker-count row — that bug is now structurally impossible, not just patched), an
+  `ExtendedFloatingActionButton` for record/stop, `MaterialCardView` + `LinearProgressIndicator`
+  per speaker row, `MaterialAlertDialogBuilder` + a real `Slider` for settings, and M3 outlined
+  icon buttons for the stepper. Verified on-device end-to-end (screenshots sent to the owner):
+  launch → live session with real multi-speaker data → stop → session summary → settings dialog —
+  no crashes throughout.
 - **`AppSettings`** (new, Phase 5) — SharedPreferences-backed VAD mode + clustering threshold,
   read once at session start and passed to `AudioCaptureService` via intent extras.
 
@@ -67,27 +77,24 @@ physical Pixel 10 Pro.
   generated. Deliberately deferred, owner's choice — see `DEVELOPMENT_PLAN.md` §4 Phase 5.
 - **Store listing** (screenshots, privacy policy hosting, Play Console setup) — entirely
   unstarted; needs the owner's own Play Console access.
-- **Phase 5 settings dialog not yet visually confirmed by the owner** — the Phase 5 build is
-  installed on the physical Pixel 10 Pro and launches with no crashes in logcat (confirmed), but
-  the phone was locked at verification time, so the actual settings-dialog open/Save/Cancel/Reset
-  flow and the TalkBack label fix haven't been visually confirmed yet — automated instrumented UI
-  tests (§10.1 below) would remove this manual-check dependency going forward.
+- **Locale mix** (`strings.xml` has one untranslated German string, "Losi los," next to English
+  everywhere else) — explicitly deferred by the owner to just before the store listing, not fixed.
+  See `DEVELOPMENT_PLAN.md` §10.2.
+- **Automated UI tests** — still zero (§10.1 below). TalkBack/accessibility-scanner and
+  rotation-survival behavior have only been checked by hand, not by a regression-proof test.
 
 ## Suggested next steps
 
-0. **New 2026-09-04**: automated UI testing (currently zero) and a critical design review (owner
-   feedback: current UI isn't good, e.g. a real settings-button overlap bug) — see
-   `DEVELOPMENT_PLAN.md` §10 for the full backlog. Not started, todo-list only per explicit
-   instruction. Partly sourced from `HOW-TO-ANDROID-ONNX.md` (project root, **untracked** —
-   owner-provided reference doc; worth deciding whether to commit it or keep it local-only).
-1. Visually confirm the Phase 5 settings dialog and TalkBack fix on the unlocked device (the one
-   check that didn't finish this session — see above).
-2. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
+0. **Automated UI testing** (§10.1 in `DEVELOPMENT_PLAN.md`) — now the natural next step: the
+   Material 3 redesign (§10.2) it was explicitly sequenced after is done. Espresso smoke tests →
+   accessibility scanner → rotation-survival test → Paparazzi screenshot matrix, in that order.
+1. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
    gap).
-3. A labeled multi-speaker WAV fixture + expected-output regression test, to make future
+2. A labeled multi-speaker WAV fixture + expected-output regression test, to make future
    clustering/threshold changes safely comparable against a baseline instead of "it felt better"
    (per `DEVELOPMENT_PLAN.md` §6's original intent, only partially delivered so far).
-4. Revisit the AGP/Kotlin version bump and APK size mitigation together — both were deferred for
+3. Revisit the AGP/Kotlin version bump and APK size mitigation together — both were deferred for
    related reasons.
+4. The locale mix (§10.2) — owner said just before the store listing, not now.
 5. When actually approaching publication: generate the real release keystore (owner explicitly
    deferred this, see `app/keystore.properties.example`), then the Play Console/store-listing work.

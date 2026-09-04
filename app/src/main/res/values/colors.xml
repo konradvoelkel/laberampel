@@ -2,7 +2,6 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="red">#FF0000</color> <!-- Example red color -->
 
     <!-- Per-speaker bar colors, indexed by speaker slot (cycles if slot >= 8, which shouldn't
          happen given MAX_SPEAKER_COUNT=8 in MainActivity). Chosen for mutual distinguishability,
@@ -17,6 +16,4 @@
     <color name="speaker_6">#00ACC1</color>
     <color name="speaker_7">#C0A000</color>
     <color name="speaker_8">#6D4C41</color>
-
-    <color name="bar_track">#E0E0E0</color>
 </resources>
