@@ -13,17 +13,26 @@ release-signing scaffolding) are now also done — see `DEVELOPMENT_PLAN.md` §4
 each, including exactly what's still open. The UI has since been rebuilt around idiomatic
 Material 3 components (§10.2, also 2026-09-04) — the "settings, accessibility" work above still
 stands functionally, but its *visuals* are now the redesigned ones, not what's described in git
-history before this rebuild. A bare-minimum instrumented UI test suite (§10.1) and a real
-launcher icon (§10.3, replacing the unedited Android Studio template) were also added the same
-day. Also 2026-09-04: the long-deferred AGP/Kotlin/Gradle version bump (AGP 9.3.0, Kotlin 2.4.10,
-Gradle 9.7.1, compileSdk 37/targetSdk 36) is done — see §12 — which surfaced a genuinely serious
-finding (the vendored ONNX Runtime/sherpa-onnx native libraries failing a real 16KB-page-size
-compatibility check on the physical device, a current Google Play submission requirement) that
-was then **fixed the same day** (§13): `onnxruntime-android` bumped to 1.28.0, chosen empirically
-over the newer 1.29.0 after that version turned out to introduce its own real regression (a
-Microsoft telemetry SDK writing a log file to the cache dir, caught by `PrivacyStorageAuditTest`).
-Editable speaker labels (§11.1) were also added the same day, then fixed again per owner feedback
-after testing: names no longer get wiped on a Stop → Start cycle.
+history before this rebuild. A real launcher icon (§10.3, replacing the unedited Android Studio
+template) was also added the same day. Also 2026-09-04: the long-deferred AGP/Kotlin/Gradle
+version bump (AGP 9.3.0, Kotlin 2.4.10, Gradle 9.7.1, compileSdk 37/targetSdk 36) is done — see
+§12 — which surfaced a genuinely serious finding (the vendored ONNX Runtime/sherpa-onnx native
+libraries failing a real 16KB-page-size compatibility check on the physical device, a current
+Google Play submission requirement) that was then **fixed the same day** (§13): `onnxruntime-android`
+bumped to 1.28.0, chosen empirically over the newer 1.29.0 after that version turned out to
+introduce its own real regression (a Microsoft telemetry SDK writing a log file to the cache dir,
+caught by `PrivacyStorageAuditTest`). Editable speaker labels (§11.1) were also added the same
+day, then fixed again per owner feedback after testing: names no longer get wiped on a Stop →
+Start cycle.
+
+**Later the same day, a second wave of work** closed out the "suggested next steps" list this file
+used to end with: the rest of automated UI/screenshot testing (§10.1), a labeled diarization-
+accuracy regression test against real AMI meeting audio (§6), the `strings.xml` locale-mix fix
+(§10.2), and — after a design discussion with the owner, not a silent build — cross-session
+speaker re-identification (§11.2). Battery/thermal profiling and the release keystore/Play Console
+work were deliberately held back at the owner's request; ready-to-run prep for both is in
+`DEVELOPMENT_PLAN.md` §14. See that file's §10.1/§11.2/§14 for full detail — this section is a
+summary, not the record.
 
 ## What exists in the app
 
@@ -35,8 +44,15 @@ after testing: names no longer get wiped on a Stop → Start cycle.
   `SegmentAccumulator` → `TitaNetEmbedder` → `OnlineClusterer` → `SpeakerTimeAggregator`, exposing
   both `isSpeechDetected` and `speakerDurationsMs` as `StateFlow`s.
 - **`SegmentAccumulator`**, **`OnlineClusterer`**, **`TitaNetEmbedder`**, **`SpeakerTimeAggregator`**
-  — the segmentation/embedding/clustering/aggregation pipeline, unchanged since Phase 2 (see prior
-  status notes in git history for what each does).
+  — the segmentation/embedding/clustering/aggregation pipeline, unchanged since Phase 2 except
+  `OnlineClusterer`, which gained `seed()`/`currentCentroids()` 2026-09-04 (`DEVELOPMENT_PLAN.md`
+  §11.2) so a session can start with pre-populated slots for remembered speakers instead of always
+  cold-starting — the core `assign()` clustering logic itself is unchanged.
+- **`SpeakerProfileStore`** (new, 2026-09-04, §11.2) — the one deliberate, opt-in exception to
+  "nothing survives closing the app": on-device, `EncryptedFile`-encrypted (Keystore-backed AES256-
+  GCM), capped at 8 profiles, 5-day rolling retention swept once per launch. Nothing in the
+  ordinary pipeline calls it; it's only ever written to via `MainActivity`'s explicit "Remember
+  this speaker" + consent-dialog flow.
 - **`MainActivity`** — speaker-count stepper (default 3), start/stop, live speech/silence status,
   proportional per-speaker cards with duration + percentage, an empty-state placeholder when
   nobody's spoken yet, a "speaker cap reached" hint once the found-speaker count hits what the
@@ -53,7 +69,13 @@ after testing: names no longer get wiped on a Stop → Start cycle.
   per speaker row, `MaterialAlertDialogBuilder` + a real `Slider` for settings, and M3 outlined
   icon buttons for the stepper. Verified on-device end-to-end (screenshots sent to the owner):
   launch → live session with real multi-speaker data → stop → session summary → settings dialog —
-  no crashes throughout.
+  no crashes throughout. **Cross-session remember/forget (new, 2026-09-04, §11.2)**: the
+  rename-speaker dialog gained a fingerprint-icon button ("Remember this speaker" / "Forget this
+  speaker" depending on state), leading to a consent dialog before any save; Settings gained a
+  "Remembered speakers" count and a "Wipe remembered speakers" control. `onSaveInstanceState`/
+  `restoreInstanceState` also added 2026-09-04 (§10.1) — fixes a real bug rotation testing found:
+  the speaker count, speaker names, and frozen session summary all used to silently reset on any
+  config-change recreation.
 - **`AppSettings`** (new, Phase 5) — SharedPreferences-backed VAD mode + clustering threshold,
   read once at session start and passed to `AudioCaptureService` via intent extras.
 - **Editable speaker labels** (new, 2026-09-04, §11.1; fixed same day per owner feedback) — tap
@@ -91,43 +113,40 @@ entirely. sherpa-onnx's own `libsherpa-onnx-jni.so` (still v1.13.7) was directly
 clear`-fresh install: all three native libraries 16KB-aligned in the actually-installed APK, a
 real live session starts and stops cleanly with zero new files anywhere in app data.
 
-Unit tests (JVM, no device): 14 tests across `SegmentAccumulator`, `OnlineClusterer`, and
-`SpeakerTimeAggregator`, all passing. Instrumented tests (on-device): `VadSileroParityTest`
-(VAD output parity), `PrivacyStorageAuditTest` — runs the real VAD→embedding→clustering→
-aggregation pipeline over a bundled speech fixture and asserts no file in any of the app's private
-storage directories is created or grows — and, new 2026-09-04, **`MainActivityUiTest`** — bare-
-minimum Espresso coverage of the static screen (core controls displayed, speaker-count stepper,
-settings dialog open/Cancel) with Espresso's accessibility scanner enabled on every test, so a
-touch-target or missing-`contentDescription` regression fails the build automatically. All 5
-instrumented tests pass on the emulator; `VadSileroParityTest`/`PrivacyStorageAuditTest` were
-previously confirmed on the owner's physical Pixel 10 Pro too (not re-run there this pass).
+Unit tests (JVM, no device): 25 tests — `SegmentAccumulator`/`SpeakerTimeAggregator` (8, unchanged),
+`OnlineClusterer` (10, up from 6 — 2026-09-04 added coverage for `seed()`/`currentCentroids()`,
+§11.2), and new 2026-09-04 `ScreenshotLightTest`/`ScreenshotDarkTest` (6, Paparazzi screenshot
+matrix, §10.1) — all passing, including `verifyPaparazziDebug`. Instrumented tests (on-device): 14
+total — `VadSileroParityTest` (VAD output parity), `PrivacyStorageAuditTest` (full pipeline vs. a
+bundled fixture, asserts zero new/growing files), `MainActivityUiTest` (3, static-screen Espresso
+coverage + accessibility scanner), and new 2026-09-04: `MainActivitySessionTest` (2 — a real-session
+start/stop test and the rotation-survival regression test, §10.1), `DiarizationAccuracyTest` (1 —
+scores the real pipeline's output against real AMI meeting audio, §6), and `SpeakerProfileStoreTest`
+(6 — encryption/cap/retention/wipe coverage for §11.2). All 14 pass on the emulator (API 36);
+`VadSileroParityTest`/`PrivacyStorageAuditTest` were previously confirmed on the owner's physical
+Pixel 10 Pro too (not re-run there this pass, nor were the new ones).
 
 ## What's NOT yet verified
 
-- **Battery/thermal profiling** across a full (~45 min) session — not run yet, needs real
-  profiling tooling attached during a long live session. Tracked in `DEVELOPMENT_PLAN.md` §4
-  Phase 4.
-- **Output-accuracy regression testing on-device** — `PrivacyStorageAuditTest` confirms the
-  pipeline runs and touches no disk, but doesn't assert the resulting speaker assignments match a
-  hand-labeled expected output. That would need a labeled multi-speaker WAV fixture and tolerance
-  thresholds, not yet built. The only true output-accuracy on-device regression test remains
-  `VadSileroParityTest`, and it's VAD-only.
+- **Battery/thermal profiling** across a full (~45 min) session — deliberately held back this pass
+  at the owner's request (not a gap that was missed); a ready-to-run procedure is now in
+  `DEVELOPMENT_PLAN.md` §14.1.
 - **x86 (32-bit) has no embedding extraction** — deliberately not vendored for that one ABI (see
   `app/THIRD_PARTY_PROVENANCE.md`); VAD and everything else still works there.
 - **A friend/family test session beyond the owner's own test** — Phase 3's stated exit criterion
   is technically met by the owner's 2026-09-04 test, but an independent tester hasn't tried it yet.
-- **No release keystore exists yet** — `app/build.gradle.kts` is wired to use one if
-  `app/keystore.properties` is present (see `app/keystore.properties.example`), but none has been
-  generated. Deliberately deferred, owner's choice — see `DEVELOPMENT_PLAN.md` §4 Phase 5.
+- **No release keystore exists yet** — deliberately held back this pass at the owner's request (a
+  scaffold exists, see `app/keystore.properties.example`; a Play Store checklist and a draft
+  `PRIVACY_POLICY.md` are ready for whenever this is picked up, `DEVELOPMENT_PLAN.md` §14.2).
 - **Store listing** (screenshots, privacy policy hosting, Play Console setup) — entirely
-  unstarted; needs the owner's own Play Console access.
-- **Locale mix** (`strings.xml` has one untranslated German string, "Losi los," next to English
-  everywhere else) — explicitly deferred by the owner to just before the store listing, not fixed.
-  See `DEVELOPMENT_PLAN.md` §10.2.
-- **Automated UI tests are bare-minimum only** (owner's explicit instruction) — `MainActivityUiTest`
-  covers the static screen and the accessibility scanner, but never starts a real session, so
-  rotation-survival, the foreground-service notification, and live status updates are still only
-  checked by hand. See `DEVELOPMENT_PLAN.md` §10.1 for the rest of the list.
+  unstarted; needs the owner's own Play Console access. `PRIVACY_POLICY.md` is a draft starting
+  point, not yet reviewed or hosted anywhere.
+- **The on-device remember/forget tap-through for §11.2** hasn't been manually verified on a live
+  session — same "emulator has no mic, so no live speaker rows to tap" limitation §11.1's own
+  rename-dialog interaction already had (never independently re-checked either). Worth doing both
+  together next real live test session: tap a card, rename it, tap "Remember this speaker",
+  confirm the consent dialog, confirm the name/button state survives a Stop → Start cycle and a
+  full app restart correctly re-recognizes the same voice.
 - **Launcher icon's monochrome/themed variant** — the regular icon is confirmed on both the
   emulator and the physical Pixel 10 Pro (rounded-square mask there, showing even more of the
   bubble than the emulator's circular mask), but the monochrome variant wasn't checked with a
@@ -136,16 +155,14 @@ previously confirmed on the owner's physical Pixel 10 Pro too (not re-run there 
 
 ## Suggested next steps
 
-1. The rest of automated UI testing (§10.1) — a bare minimum landed 2026-09-04
-   (`MainActivityUiTest` + accessibility scanner); a real-session test, rotation-survival, and a
-   Paparazzi screenshot matrix are still open, in roughly that order of value.
-2. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
-   gap).
-3. A labeled multi-speaker WAV fixture + expected-output regression test, to make future
-   clustering/threshold changes safely comparable against a baseline instead of "it felt better"
-   (per `DEVELOPMENT_PLAN.md` §6's original intent, only partially delivered so far).
-4. The locale mix (§10.2) — owner said just before the store listing, not now.
-5. When actually approaching publication: generate the real release keystore (owner explicitly
-   deferred this, see `app/keystore.properties.example`), then the Play Console/store-listing work.
-6. Cross-session speaker re-identification (§11.2) — flagged, needs an explicit privacy-policy
-   decision from the owner before any implementation, not a ready-to-build ticket.
+1. The on-device remember/forget flow (§11.2) and the rename-dialog interaction (§11.1) both still
+   need a real live-session check — do them together, see "What's NOT yet verified" above.
+2. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
+   technically met, but not independently tried).
+3. When actually approaching publication: generate the real release keystore (owner explicitly
+   deferred this, see `app/keystore.properties.example` and `DEVELOPMENT_PLAN.md` §14.2), review
+   and host `PRIVACY_POLICY.md`, then the Play Console/store-listing work.
+4. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
+   procedure ready) — the one remaining Phase 4 exit-criterion gap, held back this pass at the
+   owner's request.
+5. Launcher icon's monochrome/themed-icon variant, and the 512×512 Play Store PNG (§10.3).

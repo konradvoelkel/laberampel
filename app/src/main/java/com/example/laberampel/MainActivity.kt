@@ -31,6 +31,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -67,6 +68,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvListLabel: TextView
     private lateinit var speakerListContainer: LinearLayout
     private lateinit var settings: AppSettings
+    private lateinit var profileStore: SpeakerProfileStore
 
     private var settingsMenuItem: MenuItem? = null
 
@@ -91,10 +93,21 @@ class MainActivity : AppCompatActivity() {
     // embeddings, which is the much bigger, deliberately-deferred §11.2 decision, not this.
     private val speakerNames = mutableMapOf<Int, String>()
 
+    // Cross-session remember/forget (DEVELOPMENT_PLAN.md §11.2). lastKnownCentroids mirrors
+    // lastKnownDurations -- frozen at stop so "remember this speaker" still has something to
+    // save from the session-summary view, not just while live. speakerProfileIdsBySlot seeds
+    // from AudioCaptureService.seededProfileIds once on connect (fixed for the session, since the
+    // clusterer only seeds before the first frame), then this Activity keeps it in sync itself as
+    // the user remembers/forgets speakers mid-session, so reopening the rename dialog for the
+    // same slot reflects the latest state instead of only what was true at session start.
+    private var lastKnownCentroids: Map<Int, FloatArray> = emptyMap()
+    private val speakerProfileIdsBySlot = mutableMapOf<Int, String>()
+
     // Explicitly canceled on stop so a late emission from the just-stopped service can't race
     // with (and overwrite) the frozen summary render.
     private var speechJob: Job? = null
     private var durationsJob: Job? = null
+    private var centroidsJob: Job? = null
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -102,9 +115,12 @@ class MainActivity : AppCompatActivity() {
             boundService = binder.getService()
             isBound = true
             isSessionRunning = true
+            speakerProfileIdsBySlot.clear()
+            speakerProfileIdsBySlot.putAll(binder.getService().seededProfileIds)
             updateUiForRunningState()
             observeSpeechState()
             observeSpeakerDurations()
+            observeSpeakerCentroids()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -130,6 +146,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         settings = AppSettings(this)
+        profileStore = SpeakerProfileStore(this)
+        // Once per launch, per the design's retention policy (DEVELOPMENT_PLAN.md §11.2): a
+        // remembered speaker not detected again within 5 days is auto-deleted. Cheap even if this
+        // runs again after a rotation recreates the Activity -- it's a no-op once already swept.
+        profileStore.sweepExpired()
 
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
 
@@ -141,6 +162,7 @@ class MainActivity : AppCompatActivity() {
         tvListLabel = findViewById(R.id.tvListLabel)
         speakerListContainer = findViewById(R.id.speakerListContainer)
 
+        restoreInstanceState(savedInstanceState)
         updateSpeakerCountLabel()
         updateUiForRunningState()
 
@@ -195,7 +217,42 @@ class MainActivity : AppCompatActivity() {
         if (!bound) {
             isSessionRunning = false
             updateUiForRunningState()
+            // No running session to reconnect to (e.g. after a rotation while stopped) -- if a
+            // summary was restored in onCreate, re-render it now instead of leaving the list
+            // empty until the next state change.
+            if (lastKnownDurations.isNotEmpty()) {
+                showSessionSummary()
+            }
         }
+    }
+
+    /**
+     * A config change (e.g. rotation) recreates this Activity from scratch -- without this,
+     * [speakerCount], [speakerNames], and the frozen session summary ([lastKnownDurations]) would
+     * silently reset, since none of them are persisted anywhere else (the service only remembers
+     * durations for a session that's still running; a stopped session's summary lives only here).
+     */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_SPEAKER_COUNT, speakerCount)
+        outState.putIntArray(STATE_DURATION_SLOTS, lastKnownDurations.keys.toIntArray())
+        outState.putLongArray(STATE_DURATION_VALUES, lastKnownDurations.values.toLongArray())
+        outState.putIntArray(STATE_NAME_SLOTS, speakerNames.keys.toIntArray())
+        outState.putStringArray(STATE_NAME_VALUES, speakerNames.values.toTypedArray())
+    }
+
+    private fun restoreInstanceState(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) return
+        speakerCount = savedInstanceState.getInt(STATE_SPEAKER_COUNT, speakerCount)
+
+        val durationSlots = savedInstanceState.getIntArray(STATE_DURATION_SLOTS) ?: IntArray(0)
+        val durationValues = savedInstanceState.getLongArray(STATE_DURATION_VALUES) ?: LongArray(0)
+        lastKnownDurations = durationSlots.indices.associate { durationSlots[it] to durationValues[it] }
+
+        val nameSlots = savedInstanceState.getIntArray(STATE_NAME_SLOTS) ?: IntArray(0)
+        val nameValues = savedInstanceState.getStringArray(STATE_NAME_VALUES) ?: emptyArray()
+        speakerNames.clear()
+        nameSlots.indices.forEach { speakerNames[nameSlots[it]] = nameValues[it] }
     }
 
     override fun onStop() {
@@ -236,6 +293,7 @@ class MainActivity : AppCompatActivity() {
     private fun stopSession() {
         speechJob?.cancel()
         durationsJob?.cancel()
+        centroidsJob?.cancel()
         if (isBound) {
             unbindService(connection)
             isBound = false
@@ -274,6 +332,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun observeSpeakerCentroids() {
+        val service = boundService ?: return
+        centroidsJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                service.speakerCentroids.collect { centroids -> lastKnownCentroids = centroids }
+            }
+        }
+    }
+
     /** Freezes the last live durations as a "Session summary" instead of clearing them away. */
     private fun showSessionSummary() {
         tvListLabel.text = getString(R.string.speaker_summary_label)
@@ -283,6 +350,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun clearForNewSession() {
         lastKnownDurations = emptyMap()
+        lastKnownCentroids = emptyMap()
+        speakerProfileIdsBySlot.clear()
         // speakerNames deliberately NOT cleared here -- see its own doc comment: names persist
         // across a Stop -> Start cycle, only the durations reset for the new recording.
         tvListLabel.visibility = View.GONE
@@ -435,6 +504,28 @@ class MainActivity : AppCompatActivity() {
         val rgVadMode = dialogView.findViewById<RadioGroup>(R.id.rgVadMode)
         val tvThresholdValue = dialogView.findViewById<TextView>(R.id.tvThresholdValue)
         val sliderThreshold = dialogView.findViewById<Slider>(R.id.sliderThreshold)
+        val tvRememberedSpeakersCount = dialogView.findViewById<TextView>(R.id.tvRememberedSpeakersCount)
+        val btnWipeRememberedSpeakers = dialogView.findViewById<MaterialButton>(R.id.btnWipeRememberedSpeakers)
+
+        fun renderRememberedSpeakersCount() {
+            tvRememberedSpeakersCount.text = getString(
+                R.string.settings_remembered_speakers_count,
+                profileStore.count,
+                SpeakerProfileStore.MAX_PROFILES,
+            )
+        }
+        renderRememberedSpeakersCount()
+        btnWipeRememberedSpeakers.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.settings_wipe_remembered_speakers_confirm_title)
+                .setMessage(R.string.settings_wipe_remembered_speakers_confirm_body)
+                .setPositiveButton(R.string.settings_wipe_confirm_action) { _, _ ->
+                    profileStore.wipeAll()
+                    renderRememberedSpeakersCount()
+                }
+                .setNegativeButton(R.string.settings_cancel, null)
+                .show()
+        }
 
         fun modeToRadioId(mode: Mode) = when (mode) {
             Mode.AGGRESSIVE -> R.id.rbVadAggressive
@@ -470,12 +561,58 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Tap-to-rename a speaker card (DEVELOPMENT_PLAN.md §11.1) -- in-memory for this session only. */
+    /** Tap-to-rename a speaker card (DEVELOPMENT_PLAN.md §11.1) -- in-memory for this session only,
+     * plus the cross-session remember/forget entry point (§11.2). */
     private fun showRenameSpeakerDialog(slot: Int) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_rename_speaker, null)
         val etName = dialogView.findViewById<TextInputEditText>(R.id.etSpeakerName)
+        val btnRemember = dialogView.findViewById<MaterialButton>(R.id.btnRememberSpeaker)
         etName.setText(speakerNames[slot])
         etName.setSelection(etName.text?.length ?: 0)
+
+        fun currentDisplayName() =
+            etName.text?.toString()?.trim()?.ifEmpty { null } ?: displayNameFor(slot)
+
+        fun renderRememberButton() {
+            btnRemember.text = getString(
+                if (speakerProfileIdsBySlot.containsKey(slot)) R.string.speaker_forget_action
+                else R.string.speaker_remember_action,
+            )
+        }
+        renderRememberButton()
+
+        btnRemember.setOnClickListener {
+            val existingProfileId = speakerProfileIdsBySlot[slot]
+            if (existingProfileId != null) {
+                showForgetSpeakerDialog(currentDisplayName()) {
+                    profileStore.delete(existingProfileId)
+                    speakerProfileIdsBySlot.remove(slot)
+                    renderRememberButton()
+                }
+            } else {
+                showRememberSpeakerConsentDialog(currentDisplayName()) {
+                    val embedding = lastKnownCentroids[slot]
+                    if (embedding == null) {
+                        // Shouldn't happen -- this button only exists once a slot has produced a
+                        // row, which requires at least one embedding -- but fail closed rather
+                        // than save nothing under a name.
+                        return@showRememberSpeakerConsentDialog
+                    }
+                    val savedId = profileStore.save(currentDisplayName(), embedding)
+                    if (savedId != null) {
+                        speakerProfileIdsBySlot[slot] = savedId
+                        renderRememberButton()
+                    } else {
+                        MaterialAlertDialogBuilder(this)
+                            .setMessage(
+                                getString(R.string.remember_speaker_limit_reached, SpeakerProfileStore.MAX_PROFILES),
+                            )
+                            .setPositiveButton(R.string.ok, null)
+                            .show()
+                    }
+                }
+            }
+        }
 
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.speaker_rename_title)
@@ -493,10 +630,45 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /** The GDPR-style consent step required before any voice is ever remembered across sessions
+     * (DEVELOPMENT_PLAN.md §11.2, per the owner's explicit design): on-device only, only with the
+     * recorded person's consent, auto-deleted after 5 days unseen, and an explicit recommendation
+     * against remembering anyone but the phone's own owner or any child. [onConfirmed] only runs
+     * if the consent checkbox was checked. */
+    private fun showRememberSpeakerConsentDialog(name: String, onConfirmed: () -> Unit) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_remember_speaker_consent, null)
+        val checkbox = dialogView.findViewById<MaterialCheckBox>(R.id.cbRememberSpeakerConsent)
+        checkbox.text = getString(R.string.remember_speaker_consent_checkbox, name)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.remember_speaker_consent_title, name))
+            .setView(dialogView)
+            .setPositiveButton(R.string.remember_speaker_confirm) { _, _ ->
+                if (checkbox.isChecked) onConfirmed()
+            }
+            .setNegativeButton(R.string.settings_cancel, null)
+            .show()
+    }
+
+    private fun showForgetSpeakerDialog(name: String, onConfirmed: () -> Unit) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.speaker_forget_title, name))
+            .setMessage(getString(R.string.speaker_forget_body, name))
+            .setPositiveButton(R.string.speaker_forget_confirm) { _, _ -> onConfirmed() }
+            .setNegativeButton(R.string.settings_cancel, null)
+            .show()
+    }
+
     companion object {
         private const val MIN_SPEAKER_COUNT = 1
         private const val MAX_SPEAKER_COUNT = 8
         private const val PROGRESS_MAX = 1000
+
+        private const val STATE_SPEAKER_COUNT = "speakerCount"
+        private const val STATE_DURATION_SLOTS = "lastKnownDurations.slots"
+        private const val STATE_DURATION_VALUES = "lastKnownDurations.values"
+        private const val STATE_NAME_SLOTS = "speakerNames.slots"
+        private const val STATE_NAME_VALUES = "speakerNames.values"
 
         private val SPEAKER_COLORS = intArrayOf(
             R.color.speaker_1,

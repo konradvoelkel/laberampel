@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stylized fingerprint/scan glyph for the "remember this speaker" action
+     (DEVELOPMENT_PLAN.md section 11.2): deliberately not the generic Save floppy, since this
+     saves a voice biometric across sessions, a materially different and higher-stakes action
+     than saving a typed name. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.4"
+        android:pathData="M5,13 C5,8.31 8.13,4.5 12,4.5 C15.87,4.5 19,8.31 19,13 C19,17.69 15.87,21.5 12,21.5 C8.13,21.5 5,17.69 5,13 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.4"
+        android:pathData="M7.5,13 C7.5,9.96 9.51,7.5 12,7.5 C14.49,7.5 16.5,9.96 16.5,13 C16.5,16.04 14.49,18.5 12,18.5 C9.51,18.5 7.5,16.04 7.5,13 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.4"
+        android:pathData="M9.5,13 C9.5,11.34 10.62,10 12,10 C13.38,10 14.5,11.34 14.5,13 C14.5,14.66 13.38,16 12,16 C10.62,16 9.5,14.66 9.5,13 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M11.1,13 C11.1,12.5 11.5,12.1 12,12.1 C12.5,12.1 12.9,12.5 12.9,13 C12.9,13.5 12.5,13.9 12,13.9 C11.5,13.9 11.1,13.5 11.1,13 Z" />
+</vector>

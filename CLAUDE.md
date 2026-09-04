@@ -14,17 +14,24 @@ open verification caveat attached (several do; that's not the same as "not done"
 ## Where things actually stand (last updated 2026-09-04)
 
 Phases 0–5 each have a first pass done and verified with real on-device testing (both an
-emulator and the owner's physical Pixel 10 Pro), plus a substantial amount of work beyond the
-original 5-phase plan, all done the same day (2026-09-04) in one long session: a full Material 3
-UI redesign, a bare-minimum automated test suite, a real app icon, editable speaker labels, and —
-the big one — the long-deferred AGP/Kotlin/Gradle version bump, which surfaced a genuinely serious
-new finding (16KB page-size incompatibility) that was then fixed the same day (§13) by pinning
-`onnxruntime-android` to a specific version chosen empirically, not just bumped blindly — the
-newer 1.29.0 turned out to introduce its own real privacy regression (a bundled Microsoft
-telemetry SDK writing a file to the cache dir) that `PrivacyStorageAuditTest` caught. Full detail
-is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §10–§13 — read those, not just this paragraph, and
-check `git log` yourself for the exact current commit history rather than trusting any count or
-list hardcoded here.
+emulator and the owner's physical Pixel 10 Pro), plus two substantial waves of work beyond the
+original 5-phase plan, both done 2026-09-04. The first wave: a full Material 3 UI redesign, a
+bare-minimum automated test suite, a real app icon, editable speaker labels, and the long-deferred
+AGP/Kotlin/Gradle version bump, which surfaced a genuinely serious new finding (16KB page-size
+incompatibility) fixed the same day (§13) by pinning `onnxruntime-android` to a version chosen
+empirically, not just bumped blindly. The second wave, later the same day, worked through the
+resulting "suggested next steps" list end to end: the rest of automated UI testing (§10.1 — a
+real-session test, a rotation/config-change survival test that found and fixed a real bug, and a
+Paparazzi screenshot matrix), a labeled diarization-accuracy regression test against real AMI
+meeting audio (§6), the `strings.xml` locale-mix fix (§10.2), and — the big one, after an explicit
+design conversation with the owner rather than being silently built — cross-session speaker
+re-identification (§11.2), which narrowed the core privacy guarantee in one deliberate, documented
+way (see below) rather than relaxing it wholesale. Battery/thermal profiling and the release
+keystore/Play Console work were explicitly held back this pass at the owner's request, with
+ready-to-run prep left in place (§14) rather than either being done or left as a bare TODO. Full
+detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §10–§14 — read those, not just this paragraph,
+and check `git log` yourself for the exact current commit history rather than trusting any count
+or list hardcoded here.
 
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
@@ -35,28 +42,34 @@ orientation paragraph wrong, update this file too, in the same commit as the wor
 
 **Known-current gaps** (cross-check against `STATUS.md`'s own list before acting, since that file
 is the one being kept current — this is a compressed pointer, not the authoritative list):
-- Automated UI testing is bare-minimum only (§10.1): a real-session Espresso test,
-  rotation/config-change survival, and a Paparazzi screenshot matrix are all still open.
-- Battery/thermal profiling across a full real session hasn't been run.
-- No labeled-output regression test for diarization *accuracy* exists (VAD parity is tested;
-  clustering correctness isn't — `PrivacyStorageAuditTest` only checks that the pipeline runs and
-  touches no disk, not that its output is correct).
+- Battery/thermal profiling across a full real session hasn't been run — deliberately held back
+  this pass; procedure is ready to go, see `DEVELOPMENT_PLAN.md` §14.1.
 - No release keystore generated yet (deliberately deferred, owner's explicit choice — a scaffold
-  exists, see `app/keystore.properties.example`).
-- The `strings.xml` locale mix (one untranslated German string next to otherwise-English text) is
-  explicitly deferred by the owner until just before the Play Store listing work starts, not now.
-- Cross-session speaker re-identification (§11.2) is flagged, not built, and needs an explicit
-  privacy-policy decision from the owner first — it genuinely conflicts with the app's current
-  "nothing survives closing the app" guarantee. Don't build it without that conversation happening.
+  exists, see `app/keystore.properties.example`, and a Play Store checklist + a draft
+  `PRIVACY_POLICY.md` are ready for whenever this is picked up, see §14.2).
+- The on-device remember/forget tap-through for §11.2 (fingerprint icon → consent dialog → saved
+  profile) hasn't been manually verified on a live session yet — same "emulator has no mic"
+  limitation §11.1's own rename-dialog interaction already had, not new. Worth checking together
+  next real live test session.
+- A friend/family test session beyond the owner's own test is still open (Phase 3's stated exit
+  criterion is technically met, but nobody besides the owner has tried it).
 
 ## Constraints that still apply regardless of environment
 
-- **No audio, features, or embeddings may ever be written to persistent storage** — this is the
-  app's core privacy promise, not a nice-to-have. `DEVELOPMENT_PLAN.md` §5 says how to verify it,
-  not just assert it; `PrivacyStorageAuditTest` (instrumented test) does exactly that and passes —
-  keep it passing as the pipeline changes. Editable speaker labels (§11.1) are in-memory only and
-  don't touch this guarantee; cross-session speaker persistence (§11.2) would, which is exactly
-  why it's gated on an explicit decision rather than just built.
+- **No audio may ever be written to persistent storage, full stop.** This is the app's core
+  privacy promise, not a nice-to-have. `DEVELOPMENT_PLAN.md` §5 says how to verify it, not just
+  assert it; `PrivacyStorageAuditTest` (instrumented test) does exactly that for the ordinary
+  VAD→embedding→clustering→aggregation pipeline and passes — keep it passing as the pipeline
+  changes. Editable speaker labels (§11.1) are in-memory only and don't touch this guarantee.
+  **Narrowed 2026-09-04, deliberately, with the owner's explicit sign-off (§9 decision 6, §11.2):**
+  a speaker's voice *embedding* may now be persisted, but only through one single, explicit,
+  consent-gated path — a person using the app tapping "Remember this speaker" and confirming the
+  consent dialog, never automatically. That path (`SpeakerProfileStore`) is capped at 8 profiles,
+  encrypted at rest under a Keystore-backed key, stored where the OS itself excludes it from
+  backups, and auto-expires after 5 days unseen. Nothing else changed: this is one narrow,
+  deliberately-designed exception, not a general relaxation — don't treat its existence as license
+  to persist anything else (raw audio, per-session-only embeddings for a speaker nobody chose to
+  remember, etc.).
 - Decisions made with the owner, current as of `DEVELOPMENT_PLAN.md` §9 (check there for the
   authoritative, occasionally-revised version): speaker count is user-provided or defaulted to 3
   at session start (not an auto-discovered cap); minimum device tier 2023+ mid-range; strict

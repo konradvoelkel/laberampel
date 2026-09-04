@@ -1,0 +1,64 @@
+# Laberampel Privacy Policy
+
+_Draft, prepared 2026-09-04 as prep for a future Play Store listing (see `DEVELOPMENT_PLAN.md`
+§14.2). Not yet reviewed by the app's owner or hosted anywhere public — needs both before it can
+be linked from a Play Console listing. Reflects the app's actual behavior as of this commit; keep
+this in sync with `CLAUDE.md`'s privacy guarantee and `DEVELOPMENT_PLAN.md` §5/§11.2 as the app
+changes, don't let it drift into an inaccurate claim in either direction — over- or under-stating
+what the app does is equally a problem for something making a privacy claim to strangers via an
+app store._
+
+## What Laberampel does
+
+Laberampel listens to nearby speech through your device's microphone while a session is running,
+and shows you, live, roughly how much each distinct voice in the room has spoken relative to the
+others. It does this entirely on the device it's running on.
+
+## What is never stored, under any circumstance
+
+- Raw audio. Nothing your microphone picks up is ever written to a file, a database, or any other
+  form of storage, on this device or anywhere else, at any point.
+- Anything derived from audio during an ordinary session (voice activity detection results, the
+  numerical "voice fingerprint" features used to tell speakers apart, per-speaker speaking-time
+  totals). All of this exists only in memory while a session is running and is discarded the
+  moment the app is closed.
+
+## The one exception: choosing to remember a specific speaker
+
+If you tap "Remember this speaker" on a speaker's name and confirm the consent screen that
+follows, that one speaker's voice fingerprint is saved on your device, so the app can recognize
+that same voice automatically in a future session without you re-entering their name.
+
+- **This is opt-in, per speaker, every time.** Nothing is ever remembered automatically.
+- **It never leaves your device.** Laberampel has no permission to access the internet at all — it
+  cannot send data anywhere even if it tried, in airplane mode or otherwise.
+- **It requires that person's consent.** The app asks you to confirm the person being remembered
+  has agreed to it, and recommends against remembering anyone other than yourself, and against
+  ever remembering a child.
+- **It's encrypted on your device** using your device's own secure hardware-backed key storage,
+  and stored somewhere the operating system itself excludes from backups.
+- **It expires automatically.** A remembered speaker is deleted on the app's next launch if that
+  voice hasn't been recognized again within 5 days.
+- **You can delete it all at any time**, immediately, from Settings → "Wipe remembered speakers."
+- **There's a limit of 8 remembered speakers** at a time in this version of the app.
+
+## What we (the developer) can see
+
+Nothing. There is no server, no analytics, no crash reporting, and no account. We have no visibility
+into how you use the app, what it detects, or who you (or it) remember.
+
+## Permissions this app requests, and why
+
+- **Microphone**: required for the app's core function — detecting speech and telling voices
+  apart. Only used while a session is actively running.
+- **Notifications**: used only to show the "Laberampel is listening" persistent notification
+  required while a session runs in the background, per Android's own rules for apps using the
+  microphone continuously.
+
+This app does **not** request internet access, contacts, location, storage, or any other
+permission beyond the two above.
+
+## Changes to this policy
+
+If this policy changes, the updated version will be reflected here and in the app's own listing
+before the change takes effect.

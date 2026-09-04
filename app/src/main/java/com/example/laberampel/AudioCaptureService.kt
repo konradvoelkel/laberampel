@@ -57,12 +57,27 @@ class AudioCaptureService : Service() {
     val speakerDurationsMs: StateFlow<Map<Int, Long>>
         get() = speakerTimeAggregator.speakerDurationsMs
 
+    private val _speakerCentroids = MutableStateFlow<Map<Int, FloatArray>>(emptyMap())
+
+    /** Current running-mean embedding centroid per slot -- needed so a "remember this speaker"
+     * tap (DEVELOPMENT_PLAN.md §11.2) has something to save; never persisted by this class. */
+    val speakerCentroids: StateFlow<Map<Int, FloatArray>> = _speakerCentroids.asStateFlow()
+
+    // Slot index -> remembered-profile id, for slots seeded from SpeakerProfileStore at capture
+    // start (DEVELOPMENT_PLAN.md §11.2). Exposed so MainActivity knows which speaker rows are
+    // "already remembered" (offer "forget", not the consent dialog again) and so this service can
+    // mark a profile as seen (resetting its 5-day retention clock) when its slot gets real speech.
+    private var seededProfileIdsBySlot: Map<Int, String> = emptyMap()
+    val seededProfileIds: Map<Int, String> get() = seededProfileIdsBySlot
+    private val seenProfileIdsThisSession = mutableSetOf<String>()
+
     private var captureJob: Job? = null
     private val serviceJob = Job()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
     private var audioRecord: AudioRecord? = null
     private var ringBuffer: AudioRingBuffer? = null
     private var titaNetEmbedder: TitaNetEmbedder? = null
+    private lateinit var profileStore: SpeakerProfileStore
 
     // A stable instance (not recreated per session) so any StateFlow collector bound to
     // [speakerDurationsMs] keeps working across a stop/restart cycle -- see reset() calls below.
@@ -155,6 +170,20 @@ class AudioCaptureService : Service() {
         val embedder = TitaNetEmbedder(applicationContext)
         titaNetEmbedder = embedder
 
+        // Seed the clusterer with remembered speakers (DEVELOPMENT_PLAN.md §11.2), most-recently-
+        // seen first so a truncation (more stored profiles than this session's speaker cap) drops
+        // the least-recently-seen ones. Slot indices 0 until seededCount then correspond 1:1, in
+        // order, to this list -- OnlineClusterer.seed() only ever creates new slots in the order
+        // given, before any real audio arrives.
+        profileStore = SpeakerProfileStore(applicationContext)
+        val rememberedProfiles = profileStore.loadAll().sortedByDescending { it.lastSeenAtMs }
+        val seededCount = clusterer.seed(rememberedProfiles.map { it.embedding })
+        seededProfileIdsBySlot = rememberedProfiles.take(seededCount)
+            .mapIndexed { slot, profile -> slot to profile.id }
+            .toMap()
+        seenProfileIdsThisSession.clear()
+        _speakerCentroids.value = clusterer.currentCentroids()
+
         record.startRecording()
 
         captureJob = serviceScope.launch {
@@ -177,6 +206,8 @@ class AudioCaptureService : Service() {
                                 val speakerSlot = clusterer.assign(embedding)
                                 val durationMs = segment.size * 1000L / SAMPLE_RATE_HZ
                                 speakerTimeAggregator.addSegment(speakerSlot, durationMs)
+                                _speakerCentroids.value = clusterer.currentCentroids()
+                                seededProfileIdsBySlot[speakerSlot]?.let { seenProfileIdsThisSession.add(it) }
                             }
                         }
                     }
@@ -213,6 +244,15 @@ class AudioCaptureService : Service() {
         ringBuffer = null
         titaNetEmbedder = null
         _isSpeechDetected.value = false
+        // Reset a matched remembered profile's 5-day retention clock (DEVELOPMENT_PLAN.md §11.2)
+        // -- only for profiles whose slot actually got real speech this session, not every
+        // profile that was merely seeded.
+        if (::profileStore.isInitialized) {
+            profileStore.markSeen(seenProfileIdsThisSession)
+        }
+        seededProfileIdsBySlot = emptyMap()
+        seenProfileIdsThisSession.clear()
+        _speakerCentroids.value = emptyMap()
     }
 
     private fun buildNotification(): Notification {

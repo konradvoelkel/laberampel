@@ -149,7 +149,7 @@ Each phase ends with something runnable and a clear go/no-go before the next one
 
 ### Phase 4 — Privacy hardening and testing
 - Explicit audit (see §5) that no audio/features/embeddings touch disk anywhere, including third-party library defaults (ONNX Runtime/TFLite temp files, crash reporters if any are ever added, `Log` calls stripped in release). *(Done 2026-09-04 — `PrivacyStorageAuditTest` (instrumented) runs the real production pipeline — `VadSilero` → `SegmentAccumulator` → `TitaNetEmbedder` → `OnlineClusterer` → `SpeakerTimeAggregator`, not a mock — over a bundled 20s speech fixture, snapshots every private storage directory (`filesDir`, `cacheDir`, `noBackupFilesDir`, external files/cache dirs) before and after by absolute path and size, and asserts no new file appeared and no existing file grew. Passed on the physical Pixel 10 Pro, confirming (not just asserting) that neither `onnxruntime-android` nor sherpa-onnx's asset-based model loading write anything to disk as a side effect of real inference. Code-level review of `AudioCaptureService`/`TitaNetEmbedder`/`OnlineClusterer`/`SegmentAccumulator`: no `File`/`SharedPreferences`/database writes anywhere in the audio/feature/embedding path; the four `Log.e`/`Log.w` calls that exist are static diagnostic messages (buffer-size failures, permission errors) with no audio, embedding, or transcript content — safe to keep even though `isMinifyEnabled = false` in the release build type means they aren't stripped. No crash reporter is integrated. A short in-app privacy note ("Processed on-device only. Nothing is recorded, saved, or sent anywhere.") is now always visible in `MainActivity`, alongside the existing notification text.)*
-- Instrumented tests feeding pre-recorded WAV fixtures through the full pipeline (see §6) to make VAD/clustering behavior regression-testable without a live mic. *(Partially done 2026-09-04 — `PrivacyStorageAuditTest` exercises the full pipeline against a bundled fixture and asserts real work happened (`segmentsWithEmbeddings > 0`, non-empty aggregator output) as a precondition for the storage audit to be meaningful. What it does **not** do, and what's still open: assert the resulting speaker assignments/durations match a hand-labeled known-good output — that needs a labeled multi-speaker fixture and expected-assignment tolerances, not yet built. `VadSileroParityTest` remains the only true output-accuracy regression test on-device, and it's VAD-only.)*
+- Instrumented tests feeding pre-recorded WAV fixtures through the full pipeline (see §6) to make VAD/clustering behavior regression-testable without a live mic. *(Done 2026-09-04 — `PrivacyStorageAuditTest` exercises the full pipeline against a bundled fixture and asserts real work happened (`segmentsWithEmbeddings > 0`, non-empty aggregator output) as a precondition for the storage audit to be meaningful. `DiarizationAccuracyTest` (new) closes the output-accuracy gap this note used to flag: a 75s clip cut from real AMI meeting audio (`ES2002a.Mix-Headset`, 230s-305s, all 4 AMI speakers present, the best-balanced window found across the three downloaded AMI pilot meetings), with ground truth from AMI's own NXT-XML segment annotations, bundled as `diarization_accuracy_fixture.wav` + `diarization_accuracy_fixture_reference.json` (`app/src/androidTest/assets/`). Scores the real on-device pipeline's output via best-permutation speaker-proportion overlap against ground truth (a purity-style metric, not full DER — the aggregator only exposes total duration per slot, not a timestamped hypothesis, so a real DER/Hungarian-matching score the way `research/`'s Python harness computes it with simpleder isn't available on-device) — `MIN_OVERLAP = 0.55`, empirically set from a real run (found all 4 slots, overlap 0.731), not guessed, same "measure first" approach as §13. `VadSileroParityTest` remains the only *exact*-match regression test, and it's VAD-only — `DiarizationAccuracyTest` is intentionally tolerant, since clustering output isn't deterministically exact the way VAD gating is.)*
 - Battery/thermal profiling across a full session length on at least a mid-range device. *(Not done — needs a real ~45-minute session with profiling attached (e.g. Android Studio's Profiler or `adb shell dumpsys batterystats`/`thermalservice`), which wasn't run this pass. Still open.)*
 - **Exit criteria**: privacy claims in the project brief are backed by an automated check, not just code review. *(Met for the storage/disk half — `PrivacyStorageAuditTest` is that automated check, and it passed on real hardware. Battery/thermal claims in §2's non-functional requirements remain unverified.)*
 
@@ -160,7 +160,14 @@ Each phase ends with something runnable and a clear go/no-go before the next one
 
 ## 5. Verifying the privacy guarantee (concrete, not aspirational)
 
-"No audio is stored" needs to be something you can point to, given it's the app's core promise:
+"No audio is stored" needs to be something you can point to, given it's the app's core promise.
+**Updated 2026-09-04 (§11.2)**: the guarantee is now "no *audio* is ever persisted, full stop; a
+speaker's voice *embedding* is persisted only if a person using the app explicitly taps "remember
+this speaker" and confirms the consent dialog" — narrower than the original blanket statement, by
+deliberate owner decision (§9 decision 6), not a relaxation snuck in under the same wording. The
+checklist below still describes the *default* pipeline (VAD → embedding → clustering →
+aggregation), which is unchanged and still writes nothing to disk ever; `SpeakerProfileStore` is
+the one, single, explicit exception, verified separately (`SpeakerProfileStoreTest`, §11.2).
 
 - Code review checklist item: nothing in the audio/feature/embedding path is ever passed to a `File`, `SharedPreferences`, a database, or a logging call that survives in release builds.
 - An instrumented test that runs a session against the app's own private storage directories before/after and asserts no new or growing files appear there.
@@ -228,6 +235,19 @@ Resolved with the project owner on 2026-09-03 (superseding the original "open qu
    traffic light. A single-value 3-color signal fits a single continuous quantity (e.g. room
    noise level, the original Lärmampel's actual use case); this app tracks relative proportions
    *among several people*, which doesn't collapse onto three semantic buckets. See `colors.xml`.
+6. **Cross-session speaker re-identification scope** (resolved 2026-09-04, unblocking §11.2):
+   *anyone's* voice can be remembered, not just the phone owner's — decided against the narrower
+   "self-only" alternative that would have sidestepped most of the GDPR/third-party-biometric
+   concerns §11.2 raises, because the useful case (a recurring meeting group, a classroom, a
+   family) needs everyone recognized, not just the operator. This is *not* the same as blessing
+   passive fingerprinting: the concrete design that makes this acceptable is exactly what §11.2
+   now documents as built — a per-speaker opt-in action (never automatic), a consent dialog that
+   states this is only appropriate with that person's actual agreement and explicitly recommends
+   *against* remembering anyone but yourself or any child, on-device-only storage encrypted under
+   a hardware-backed Keystore key, a hard cap of 8 profiles, and a 5-day-since-last-seen rolling
+   expiry so nothing lingers indefinitely just because it was never explicitly deleted. The
+   consent dialog's wording and the retention/cap numbers came directly from the owner, not
+   inferred.
 
 ## 10. Backlog (added 2026-09-04): automated UI testing and a design review
 
@@ -240,7 +260,7 @@ changed. §10.1 (automated UI testing) is genuinely next, now unblocked. Partly 
 separate shipped Android/ONNX vision app; genuinely useful, references below are to its section
 numbers). Whoever picks this up should also just read that doc directly, not only this summary.
 
-### 10.1 Automated UI/instrumented testing — bare minimum done 2026-09-04, more left
+### 10.1 Automated UI/instrumented testing — done 2026-09-04 (bare minimum first, then the rest same day)
 Owner's instruction: "do only the bare minimum of automated UI testing work." Done: a new
 `MainActivityUiTest` (instrumented, `app/src/androidTest/`) covers the static screen before any
 session starts — toolbar/status/FAB/privacy-note are displayed, the speaker-count stepper
@@ -250,35 +270,48 @@ visible) and Cancel dismisses it. Espresso's accessibility scanner
 dependency) is enabled for every test in the class, so a touch-target or missing-
 `contentDescription` regression — like the ones fixed by hand in Phase 5 — now fails the build
 automatically (HOW-TO-ANDROID-ONNX.md §4.6). The unedited `ExampleInstrumentedTest.kt` template
-stub was deleted as part of this pass. Verified: 5/5 instrumented tests pass on the emulator
-(`MainActivityUiTest` + the pre-existing `VadSileroParityTest`/`PrivacyStorageAuditTest`), 14/14
-unit tests unaffected.
+stub was deleted as part of this pass.
 
-Deliberately **not** done, staying true to "bare minimum" — left for whenever UI testing gets
-picked up again, roughly in order of value:
-1. A test that actually starts a session (tap Start, verify the foreground notification and a
-   live status change; tap Stop, verify the summary view appears) — skipped this pass because it
-   pulls in the RECORD_AUDIO permission flow, the real foreground service, and full ONNX model
-   loading: heavier and more flake-prone than the static-screen tests above, and arguably wants a
-   `GrantPermissionRule` and its own file rather than being bolted onto `MainActivityUiTest`.
-2. A rotation/config-change survival test: start a session, rotate, assert the service is still
-   running exactly once (not restarted/duplicated) and the UI correctly re-binds and shows the
-   same running state (HOW-TO-ANDROID-ONNX.md §4.4 — its audio-specific equivalent is named
-   explicitly there: an audio-route change or a phone-call interruption are also worth testing
-   once Bluetooth/wired-headset routing is handled at all, not just rotation).
-3. Screenshot/config-matrix testing (e.g. Paparazzi — JVM-only, no emulator needed) across
-   light/dark mode × at least two screen widths, with golden images diffed on every change. Would
-   have caught the settings-button overlap bug fixed in §10.2 without needing a physical device
-   (HOW-TO-ANDROID-ONNX.md §4.6).
+The three items originally left for later were all picked up the same day, once the owner asked
+for the full todo list to be worked through in order:
+
+1. **Real-session test — done.** `MainActivitySessionTest.startingAndStoppingARealSessionUpdatesStatusAndButton`
+   pre-grants RECORD_AUDIO (and POST_NOTIFICATIONS on API 33+) via `GrantPermissionRule`, taps
+   Start, and asserts the record button flips to "Stop" and status leaves "stopped" (asserted as
+   "not stopped" rather than a specific listening_* string, since real mic input on the
+   device/emulator determines which one it actually lands on) — genuinely exercises
+   `AudioCaptureService`, `VadSilero`, and `TitaNetEmbedder`, not a mock.
+2. **Rotation/config-change survival — done, and it found a real bug.** `MainActivity` has no
+   `android:configChanges` override, so a rotation fully recreates it — before this pass,
+   `speakerCount`, `speakerNames`, and the frozen session summary (`lastKnownDurations`) silently
+   reset to their defaults on every rotation, because none of them were persisted anywhere else
+   (the service only remembers a *running* session's durations; a stopped session's summary lived
+   only in the Activity). Fixed with `MainActivity.onSaveInstanceState`/`restoreInstanceState`.
+   `MainActivitySessionTest.rotationSurvivesTheSelectedSpeakerCount` is the regression test
+   (bumps the speaker-count stepper, calls `ActivityScenario.recreate()`, asserts the value
+   survived) — it would have failed before the fix and passes after.
+3. **Paparazzi screenshot matrix — done.** `app.cash.paparazzi` 2.0.0-alpha05 specifically:
+   2.0.0-alpha04 and lower aren't compatible with Gradle 9 (which AGP 9 requires) — see
+   [Android's own "Known issue: Paparazzi and Gradle 9" doc](https://developer.android.com/agents/skills/build-system/agp/agp-9-upgrade/references/paparazzi-gradle-9).
+   `ScreenshotLightTest`/`ScreenshotDarkTest` (`app/src/test/`) snapshot the three static XML
+   layouts (`activity_main`'s empty state, the settings dialog, the rename-speaker dialog)
+   directly rather than launching `MainActivity` itself — the Activity binds to a real Service and
+   builds speaker rows programmatically at runtime, neither of which means anything in Paparazzi's
+   headless JVM environment (no real Service, no AudioRecord); `MainActivityUiTest` already covers
+   the Activity's real wiring on-device. Goldens live under `app/src/test/snapshots/`, verified via
+   `./gradlew verifyPaparazziDebug` (JVM-only, no emulator).
+
+Verified: 14/14 instrumented tests pass on the emulator (API 36) — the above plus the pre-existing
+`VadSileroParityTest`/`PrivacyStorageAuditTest` and the new `DiarizationAccuracyTest`/
+`SpeakerProfileStoreTest` (§6, §11.2) — and the full unit test suite including `verifyPaparazziDebug`
+passes.
+
+Still open, lower value, not picked up this pass:
 4. The blanket "no error surface visible" check pattern (HOW-TO-ANDROID-ONNX.md §4.2) — not
    directly applicable yet since this app doesn't use Snackbar/Toast for errors (the permission-
    denial `TODO` in `MainActivity`'s `requestPermissions` callback is exactly the gap that would
    eventually need this) — worth designing the error-surface UI and its test together rather than
    bolting the test on after the fact.
-5. The reference doc's single most valuable pattern, "verify the transformation happened, not
-   just that it didn't crash" (HOW-TO-ANDROID-ONNX.md §4.3) — the audio-specific form of this is
-   already tracked elsewhere, not duplicated here: a labeled multi-speaker WAV fixture + expected-
-   output regression test, see `STATUS.md` "What's NOT yet verified" and §6 above.
 
 ### 10.2 UI/visual design — real critical review, now implemented (done 2026-09-04)
 Explicit owner feedback (2026-09-04): the current UI isn't good, citing the settings button
@@ -332,17 +365,19 @@ UI keeps growing in complexity, but isn't revisited here. Jetpack Compose is a b
 changes the testing story from Espresso to Compose UI testing, so re-open explicitly before
 starting §10.1's tests if that changes.
 
-**Locale inconsistency — explicitly deferred by the owner**, not fixed this pass: the default
-`values/strings.xml` mixes English (`"Stop"`, `"Not listening"`, `"Speakers:"`) with one
+**Locale inconsistency — fixed 2026-09-04** (originally deferred by the owner until just before the
+Play Store listing, then explicitly asked for as part of working through the full todo list): the
+default `values/strings.xml` mixed English (`"Stop"`, `"Not listening"`, `"Speakers:"`) with one
 untranslated German string (`record` = `"Losi los"`, colloquial South German/Austrian for "come
-on, let's go") — no `values-de/strings.xml` exists. Given the app's own name is German
-("Laberampel"), decide deliberately whether this should be a German-first app needing a full
-`values-de` (with `values/strings.xml` as the English fallback) or an English-first app where
-`"Losi los"` should just become `"Start"`/`"Go"` — not left as an accidental mix. Owner's
-instruction: revisit before the Play Store listing (§4 Phase 5's "Store listing" item), not now.
-HOW-TO-ANDROID-ONNX.md §4.5 also flags a cheap pure-JVM test worth adding once locales exist: parse
+on, let's go") — no `values-de/strings.xml` existed. Resolved as English-first, per this file's own
+prior framing of the choice: `"Losi los"` is now `"Start"` (pairs with the existing `"Stop"` for the
+same button), not a full `values-de` translation. `app_name` ("Laberampel") deliberately stays as
+the one intentional German word — it's the product's own name, not a UI string to translate.
+`ScreenshotLightTest`/`ScreenshotDarkTest` (§10.1) now also catch a future regression here, since
+the record button's text is part of what they snapshot. HOW-TO-ANDROID-ONNX.md §4.5 still flags a
+cheap pure-JVM test worth adding if `values-de` (or any other locale) is ever actually added: parse
 `strings.xml` files directly and diff key sets/values between the default and each override,
-catching exactly this kind of drift automatically going forward.
+catching drift automatically — not needed yet since there's still only one locale.
 
 ### 10.3 App launcher icon — designed and implemented (done 2026-09-04)
 The app still had the unedited Android Studio template icon (green background, grid lines,
@@ -441,50 +476,67 @@ for the rest of this session), which neither the automated instrumented tests no
 manual on-device checks could exercise. Worth a real check next live test session: tap a card,
 rename it, confirm the name sticks through to the session summary and "Clear name" reverts it.
 
-### 11.2 Persisting speaker embeddings + names across sessions — flagged, not a simple add
-The ask: save a speaker's embedding centroid alongside their assigned name so the same person is
-automatically re-identified in a later session (a different day) without re-entering their name.
-Real, useful UX — but this is not just an engineering task. It directly conflicts with the
-project's current, explicitly documented privacy posture, and needs the owner's deliberate
-sign-off on that policy change before any implementation, not just a green light to build a
-feature:
+### 11.2 Persisting speaker embeddings + names across sessions — designed with the owner and built 2026-09-04
+Originally flagged, not built: this directly conflicted with the project's prior, unqualified
+privacy posture ("no audio, features, or embeddings may ever be written to persistent storage"),
+touched §9 decision 3 (strict no-export), and raised a real third-party-biometric/GDPR question
+(§7's "a room full of non-users, not just the app's owner"). All three needed the owner's explicit
+sign-off before any code, not just a green light to build a feature — see §9 decision 6 for the
+scope call that unblocked this (anyone's voice may be remembered, not just the owner's, but only
+ever via an explicit opt-in action with a consent step, never passively).
 
-- **Contradicts the core privacy guarantee as currently stated.** `CLAUDE.md` and this file's
-  §1/§5 state "no audio, features, or embeddings may ever be written to persistent storage" as the
-  app's non-negotiable core promise, and `PrivacyStorageAuditTest` verifies exactly that. A named,
-  persisted embedding is precisely the kind of artifact that guarantee exists to prevent — it
-  doesn't fit as a footnote. It requires rewriting that guarantee to something narrower ("no *raw
-  audio* is ever stored; speaker embeddings *may* be stored locally, opt-in, tied to a name you
-  provide") and then redesigning `PrivacyStorageAuditTest` around the new guarantee — not relaxing
-  it, redesigning it (e.g. "only files in an explicit, user-visible speaker-profile store may
-  change; everything else must still be untouched").
-- **Contradicts §9 decision 3** ("Data export: strict — nothing survives closing the app. No
-  export feature, opt-in or otherwise, for the initial build" — chosen as "the simplest stance to
-  build and to honestly explain to everyone in the room"). Persisted named voiceprints is a real
-  reversal of that decision, not an extension of it, and should be revisited explicitly with the
-  owner the same way decision 1 was revised on 2026-09-03 — not silently implemented as a feature
-  under a decision that was made to rule this exact kind of thing out.
-- **A voice embedding is biometric-ish data about *other people in the room*, not just the app's
-  owner.** §7's risk table already flags this ("processing other people's voices without robust
-  consent handling... this is a room full of non-users, not just the app's owner"). Persisting it,
-  even only locally, raises the stakes materially versus the current transient-only design: it
-  becomes a local enrollment database of people's voice signatures, which plausibly needs its own
-  consent flow (does everyone in the room agree to be *remembered*, not just *measured for this
-  session*?), a way to see who's stored, and a way to delete a stored profile — none of which the
-  app has any UI or data model for today. If this app is ever distributed in the EU (Germany,
-  given the app's own name), this likely touches GDPR's special-category "biometric data used for
-  identification" provisions specifically, a materially higher bar than ordinary personal data —
-  worth a real legal-literate look before building, not just treating it as a UI feature to ship.
-- **Concrete technical shape, once/if the policy question above is resolved**: a small local store
-  (a JSON file or a tiny SQLite/Room table, app-private storage) of
-  `{name, embeddingCentroid, createdAt}` records; on session start, seed `OnlineClusterer`'s
-  initial centroids from the saved profiles (matched by best cosine similarity against the
-  incoming stream — the same mechanism `OnlineClusterer.assign` already uses, just seeded before
-  the first frame instead of starting cold) rather than starting empty every time; an explicit
-  "forget this speaker" / "clear all remembered speakers" control in Settings; and probably a
-  first-run or per-profile consent prompt given the point above. None of this is hard engineering
-  — the clustering algorithm barely changes — the hard part is entirely the privacy/consent
-  design, which is why this is recorded as a flagged decision to make, not a ready-to-build ticket.
+**What got built, exactly per the owner's design:**
+
+- **Entry point**: the rename-speaker dialog (§11.1) gained a fingerprint-icon
+  `MaterialButton` (`ic_fingerprint_24.xml` — deliberately not the generic Save floppy, since this
+  saves a voice biometric, a materially different action from saving a typed name), labeled
+  "Remember this speaker" / "Forget this speaker" depending on whether that slot is already
+  remembered.
+- **Consent dialog** (`dialog_remember_speaker_consent.xml`, shown before any save): states the
+  voice is saved on-device only and never sent anywhere (the app has no `INTERNET` permission at
+  all — not just a policy promise, a structural one — so this is true even in airplane mode, and
+  the dialog says so); that this should only be done with the recorded person's actual agreement;
+  that it's deleted automatically if that person isn't detected again within 5 days, or can be
+  wiped immediately from Settings; and an explicit recommendation to only remember your own voice
+  and never a child's. A checkbox ("I confirm \[name\] has agreed to be remembered on this
+  device") gates the positive button — no checkbox, no save.
+- **Storage** (`SpeakerProfileStore.kt`): `{id, name, embedding, createdAtMs, lastSeenAtMs}`
+  records, in `context.noBackupFilesDir` (excluded from `adb backup`/Auto Backup by the platform
+  itself, not just an XML rule) as a single `EncryptedFile` (AES256-GCM under a Keystore
+  `MasterKey`, hardware-backed on this app's 2023+ device-tier floor) — satisfies the owner's
+  "hard to extract with standard tools, no root" requirement: the ciphertext alone, even pulled
+  off a rooted device, isn't decryptable without also compromising the device's secure hardware.
+  `androidx.security:security-crypto` marks `MasterKey`/`EncryptedFile` `@Deprecated` as of 1.1.0
+  (Google stopped actively maintaining the wrapper) without a like-for-like replacement artifact;
+  kept anyway since it's still cryptographically sound and not removed — see the code comment for
+  when to revisit.
+- **Retention**: capped at `SpeakerProfileStore.MAX_PROFILES = 8` ("enough to accommodate a
+  friends group," per the owner — a larger cap is explicitly left for a not-yet-built commercial
+  tier, no tiering infrastructure added now) and swept once per app launch
+  (`MainActivity.onCreate` → `sweepExpired()`) for anything not seen in `RETENTION_MS` (5 days),
+  so a profile survives consecutive daily use (a classroom, a family dinner table) but doesn't
+  linger forever unused. `AudioCaptureService` seeds `OnlineClusterer` from stored profiles at
+  session start (`OnlineClusterer.seed`/`currentCentroids`, most-recently-seen first so a
+  truncation — more stored profiles than the session's speaker cap — drops the *least*-recently-
+  seen ones) and calls `markSeen` for any seeded slot that actually got real speech, resetting that
+  profile's 5-day clock.
+- **Settings**: a "Remembered speakers" section (count + `MAX_PROFILES`) and a "Wipe remembered
+  speakers" button (confirmation dialog, then unconditional immediate delete) — `dialog_settings.xml`.
+- **Privacy guarantee, rewritten not relaxed**: `CLAUDE.md`/§5 now say no *audio* is ever
+  persisted, full stop, and a speaker's voice embedding is persisted *only* through this one
+  explicit, consent-gated path — see `CLAUDE.md` for the exact current wording.
+  `PrivacyStorageAuditTest` is unchanged and still valid exactly as originally scoped: it only
+  exercises the ordinary VAD→embedding→clustering→aggregation pipeline, which never calls
+  `SpeakerProfileStore` on its own, so "no new files" still holds for every session that doesn't
+  explicitly remember someone. `SpeakerProfileStoreTest` (new, instrumented) is the positive-path
+  test for the one deliberate exception: saving writes exactly one file, under the right directory,
+  and the raw bytes don't contain the plaintext name; plus cap enforcement, retention sweeping, and
+  wipe.
+
+**Not verified this pass**: the actual on-device remember/forget tap-through with a live speaker
+row — same limitation §11.1 already noted (the emulator has no mic, so no live rows ever appear
+there to tap), not newly introduced by this feature. Worth checking in the next real live session
+alongside §11.1's own still-open manual check.
 
 ## 12. AGP/Kotlin/Gradle version bump + APK size mitigation (done 2026-09-04)
 
@@ -680,3 +732,61 @@ identity match, in the field's own doc comment: `OnlineClusterer` cold-starts ev
 name is really attached to a slot index, which could end up on the wrong person if the speaking
 order differs between restarts — true cross-session re-identification is still §11.2, deliberately
 not this.
+
+## 14. Prep for the two remaining held-back items (2026-09-04) — not started, ready-to-run only
+
+Per explicit owner instruction, battery/thermal profiling (STATUS.md next-step #2) and the
+release keystore/Play Console work (#5) are deliberately **not done** this pass — but the owner
+also asked for whatever prep makes sense without actually doing either. This section is that prep:
+concrete, ready-to-run procedures, not new decisions.
+
+### 14.1 Battery/thermal profiling — procedure ready, not run
+No substitute for a real ~45 minute live session with a human talking, so this couldn't be done as
+part of this session (no live mic input available here). When it is run:
+
+```bash
+# Reset stats right before starting the session, so the window is clean
+adb shell dumpsys batterystats --reset
+
+# ... run a real ~45 min live multi-speaker session on the physical device ...
+
+# Pull the app-specific battery attribution
+adb shell dumpsys batterystats com.example.laberampel > batterystats.txt
+
+# Thermal status before/during/after (repeat during the session to see if/when it climbs)
+adb shell dumpsys thermalservice | grep -A5 "Current temperatures"
+```
+
+Also worth capturing from Android Studio's own Profiler (attach to the running app during the
+session) rather than only `dumpsys`: CPU usage over time (expect the ONNX Runtime inference calls
+to show as periodic spikes, not a constant load, since they only run per completed speech segment,
+not every frame) and whether GC pressure from the per-segment `FloatArray`/embedding allocations is
+visible. Record results as a new `research/results/battery_profile_<date>.md` (or similar),
+matching this repo's existing pattern of checked-in, dated result files rather than only a verbal
+report — see `research/results/` for the shape other benchmark write-ups already use.
+
+### 14.2 Release keystore + Play Console — checklists ready, nothing generated
+**Keystore**: `app/keystore.properties.example` already has the exact `keytool` command and the
+"store it somewhere durable and backed up outside this repo" warning — nothing new needed there,
+just running it when the owner is actually ready. Deliberately not run automatically here: a
+release keystore is a real credential, and generating one as a side effect of an unrelated todo
+pass would be exactly the kind of action that should wait for an explicit, in-the-moment ask, not
+get bundled into "prep."
+
+**Store listing checklist**, once actually starting this:
+- Screenshots: at minimum, the empty-state main screen, a live session with real multi-speaker
+  data, and the session summary view — light and dark theme, launched on at least a phone-sized
+  and a larger-screen device per current Play Store screenshot requirements at submission time
+  (worth re-checking then, requirements shift).
+- Locale/listing text: the `strings.xml` locale mix this used to flag (§10.2) is already resolved,
+  so no blocker there anymore.
+- Privacy policy: Play Console requires a hosted, public URL for apps handling microphone/personal
+  data, not just an in-app note. A draft reflecting the app's actual current behavior — including
+  the new opt-in remembered-speakers exception from §11.2, not just the original blanket "nothing
+  is stored" claim, which would now be inaccurate — is checked in at `PRIVACY_POLICY.md` (repo
+  root) as a starting point; it still needs the owner's own review/edits and an actual hosting
+  location (e.g. a GitHub Pages page for this repo, or any static host) before it's usable in Play
+  Console, neither of which this pass did.
+- Data safety form: Play Console's own questionnaire will ask specifically about microphone access
+  and any on-device biometric-adjacent data (§11.2's voice embeddings) — worth answering it with
+  `PRIVACY_POLICY.md`'s language open side-by-side so the two stay consistent.

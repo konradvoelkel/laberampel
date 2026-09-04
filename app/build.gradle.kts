@@ -2,6 +2,11 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
+    // JVM-only screenshot testing (§10.1's "Paparazzi screenshot matrix" item) -- renders layouts
+    // via layoutlib without an emulator/device. 2.0.0-alpha05+ specifically: alpha04 and lower are
+    // not compatible with Gradle 9 (which AGP 9 requires) -- see
+    // https://developer.android.com/agents/skills/build-system/agp/agp-9-upgrade/references/paparazzi-gradle-9
+    alias(libs.plugins.paparazzi)
 }
 
 // Release signing (Phase 5, DEVELOPMENT_PLAN.md §4): read from a local, gitignored
@@ -93,8 +98,13 @@ dependencies {
     // the cache dir on init -- a real PrivacyStorageAuditTest-caught regression 1.28.0 doesn't
     // have. See §13 before bumping this further.
     implementation(libs.onnxruntime.android)
+    // Remembered-speaker profiles (DEVELOPMENT_PLAN.md §11.2): Keystore-backed AES256-GCM
+    // encryption for the one on-device file that's allowed to outlive a session.
+    implementation(libs.androidx.security.crypto)
     testImplementation(libs.junit)
+    testImplementation(libs.paparazzi)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.espresso.accessibility)
+    androidTestImplementation(libs.androidx.test.rules)
 }

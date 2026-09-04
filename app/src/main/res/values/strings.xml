@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Laberampel</string>
-    <string name="record">Losi los</string>
+    <string name="record">Start</string>
     <string name="stop">Stop</string>
     <string name="status_stopped">Not listening</string>
     <string name="status_listening_silence">Listening — silence</string>
@@ -34,4 +34,24 @@
     <string name="speaker_rename_hint">Name</string>
     <string name="speaker_rename_content_description">Rename %1$s</string>
     <string name="speaker_rename_clear">Clear name</string>
+
+    <!-- Cross-session speaker re-identification, DEVELOPMENT_PLAN.md §11.2 -->
+    <string name="speaker_remember_action">Remember this speaker</string>
+    <string name="speaker_forget_action">Forget this speaker</string>
+    <string name="speaker_forget_title">Forget %1$s?</string>
+    <string name="speaker_forget_body">This deletes %1$s\'s saved voice from this device. They won\'t be recognized automatically next time — you\'d need to remember them again.</string>
+    <string name="speaker_forget_confirm">Forget</string>
+    <string name="remember_speaker_consent_title">Remember %1$s?</string>
+    <string name="remember_speaker_consent_body">This saves this speaker\'s voice on this device only, so they can be recognized automatically in future sessions. It is never sent anywhere — this app has no network permission and works the same in airplane mode.\n\nOnly do this if the person has agreed to have their voice remembered. It stays encrypted on this device and is deleted automatically if they haven\'t been detected again within 5 days — or you can wipe it immediately at any time from Settings.</string>
+    <string name="remember_speaker_consent_recommendations">Recommended: only remember your own voice, and never a child\'s.</string>
+    <string name="remember_speaker_consent_checkbox">I confirm %1$s has agreed to be remembered on this device.</string>
+    <string name="remember_speaker_confirm">Remember</string>
+    <string name="remember_speaker_limit_reached">You already have %1$d remembered speakers, the limit for this version. Wipe one in Settings first.</string>
+    <string name="ok">OK</string>
+    <string name="settings_remembered_speakers_label">Remembered speakers</string>
+    <string name="settings_remembered_speakers_count">%1$d of %2$d used</string>
+    <string name="settings_wipe_remembered_speakers">Wipe remembered speakers</string>
+    <string name="settings_wipe_remembered_speakers_confirm_title">Wipe all remembered speakers?</string>
+    <string name="settings_wipe_remembered_speakers_confirm_body">This deletes every saved voice from this device immediately. It can\'t be undone.</string>
+    <string name="settings_wipe_confirm_action">Wipe</string>
 </resources>

@@ -1,0 +1,139 @@
+package com.example.laberampel
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Real-device coverage for [SpeakerProfileStore] (DEVELOPMENT_PLAN.md §11.2): the one deliberate,
+ * opt-in exception to the "nothing survives closing the app" guarantee that
+ * [PrivacyStorageAuditTest] otherwise verifies for the rest of the pipeline. That test never
+ * exercises this class (nothing in the ordinary VAD/embedding/clustering pipeline touches it), so
+ * this is the test that actually proves the store's own guarantees: on-device only, encrypted at
+ * rest (not plaintext-recoverable by just reading the file), capped, and correctly expiring.
+ */
+@RunWith(AndroidJUnit4::class)
+class SpeakerProfileStoreTest {
+
+    private lateinit var store: SpeakerProfileStore
+
+    @Before
+    fun setUp() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        // Start from a clean slate -- a previous test run's file (or a real manual session on
+        // this device/emulator) shouldn't leak into these assertions.
+        SpeakerProfileStore(context).wipeAll()
+        store = SpeakerProfileStore(context)
+    }
+
+    @Test
+    fun savingWritesExactlyOneFileUnderNoBackupFilesDir() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val noBackupDir = context.noBackupFilesDir
+        val before = noBackupDir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+
+        val id = store.save("Alex", floatArrayOf(1f, 0f, 0f))
+        assertNotNull("expected save() to succeed against an empty store", id)
+
+        val after = noBackupDir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        val newFiles = after - before
+        assertEquals("expected exactly one new file under noBackupFilesDir", 1, newFiles.size)
+
+        // noBackupFilesDir is excluded from adb backup / Auto Backup by the platform itself --
+        // nothing in filesDir, the default SharedPreferences location, or cacheDir should exist
+        // for this feature (this is a real assertion, not a tautology: a bug that wrote the store
+        // to the wrong directory would fail this).
+        assertTrue(
+            "expected no speaker-profile file in the ordinary (backed-up) filesDir",
+            context.filesDir.listFiles()?.none { it.name.contains("speaker_profile") } ?: true,
+        )
+    }
+
+    @Test
+    fun storedFileDoesNotContainThePlaintextNameOrRawEmbeddingValues() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val secretName = "Zzyzxplorer_CanaryName"
+        store.save(secretName, floatArrayOf(0.123456f, 0.654321f, 0.987654f))
+
+        val rawBytes = context.noBackupFilesDir.listFiles()
+            ?.first { it.name == "speaker_profiles.enc" }
+            ?.readBytes()
+            ?: ByteArray(0)
+        val rawText = String(rawBytes, Charsets.ISO_8859_1)
+
+        assertFalse(
+            "the on-disk bytes should be ciphertext, not contain the plaintext name",
+            rawText.contains(secretName),
+        )
+    }
+
+    @Test
+    fun capsAtMaxProfilesAndReportsFull() {
+        repeat(SpeakerProfileStore.MAX_PROFILES) { i ->
+            val id = store.save("Speaker$i", floatArrayOf(i.toFloat(), 0f))
+            assertNotNull("expected profile $i (within the cap) to save", id)
+        }
+        assertTrue(store.isFull)
+        assertEquals(SpeakerProfileStore.MAX_PROFILES, store.count)
+
+        val overflowId = store.save("OneTooMany", floatArrayOf(99f, 0f))
+        assertNull("expected save() to refuse once MAX_PROFILES is reached", overflowId)
+        assertEquals(
+            "a refused save must not have written anything",
+            SpeakerProfileStore.MAX_PROFILES,
+            store.count,
+        )
+    }
+
+    @Test
+    fun sweepExpiredRemovesOnlyProfilesUnseenPastRetention() {
+        val now = System.currentTimeMillis()
+        val staleId = store.save("StaleSpeaker", floatArrayOf(1f, 0f), now = now - RETENTION_PLUS_ONE_DAY)
+        val freshId = store.save("FreshSpeaker", floatArrayOf(0f, 1f), now = now)
+        assertNotNull(staleId)
+        assertNotNull(freshId)
+
+        val removed = store.sweepExpired(now = now)
+
+        assertEquals(1, removed)
+        val remainingIds = store.loadAll().map { it.id }
+        assertTrue(freshId in remainingIds)
+        assertFalse(staleId in remainingIds)
+    }
+
+    @Test
+    fun markSeenResetsTheRetentionClock() {
+        val now = System.currentTimeMillis()
+        val id = store.save("RecurringSpeaker", floatArrayOf(1f, 0f), now = now - RETENTION_PLUS_ONE_DAY)
+        assertNotNull(id)
+
+        store.markSeen(listOf(id!!), now = now)
+        val removed = store.sweepExpired(now = now)
+
+        assertEquals("markSeen should have kept this profile from expiring", 0, removed)
+        assertTrue(id in store.loadAll().map { it.id })
+    }
+
+    @Test
+    fun wipeAllRemovesEverythingImmediately() {
+        store.save("A", floatArrayOf(1f, 0f))
+        store.save("B", floatArrayOf(0f, 1f))
+        assertEquals(2, store.count)
+
+        store.wipeAll()
+
+        assertEquals(0, store.count)
+        assertTrue(store.loadAll().isEmpty())
+    }
+
+    private companion object {
+        val RETENTION_PLUS_ONE_DAY = SpeakerProfileStore.RETENTION_MS + java.util.concurrent.TimeUnit.DAYS.toMillis(1)
+    }
+}

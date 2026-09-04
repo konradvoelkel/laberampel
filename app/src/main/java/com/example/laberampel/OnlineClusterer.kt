@@ -23,6 +23,30 @@ class OnlineClusterer(
     val numSpeakersFound: Int get() = centroids.size
 
     /**
+     * Pre-populates centroid slots 0..[seedCentroids].lastIndex before any real audio arrives --
+     * used to seed remembered speakers (DEVELOPMENT_PLAN.md §11.2) so a returning voice can match
+     * an existing profile from the first segment instead of starting cold. Must be called before
+     * the first [assign] call; [seedCentroids] each start with count=1 like a first-seen cluster,
+     * so they update as a running mean same as any other slot from here on (a remembered profile
+     * isn't frozen -- it keeps adapting within the session, same as everything else).
+     *
+     * Truncated to [maxSpeakers] if given more centroids than the session's speaker cap --
+     * callers should order [seedCentroids] by priority (e.g. most-recently-seen first) so
+     * truncation drops the least-recently-seen ones, not an arbitrary subset. Returns how many
+     * were actually seeded, so the caller can align its own slot -> identity bookkeeping.
+     */
+    fun seed(seedCentroids: List<FloatArray>): Int {
+        check(centroids.isEmpty()) { "seed() must be called before any assign()" }
+        val toSeed = seedCentroids.take(maxSpeakers)
+        toSeed.forEach { newCluster(it) }
+        return toSeed.size
+    }
+
+    /** Defensive-copy snapshot of each slot's current running-mean centroid. */
+    fun currentCentroids(): Map<Int, FloatArray> =
+        centroids.indices.associateWith { centroids[it].copyOf() }
+
+    /**
      * Returns a 0-based speaker slot index for this segment's embedding, updating that slot's
      * running-mean centroid. Creates a new slot if nothing existing matches closely enough and
      * the speaker cap hasn't been reached; otherwise assigns to the nearest existing slot

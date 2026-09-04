@@ -1,0 +1,171 @@
+package com.example.laberampel
+
+import android.content.Context
+import androidx.security.crypto.EncryptedFile
+import androidx.security.crypto.MasterKey
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/** One remembered speaker (DEVELOPMENT_PLAN.md §11.2): a name plus a voice-embedding centroid. */
+data class SpeakerProfile(
+    val id: String,
+    val name: String,
+    val embedding: FloatArray,
+    val createdAtMs: Long,
+    val lastSeenAtMs: Long,
+)
+
+/**
+ * On-device store for opted-in, cross-session speaker profiles (DEVELOPMENT_PLAN.md §11.2). This
+ * is the one deliberate, narrow exception to the app's default "nothing survives closing the app"
+ * posture -- everything else the pipeline touches (raw audio, VAD state, per-session embeddings
+ * for slots nobody chose to remember) still never reaches disk, exactly as
+ * [PrivacyStorageAuditTest] verifies. A profile only exists here because a person using the app
+ * explicitly tapped "remember this speaker" and confirmed the consent dialog
+ * (`MainActivity.showRememberSpeakerConsentDialog`) -- this class has no code path that writes a
+ * profile any other way.
+ *
+ * Two things make this materially harder to casually extract than an ordinary app file, matching
+ * the owner's explicit "hard to pull with standard tools, no root" requirement:
+ * - Stored in [Context.getNoBackupFilesDir], which Android itself excludes from `adb backup`,
+ *   Auto Backup, and any OS-level backup/transfer flow -- not just a policy promise, a platform
+ *   guarantee for that directory.
+ * - Encrypted at rest with [EncryptedFile] (AES256-GCM) under a [MasterKey] that lives in the
+ *   platform Keystore, hardware-backed on the 2023+ mid-range device tier this app targets (§9
+ *   decision 2) -- the key material itself never touches app-readable storage, so copying the raw
+ *   ciphertext file (e.g. off a rooted device, or a debuggable-app `run-as` pull) doesn't yield
+ *   the plaintext without also compromising the device's secure hardware.
+ *
+ * Retention is enforced two ways, both from the owner's explicit design (not a default the
+ * library gives you): a hard cap of [MAX_PROFILES] (the free-tier ceiling -- "enough to accommodate
+ * a friends group," a larger cap deliberately left for a not-yet-built commercial tier), and a
+ * rolling 5-day-since-last-seen expiry swept once per app launch ([sweepExpired]) so an unused
+ * profile doesn't linger indefinitely, while a speaker who keeps showing up (a classroom, a family
+ * dinner table) stays recognized across consecutive days without the retention clock interrupting
+ * that.
+ */
+class SpeakerProfileStore(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val file = File(appContext.noBackupFilesDir, FILE_NAME)
+
+    // androidx.security:security-crypto 1.1.0 marks MasterKey/EncryptedFile @Deprecated (Google
+    // stopped actively maintaining this convenience wrapper) without removing them or shipping a
+    // like-for-like replacement artifact. Still cryptographically sound AES256-GCM over a
+    // hardware Keystore key, so kept deliberately rather than hand-rolling raw KeyStore + Cipher
+    // now -- worth revisiting if this artifact is ever pulled from Maven, not before.
+    private val masterKey by lazy {
+        MasterKey.Builder(appContext)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+    }
+
+    val count: Int get() = loadAll().size
+    val isFull: Boolean get() = count >= MAX_PROFILES
+
+    /** Never throws -- a corrupt or undecryptable file (e.g. Keystore key lost across a factory
+     * reset) fails safe to "nothing remembered" rather than crashing the app. */
+    fun loadAll(): List<SpeakerProfile> {
+        if (!file.exists()) return emptyList()
+        return try {
+            val bytes = encryptedFile().openFileInput().use { it.readBytes() }
+            val json = JSONArray(String(bytes, Charsets.UTF_8))
+            (0 until json.length()).map { i -> profileFromJson(json.getJSONObject(i)) }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Returns the new profile's id, or null without writing anything if [MAX_PROFILES] is
+     * already reached. */
+    fun save(name: String, embedding: FloatArray, now: Long = System.currentTimeMillis()): String? {
+        val profiles = loadAll()
+        if (profiles.size >= MAX_PROFILES) return null
+        val profile = SpeakerProfile(
+            id = UUID.randomUUID().toString(),
+            name = name,
+            embedding = embedding,
+            createdAtMs = now,
+            lastSeenAtMs = now,
+        )
+        writeAll(profiles + profile)
+        return profile.id
+    }
+
+    fun delete(id: String) {
+        writeAll(loadAll().filterNot { it.id == id })
+    }
+
+    /** The Settings "wipe remembered speakers" control -- immediate, unconditional. */
+    fun wipeAll() {
+        file.delete()
+    }
+
+    /** Called when a saved profile's voice was matched during a session, so it doesn't expire. */
+    fun markSeen(ids: Collection<String>, now: Long = System.currentTimeMillis()) {
+        if (ids.isEmpty()) return
+        val profiles = loadAll()
+        writeAll(profiles.map { if (it.id in ids) it.copy(lastSeenAtMs = now) else it })
+    }
+
+    /** Deletes any profile not seen within [retentionMs] of [now]. Returns how many were removed.
+     * Meant to run once per app launch (`MainActivity.onCreate`), per the design's "auto-deleted
+     * if this speaker wasn't detected in the last 5 days" retention policy. */
+    fun sweepExpired(now: Long = System.currentTimeMillis(), retentionMs: Long = RETENTION_MS): Int {
+        val profiles = loadAll()
+        val kept = profiles.filter { now - it.lastSeenAtMs <= retentionMs }
+        if (kept.size != profiles.size) writeAll(kept)
+        return profiles.size - kept.size
+    }
+
+    private fun writeAll(profiles: List<SpeakerProfile>) {
+        // EncryptedFile refuses to write over a file that already exists (avoids nonce reuse) --
+        // the whole store is small (<=8 profiles), so rewriting it wholesale on every change is
+        // simpler and safer than an in-place update format.
+        if (file.exists()) file.delete()
+        if (profiles.isEmpty()) return
+        val json = JSONArray()
+        profiles.forEach { json.put(it.toJson()) }
+        encryptedFile().openFileOutput().use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
+    }
+
+    private fun encryptedFile(): EncryptedFile = EncryptedFile.Builder(
+        appContext,
+        file,
+        masterKey,
+        EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB,
+    ).build()
+
+    private fun SpeakerProfile.toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("name", name)
+        put("embedding", JSONArray(embedding.map { it.toDouble() }))
+        put("createdAtMs", createdAtMs)
+        put("lastSeenAtMs", lastSeenAtMs)
+    }
+
+    private fun profileFromJson(obj: JSONObject): SpeakerProfile {
+        val embeddingJson = obj.getJSONArray("embedding")
+        return SpeakerProfile(
+            id = obj.getString("id"),
+            name = obj.getString("name"),
+            embedding = FloatArray(embeddingJson.length()) { embeddingJson.getDouble(it).toFloat() },
+            createdAtMs = obj.getLong("createdAtMs"),
+            lastSeenAtMs = obj.getLong("lastSeenAtMs"),
+        )
+    }
+
+    companion object {
+        private const val FILE_NAME = "speaker_profiles.enc"
+
+        // Free-tier cap, per the owner's explicit direction: "enough to accommodate a friends
+        // group" -- a larger cap is deliberately left for a not-yet-built commercial tier, not
+        // implemented here (no tiering/paywall infrastructure exists or is being added now).
+        const val MAX_PROFILES = 8
+
+        val RETENTION_MS: Long = TimeUnit.DAYS.toMillis(5)
+    }
+}
