@@ -79,10 +79,16 @@ class MainActivity : AppCompatActivity() {
     // after stop, instead of being cleared away (Phase 3: "a simple end-of-session view").
     private var lastKnownDurations: Map<Int, Long> = emptyMap()
 
-    // User-assigned speaker names for the current session only (DEVELOPMENT_PLAN.md §11.1) --
-    // in-memory, same lifetime as lastKnownDurations, cleared on a new session. Deliberately not
-    // persisted across sessions/app restarts -- see §11.2 for why that's a separate, much bigger
-    // decision, not just an extension of this one.
+    // User-assigned speaker names (DEVELOPMENT_PLAN.md §11.1) -- in-memory only, scoped to this
+    // Activity/app-process lifetime, NOT to a single recording session: survives a Stop -> Start
+    // cycle deliberately (owner feedback 2026-09-04: clearing names on every restart was
+    // surprising and meant retyping them), and is lost only when the app itself is closed, same
+    // as anything else kept purely in memory. This is a heuristic, not a guaranteed identity
+    // match: OnlineClusterer cold-starts its centroids every session, so "slot 0" in a new
+    // session is whichever voice happens to speak first, not necessarily the same person who was
+    // slot 0 last time -- a name can end up attached to the wrong person if the speaking order
+    // changes between restarts. True cross-session re-identification would need persisted
+    // embeddings, which is the much bigger, deliberately-deferred §11.2 decision, not this.
     private val speakerNames = mutableMapOf<Int, String>()
 
     // Explicitly canceled on stop so a late emission from the just-stopped service can't race
@@ -277,7 +283,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun clearForNewSession() {
         lastKnownDurations = emptyMap()
-        speakerNames.clear()
+        // speakerNames deliberately NOT cleared here -- see its own doc comment: names persist
+        // across a Stop -> Start cycle, only the durations reset for the new recording.
         tvListLabel.visibility = View.GONE
         speakerListContainer.removeAllViews()
     }

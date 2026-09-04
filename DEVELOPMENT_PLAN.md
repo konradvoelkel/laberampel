@@ -604,3 +604,79 @@ sherpa-onnx's static-link variant this project already had to work around a pack
 once, see the "libonnxruntime.so native library collision" note in earlier project history).
 **Not fixed in this pass** — recorded here as a newly-discovered, concrete blocker for actual Play
 Store submission, separate from (and more urgent than) the general APK-size work above.
+
+## 13. 16KB page-size compatibility — fixed (2026-09-04)
+
+Resolves the finding flagged at the end of §12, per explicit owner request ("fix the 16KB
+thingy"). Root cause and fix, isolated per file, verified empirically throughout rather than
+trusting version numbers or public API claims:
+
+- **`libonnxruntime.so` / `libonnxruntime4j_jni.so`** (from `onnxruntime-android`, pulled in
+  transitively by Silero VAD via `android-vad`): confirmed via direct `readelf -lW` inspection
+  that `onnxruntime-android:1.16.3` (the version this project had pinned since Phase 1, March
+  2024) ships LOAD segments aligned to `0x1000` (4KB), not `0x4000` (16KB) — genuinely
+  non-compliant, not a checker false positive. Fixed with an explicit direct dependency on a
+  newer version in `app/build.gradle.kts` (`libs.onnxruntime.android`), which Gradle resolves
+  app-wide over the older transitive one (highest-requested-version-wins is standard Gradle
+  conflict resolution).
+- **Which version, chosen empirically**: downloaded and `readelf`/`strings`-inspected
+  `onnxruntime-android` 1.18.0 through 1.29.0 directly from Maven Central rather than trusting
+  release notes.
+  - 1.18.0: still 4KB-aligned.
+  - 1.20.0 through 1.28.0: 16KB-aligned, and clean of the issue below.
+  - 1.29.0 (latest, and where this was initially pinned): 16KB-aligned, but introduces a real
+    regression.
+- **A genuine new regression found along the way**: bumping to 1.29.0 and rerunning
+  `PrivacyStorageAuditTest` caught an actual privacy violation — a `mat-debug-<pid>.log` file
+  (0 bytes, but still a real violation of "nothing written to persistent storage") appears in the
+  app's cache directory the moment `OrtEnvironment` initializes. Traced via binary string search
+  (`strings libonnxruntime.so | grep mat-debug`) to Microsoft's own `cpp_client_telemetry`
+  (1DS/Aria) SDK, bundled into `onnxruntime-android` starting somewhere between 1.27.0 and 1.29.0
+  (confirmed by string-searching each version directly: 1.27.0 and earlier have no such string,
+  1.29.0 does). The public `OrtEnvironment.setTelemetry(false)` API — the obvious first fix — was
+  tried first and does **not** prevent the file's creation: confirmed empirically on the physical
+  device with a `pm clear`-fresh app state, calling it as early as `Application.onCreate()` (the
+  earliest possible hook, via a short-lived `LaberampelApplication` class built specifically to
+  test this). The file still appeared regardless — the underlying 1DS PAL log gets created as a
+  side effect of environment initialization itself, before any Java-level telemetry toggle can
+  take effect.
+- **Actual fix**: pinned to **`onnxruntime-android` 1.28.0**, not 1.29.0 — the newest version
+  that is both 16KB-aligned and predates the telemetry SDK integration entirely. Confirmed on the
+  physical device with a `pm clear`-fresh app: starting a real live capture session leaves the
+  cache directory completely empty, and the only file anywhere in app data is
+  `files/profileInstalled` (a standard Android baseline-profile artifact, unrelated to audio or
+  telemetry). The `setTelemetry(false)`/`LaberampelApplication` workaround was removed entirely
+  once the version pin alone was confirmed sufficient — shipping non-functional defensive code
+  with a misleading justification would be worse than not having it at all.
+- **`libsherpa-onnx-jni.so`** (the vendored sherpa-onnx static-link build, still pinned to
+  v1.13.7, unchanged): directly `readelf`-inspected and confirmed **already 16KB-aligned**
+  (`0x4000`) in both the locally-fetched copy and the actually-installed APK on the physical
+  device. The on-device system compatibility warning's "Unbekannter Fehler" ("Unknown error") for
+  this specific file is most likely a checker quirk on an unusually-structured statically-linked
+  binary, not a real incompatibility — the ELF program headers are unambiguous ground truth. No
+  change needed here.
+
+**Verified**: `assembleDebug`/`assembleRelease`/`bundleRelease`/`testDebugUnitTest`/
+`assembleDebugAndroidTest` all succeed. All 5 instrumented tests pass on the emulator, including
+`VadSileroParityTest` — confirming the `onnxruntime-android` version change (1.16.3 → 1.28.0, a
+4-minor-version jump) doesn't alter VAD output frame-for-frame. On the physical Pixel 10 Pro, with
+a `pm clear`-fresh install: `readelf` on the actually-installed APK's three native libraries all
+show `0x4000` alignment; a real live capture session starts (`startForegroundCount=1`), produces
+no crash, and leaves the cache/files directories exactly as they were before (no new files at
+all); stops cleanly with the foreground service count back to 0. The system's own "Android App
+Compatibility" dialog was not independently re-observed as a UI element in this pass (an earlier
+"Don't show again" tap on it suppressed it for this specific install), so the on-device
+confirmation here rests on direct binary inspection rather than the dialog's absence — stronger
+evidence, not weaker, but worth knowing if anyone goes looking for the dialog itself and doesn't
+find it.
+
+**Also fixed, same request**: editable speaker names (§11.1) previously got wiped on every
+Stop → Start cycle within the same app session, which the owner found surprising after actually
+testing the feature — `MainActivity.speakerNames` no longer gets cleared in
+`clearForNewSession()`, only `lastKnownDurations` does. Names now persist for as long as the app
+process is alive, same as anything else kept purely in memory; still lost on a full app restart,
+consistent with the no-disk-persistence guarantee. Documented as a heuristic, not a guaranteed
+identity match, in the field's own doc comment: `OnlineClusterer` cold-starts every session, so a
+name is really attached to a slot index, which could end up on the wrong person if the speaking
+order differs between restarts — true cross-session re-identification is still §11.2, deliberately
+not this.

@@ -78,4 +78,11 @@ device downloads roughly 39MB of native libraries via Play's Dynamic Delivery in
 ~122MB all four bundled ABIs total — the doubled-footprint problem itself is unchanged, but its
 real-world cost to an end user is now much smaller. Also surfaced the same day: the vendored
 native libraries here fail a real 16KB memory page-size compatibility check on-device, a current
-Google Play submission requirement — not fixed yet, see §12's closing section.)*
+Google Play submission requirement. *(Fixed 2026-09-04, see `DEVELOPMENT_PLAN.md` §13:
+`onnxruntime-android` bumped from 1.16.3 to 1.28.0 — confirmed via direct `readelf` inspection
+that 1.16.3's native libs were 4KB-aligned, and empirically that 1.28.0 is both 16KB-aligned and,
+unlike the newer 1.29.0, doesn't bundle Microsoft's `cpp_client_telemetry` SDK (which writes a
+`mat-debug-<pid>.log` file to the app's cache dir on init — a real regression caught by
+`PrivacyStorageAuditTest` while investigating 1.29.0, not something present at the previously
+pinned 1.16.3). sherpa-onnx's own `libsherpa-onnx-jni.so`, still v1.13.7, was directly confirmed
+already 16KB-aligned — no change needed there. See §13 for the full writeup.)*

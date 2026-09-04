@@ -17,10 +17,14 @@ Phases 0–5 each have a first pass done and verified with real on-device testin
 emulator and the owner's physical Pixel 10 Pro), plus a substantial amount of work beyond the
 original 5-phase plan, all done the same day (2026-09-04) in one long session: a full Material 3
 UI redesign, a bare-minimum automated test suite, a real app icon, editable speaker labels, and —
-the big one — the long-deferred AGP/Kotlin/Gradle version bump, which also surfaced a genuinely
-serious new finding (16KB page-size incompatibility, see below). Full detail is in `STATUS.md` and
-`DEVELOPMENT_PLAN.md` §10–§12 — read those, not just this paragraph, and check `git log` yourself
-for the exact current commit history rather than trusting any count or list hardcoded here.
+the big one — the long-deferred AGP/Kotlin/Gradle version bump, which surfaced a genuinely serious
+new finding (16KB page-size incompatibility) that was then fixed the same day (§13) by pinning
+`onnxruntime-android` to a specific version chosen empirically, not just bumped blindly — the
+newer 1.29.0 turned out to introduce its own real privacy regression (a bundled Microsoft
+telemetry SDK writing a file to the cache dir) that `PrivacyStorageAuditTest` caught. Full detail
+is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §10–§13 — read those, not just this paragraph, and
+check `git log` yourself for the exact current commit history rather than trusting any count or
+list hardcoded here.
 
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
@@ -31,13 +35,6 @@ orientation paragraph wrong, update this file too, in the same commit as the wor
 
 **Known-current gaps** (cross-check against `STATUS.md`'s own list before acting, since that file
 is the one being kept current — this is a compressed pointer, not the authoritative list):
-- **16KB page-size compatibility** (`DEVELOPMENT_PLAN.md` §12) — a real, current Google Play
-  submission requirement the vendored ONNX Runtime/sherpa-onnx native libraries fail, confirmed by
-  an actual on-device system warning. Concrete blocker for the already-decided Play Store
-  distribution goal (§9 decision 4) — arguably the single most urgent open item right now.
-- **Editable speaker labels** (§11.1) are implemented but their on-device interaction was never
-  actually exercised — needs a real speaker card to tap, which needs live speech, which wasn't
-  available in the automated session that built the feature. Quick to check, not yet checked.
 - Automated UI testing is bare-minimum only (§10.1): a real-session Espresso test,
   rotation/config-change survival, and a Paparazzi screenshot matrix are all still open.
 - Battery/thermal profiling across a full real session hasn't been run.
@@ -75,3 +72,15 @@ is the one being kept current — this is a compressed pointer, not the authorit
   targeting the Java 21 bytecode level configured above. Check what's actually a full JDK on
   whatever machine you're on (`ls $JAVA_HOME/bin/javac`) before assuming a JDK-named directory is
   one. See `DEVELOPMENT_PLAN.md` §12 for the full migration writeup, including what broke and why.
+- **`onnxruntime-android` is explicitly pinned to 1.28.0 in `app/build.gradle.kts`/
+  `gradle/libs.versions.toml`, overriding the version android-vad's silero AAR would otherwise
+  pull in transitively — don't "helpfully" bump this to latest without reading
+  `DEVELOPMENT_PLAN.md` §13 first.** 1.28.0 was chosen empirically as the newest version that is
+  both 16KB-page-size-aligned and free of a bundled Microsoft telemetry SDK that the very next
+  version (1.29.0) turned out to add — that SDK writes a file to the app's cache dir on init,
+  which is a real, `PrivacyStorageAuditTest`-catching violation of the core privacy guarantee
+  below, and the public API to disable it (`OrtEnvironment.setTelemetry(false)`) does not actually
+  prevent that file from being created. If a future onnxruntime-android bump is ever wanted, redo
+  the empirical check §13 describes (`readelf` for alignment, `strings ... | grep mat-debug` for
+  the telemetry SDK) rather than trusting either a version number or the public telemetry-toggle
+  API.
