@@ -28,10 +28,17 @@ design conversation with the owner rather than being silently built — cross-se
 re-identification (§11.2), which narrowed the core privacy guarantee in one deliberate, documented
 way (see below) rather than relaxing it wholesale. Battery/thermal profiling and the release
 keystore/Play Console work were explicitly held back this pass at the owner's request, with
-ready-to-run prep left in place (§14) rather than either being done or left as a bare TODO. Full
-detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §10–§14 — read those, not just this paragraph,
-and check `git log` yourself for the exact current commit history rather than trusting any count
-or list hardcoded here.
+ready-to-run prep left in place (§14) rather than either being done or left as a bare TODO. A third
+wave, still the same day: a pre-publication audit (clean — see §15), MIT licensing plus an in-app
+"Open source licenses" screen (owner's explicit choices), and then the repo actually going public
+at `https://github.com/konradvoelkel/laberampel` with a first alpha release, `v0.1.0-alpha`
+(debug APK, no keystore needed for that) — see §16. That also produced this project's first real
+CI run ever (the workflow existed since Phase 0 but had nothing to push to before now), which found
+and fixed two genuine, previously-latent bugs in `android-ci.yml` — worth knowing about before
+assuming CI has ever meaningfully validated anything before this pass. Full detail is in
+`STATUS.md` and `DEVELOPMENT_PLAN.md` §10–§16 — read those, not just this paragraph, and check
+`git log`/`git remote -v` yourself for the exact current state rather than trusting any count or
+list hardcoded here.
 
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
@@ -52,7 +59,14 @@ is the one being kept current — this is a compressed pointer, not the authorit
   limitation §11.1's own rename-dialog interaction already had, not new. Worth checking together
   next real live test session.
 - A friend/family test session beyond the owner's own test is still open (Phase 3's stated exit
-  criterion is technically met, but nobody besides the owner has tried it).
+  criterion is technically met, but nobody besides the owner has tried it) — now actually possible
+  via the published `v0.1.0-alpha` release, not just hypothetical.
+- The repo has a real remote now: `origin` → `https://github.com/konradvoelkel/laberampel`
+  (public), local `master` tracks `origin/main`. `gh` is authenticated as the owner. Don't assume
+  a fresh session starts with no remote the way earlier sessions did — check `git remote -v`
+  first, since pushing is a real publish action requiring the owner's explicit go-ahead per
+  session, not something a general "the repo is public now" fact from a past session authorizes
+  on its own.
 
 ## Constraints that still apply regardless of environment
 

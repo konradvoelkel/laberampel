@@ -876,3 +876,29 @@ cleanly to `MainActivity`.
 
 **Still not done**: actually making the repository public, or pushing anywhere — that's a real
 publish action, held for the owner's explicit go-ahead, separate from this audit/prep pass.
+
+## 16. Repository made public, first alpha release (2026-09-04)
+
+The owner created `https://github.com/konradvoelkel/laberampel` (public) and gave the go-ahead.
+Local history pushed to `origin main`; GitHub had already auto-created one commit (a template MIT
+`LICENSE`, from the repo-creation flow) — merged with `--allow-unrelated-histories` rather than
+force-pushed over, keeping our own `LICENSE` (correct name spelling, the third-party-notices
+paragraph) as the resolution rather than discarding either side blindly.
+
+**First real CI run ever (the workflow existed since Phase 0 but had no remote to trigger on until
+now) found two genuine, previously-latent bugs**, fixed same day:
+- `sdkmanager` isn't on `PATH` by default on the `ubuntu-latest` runner image on its own — needed
+  `android-actions/setup-android@v3` to set up `cmdline-tools`/`ANDROID_HOME` properly instead of
+  assuming a preinstalled path.
+- `platforms;android-37` isn't a real `sdkmanager` package name for compileSdk 37 — the actual
+  package is `platforms;android-37.0` (confirmed against a local SDK install listing). Easy to
+  miss locally since Android Studio/AGP resolve the platform directory by API level regardless of
+  this CLI naming quirk, so the wrong package name only surfaced once `sdkmanager` was actually
+  invoked directly, which nothing had done end-to-end before this pass.
+
+**First alpha release published**: `v0.1.0-alpha`, a debug-signed APK (Play Store signing/keystore
+work is unrelated and still not started — a debug build needs no release keystore), with release
+notes covering what's in the build, install steps, and known alpha-stage limits. Not signed for
+Play distribution; friends sideload it directly, matching the actual stated goal (fast sharing,
+not a Play Console submission) rather than blocking on the still-outstanding keystore/Play Console
+items in §14.2.

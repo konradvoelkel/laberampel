@@ -174,24 +174,30 @@ found and fixed (CI missing a fetch-deps step; the AMI test fixture's attributio
 to the binary). Owner chose **MIT** for the project's own license (`LICENSE`, repo root) and asked
 for an in-app **"Open source licenses" screen** — both done: Settings → "Open source licenses" now
 shows every vendored component's notice and full license text, verified rendering correctly
-on-device (a real edge-to-edge/toolbar-title bug was found and fixed while checking this). Actually
-making the repository public is still pending the owner's explicit go-ahead — not done yet.
+on-device (a real edge-to-edge/toolbar-title bug was found and fixed while checking this).
+
+**Repository is now public, first alpha release published, 2026-09-04**: pushed to
+`https://github.com/konradvoelkel/laberampel` (`main` branch) and released as `v0.1.0-alpha` (debug
+APK attached, no release keystore needed for sideloading). See `DEVELOPMENT_PLAN.md` §16 — this
+also produced this project's actual first CI run ever (the workflow existed since Phase 0 but had
+no remote to trigger on until now), which found and fixed two real, previously-latent bugs in
+`android-ci.yml` (`sdkmanager` not on `PATH`; the wrong package name for compileSdk 37).
 
 ## Suggested next steps
 
-1. **Make the repo public and share the APK** — audit and licensing prep is done; this now just
-   needs the owner's go-ahead to actually do it (`DEVELOPMENT_PLAN.md` §15).
-2. **Generate the release keystore** — either the owner runs the command in
+1. **Generate the release keystore** — either the owner runs the command in
    `app/keystore.properties.example`, or explicitly authorizes it being run on their behalf
-   (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK, only for Play Store.
-3. Once the physical device is back: the live multi-speaker screenshot for the store listing, the
+   (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK (already done, §16),
+   only for Play Store distribution.
+2. Once the physical device is back: the live multi-speaker screenshot for the store listing, the
    on-device remember/forget flow + rename-dialog interaction check (§11.1/§11.2), and — separately
    — a Google Play Developer account, sharing/hosting `PRIVACY_POLICY.md` properly, and the actual
    Play Console submission (tester list for Closed testing, content rating, data safety form).
-4. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
-   technically met, but not independently tried).
-5. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
+3. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
+   technically met, but not independently tried) — now genuinely possible via the published
+   `v0.1.0-alpha` release, not just hypothetical.
+4. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
    procedure ready) — the one remaining Phase 4 exit-criterion gap, held back this pass at the
    owner's request.
-6. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
+5. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
    toggle on either device (the 512×512 Play Store PNG itself is now done, see above).
