@@ -11,11 +11,15 @@ the owner's physical device (2026-09-04, reported successful). Phase 3 (aggregat
 first pass of Phase 4 (privacy hardening), and a first pass of Phase 5 (settings, accessibility,
 release-signing scaffolding) are now also done — see `DEVELOPMENT_PLAN.md` §4 for full detail on
 each, including exactly what's still open. The UI has since been rebuilt around idiomatic
-Material 3 components (§10.2 below, also 2026-09-04) — the "settings, accessibility" work above
-still stands functionally, but its *visuals* are now the redesigned ones, not what's described in
-git history before this rebuild. A bare-minimum instrumented UI test suite (§10.1) and a real
+Material 3 components (§10.2, also 2026-09-04) — the "settings, accessibility" work above still
+stands functionally, but its *visuals* are now the redesigned ones, not what's described in git
+history before this rebuild. A bare-minimum instrumented UI test suite (§10.1) and a real
 launcher icon (§10.3, replacing the unedited Android Studio template) were also added the same
-day.
+day. Also 2026-09-04: the long-deferred AGP/Kotlin/Gradle version bump (AGP 9.3.0, Kotlin 2.4.10,
+Gradle 9.7.1, compileSdk 37/targetSdk 36) is done — see §12 — which surfaced a genuinely serious,
+newly-discovered finding: the vendored ONNX Runtime/sherpa-onnx native libraries fail a real
+16KB-page-size compatibility check on the physical device, a current Google Play submission
+requirement not yet resolved.
 
 ## What exists in the app
 
@@ -55,6 +59,13 @@ stacked dots in the app's own `speaker_1`/`speaker_2`/`speaker_3` colors, taperi
 largest-to-smallest. A proper adaptive icon (background/foreground/monochrome layers), with the
 legacy raster fallback icons deleted as genuinely dead weight given `minSdk 29`.
 
+**Build tooling** (bumped 2026-09-04, §12) — AGP 9.3.0, Kotlin 2.4.10 (built-in-Kotlin, no
+separate Kotlin Gradle plugin), Gradle 9.7.1, compileSdk 37/targetSdk 36, Java/Kotlin target 21.
+Also: `packaging.jniLibs.useLegacyPackaging = false` (native libs uncompressed/`mmap`-able), which
+alone dropped the debug APK from ~207MB to 172MB; `bundleRelease` now produces a working 88MB
+`.aab`, from which a real `arm64-v8a` device would download roughly 39MB of native libraries via
+Play's Dynamic Delivery instead of the ~122MB all four bundled ABIs total.
+
 Unit tests (JVM, no device): 14 tests across `SegmentAccumulator`, `OnlineClusterer`, and
 `SpeakerTimeAggregator`, all passing. Instrumented tests (on-device): `VadSileroParityTest`
 (VAD output parity), `PrivacyStorageAuditTest` — runs the real VAD→embedding→clustering→
@@ -76,12 +87,17 @@ previously confirmed on the owner's physical Pixel 10 Pro too (not re-run there 
   hand-labeled expected output. That would need a labeled multi-speaker WAV fixture and tolerance
   thresholds, not yet built. The only true output-accuracy on-device regression test remains
   `VadSileroParityTest`, and it's VAD-only.
-- **APK size mitigation** — debug APK is ~207MB (two full ONNX Runtime copies — see
-  `app/THIRD_PARTY_PROVENANCE.md` "Known cost"). Splits/App Bundle remain deferred to Phase 5.
 - **x86 (32-bit) has no embedding extraction** — deliberately not vendored for that one ABI (see
   `app/THIRD_PARTY_PROVENANCE.md`); VAD and everything else still works there.
-- **AGP/Kotlin/compileSdk version bump** — still pinned to AGP 8.3.0 / Kotlin 1.9.0 / compileSdk 34
-  (March 2024), deferred since Phase 0.
+- **16KB page-size compatibility** (new finding, §12) — the vendored ONNX Runtime/sherpa-onnx
+  native libraries are not 16KB-page-aligned, confirmed by a real on-device compatibility warning.
+  This is a current Google Play submission requirement, not cosmetic. Fixing it needs newer
+  upstream native-library releases or a from-source rebuild with a current NDK — not yet done.
+- **A real live capture session on the physical device, post-bump** — the AGP/Kotlin/Gradle bump
+  (§12) was verified via clean builds and all 5 instrumented tests passing on the emulator (which
+  does exercise the real ONNX/sherpa-onnx native-library loading path), but an actual live session
+  on the physical Pixel 10 Pro specifically wasn't completed this pass — the phone's screen kept
+  locking before the tap landed. Worth a quick confirmation next time it's in hand.
 - **A friend/family test session beyond the owner's own test** — Phase 3's stated exit criterion
   is technically met by the owner's 2026-09-04 test, but an independent tester hasn't tried it yet.
 - **No release keystore exists yet** — `app/build.gradle.kts` is wired to use one if
@@ -103,24 +119,23 @@ previously confirmed on the owner's physical Pixel 10 Pro too (not re-run there 
 
 ## Suggested next steps
 
-0. The rest of automated UI testing (§10.1) — a bare minimum landed 2026-09-04
+1. **16KB page-size compatibility** (§12, new finding) — arguably the most urgent item now, since
+   it's a concrete blocker for the already-decided goal of Play Store distribution, not a
+   nice-to-have. Check upstream `onnxruntime-android`/sherpa-onnx release notes for already-fixed
+   builds before considering a from-source rebuild.
+2. Editable speaker labels (§11.1) — small, no privacy implications, ready to build whenever.
+3. A quick live-session confirmation on the physical device post-AGP/Kotlin-bump (§12) — the one
+   check that didn't finish this pass.
+4. The rest of automated UI testing (§10.1) — a bare minimum landed 2026-09-04
    (`MainActivityUiTest` + accessibility scanner); a real-session test, rotation-survival, and a
    Paparazzi screenshot matrix are still open, in roughly that order of value.
-1. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
+5. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
    gap).
-2. A labeled multi-speaker WAV fixture + expected-output regression test, to make future
+6. A labeled multi-speaker WAV fixture + expected-output regression test, to make future
    clustering/threshold changes safely comparable against a baseline instead of "it felt better"
    (per `DEVELOPMENT_PLAN.md` §6's original intent, only partially delivered so far).
-3. Editable speaker labels (§11.1) — small, no privacy implications, ready to build whenever.
-4. Revisit the AGP/Kotlin version bump and APK size mitigation together — both were deferred for
-   related reasons.
-5. The locale mix (§10.2) — owner said just before the store listing, not now.
-6. When actually approaching publication: generate the real release keystore (owner explicitly
+7. The locale mix (§10.2) — owner said just before the store listing, not now.
+8. When actually approaching publication: generate the real release keystore (owner explicitly
    deferred this, see `app/keystore.properties.example`), then the Play Console/store-listing work.
-7. Cross-session speaker re-identification (§11.2) — flagged, needs an explicit privacy-policy
+9. Cross-session speaker re-identification (§11.2) — flagged, needs an explicit privacy-policy
    decision from the owner before any implementation, not a ready-to-build ticket.
-6. **New 2026-09-04, not started**: editable speaker labels, and — flagged, not scoped, needs an
-   explicit privacy-policy decision from the owner first — persisting named speaker embeddings
-   across sessions. See `DEVELOPMENT_PLAN.md` §11; the second item genuinely conflicts with the
-   app's current "nothing survives closing the app" privacy guarantee (§5, §9 decision 3) and
-   shouldn't be built without revisiting that decision explicitly.

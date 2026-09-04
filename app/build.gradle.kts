@@ -1,9 +1,7 @@
-import org.jetbrains.kotlin.gradle.internal.Kapt3GradleSubplugin.Companion.isKaptVerbose
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
-    alias(libs.plugins.jetbrainsKotlinAndroid)
 }
 
 // Release signing (Phase 5, DEVELOPMENT_PLAN.md §4): read from a local, gitignored
@@ -20,12 +18,12 @@ val hasReleaseSigningConfig = keystorePropertiesFile.exists()
 
 android {
     namespace = "com.example.laberampel"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.laberampel"
         minSdk = 29
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -53,11 +51,24 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
-    kotlinOptions {
-        jvmTarget = "1.8"
+    // No explicit kotlinOptions{}/kotlin{} block needed: with AGP 9's built-in Kotlin support,
+    // kotlin.compilerOptions.jvmTarget defaults to compileOptions.targetCompatibility above.
+
+    // 16KB page-size compatibility (Play Store requirement as of late 2025 for new
+    // submissions/updates -- surfaced concretely on-device 2026-09-04 via a real
+    // "Android App Compatibility" warning on the physical Pixel 10 Pro naming exactly the
+    // vendored libsherpa-onnx-jni.so/libonnxruntime.so/libonnxruntime4j_jni.so as non-compliant).
+    // This flag makes AGP's own packaging 16KB-aligned; it does NOT fix the vendored prebuilt
+    // .so files themselves, which were compiled by upstream (onnxruntime-android, sherpa-onnx)
+    // with an older NDK -- that needs new upstream releases or a local rebuild, tracked as its
+    // own open item, not resolved by this version bump. See DEVELOPMENT_PLAN.md §12.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 }
 

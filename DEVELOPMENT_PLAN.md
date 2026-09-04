@@ -122,7 +122,7 @@ Each phase ends with something runnable and a clear go/no-go before the next one
 - `git init`, initial commit of the current state, `.gitignore` review, push to a remote for backup.
 - Set up basic CI (build + unit tests) even though there's almost nothing to test yet — cheap now, painful to retrofit later.
 - Fix the two known bugs in `MainActivity.kt`: implement `onRequestPermissionsResult`/Activity Result API properly, and move recording off a raw `Thread`. *(Done 2026-09-03 — see commit; permission handling now uses `registerForActivityResult`, and the recording thread is tracked and interrupted on `onDestroy()` instead of leaking. Both fixes stay within already-declared dependencies since this session had no way to build-verify a new dependency resolving cleanly.)*
-- Bump `compileSdk`/`targetSdk`/AGP/Kotlin versions if they've fallen behind current stable releases (they're pinned to early-2024 versions: AGP 8.3.0, Kotlin 1.9.0, compileSdk 34). *(Deliberately deferred rather than hand-edited: as of the September 2026 check, stable AGP is at 9.x and Kotlin at 2.4.0 — a two-major-version jump from what's pinned, likely to need real migration steps (AGP 8→9 has known breaking changes per JetBrains' own migration notes). This cloud environment has no Android SDK to build-verify such a bump, and this session has no shell access to the development machine either. Recommendation: run Android Studio's built-in **AGP Upgrade Assistant** locally — `Tools > AGP Upgrade Assistant` — which is built exactly for this and can be checked with a real build in between, rather than trusting a blind multi-version edit.)*
+- Bump `compileSdk`/`targetSdk`/AGP/Kotlin versions if they've fallen behind current stable releases (they're pinned to early-2024 versions: AGP 8.3.0, Kotlin 1.9.0, compileSdk 34). *(Done 2026-09-04, once real SDK/shell access made a build-verified bump possible — see §12 for the full writeup: AGP 9.3.0, Kotlin 2.4.10, Gradle 9.7.1, compileSdk 37/targetSdk 36, JVM 21, all real builds and both on-device instrumented-test suites green.)*
 - **Exit criteria**: clean `git log`, CI green, permission flow handles grant/deny correctly. *(CI workflow drafted 2026-09-03 but parked at `ci/android-ci.yml` — the remote bridge that wrote it refused direct writes into `.github/workflows/` (blocked path); move it to `.github/workflows/android-ci.yml` locally and delete the `ci/` folder. The `git log` half needs `git init` run locally too — this session had no shell access to the development machine at all. Both are now step 1–2 in `CLAUDE.md` for whoever picks this up next with real SDK/shell access.)*
 
 ### Phase 1 — Continuous capture backbone
@@ -474,3 +474,119 @@ feature:
   first-run or per-profile consent prompt given the point above. None of this is hard engineering
   — the clustering algorithm barely changes — the hard part is entirely the privacy/consent
   design, which is why this is recorded as a flagged decision to make, not a ready-to-build ticket.
+
+## 12. AGP/Kotlin/Gradle version bump + APK size mitigation (done 2026-09-04)
+
+The Phase 0 deferral above is resolved. Versions confirmed against primary sources (Android
+Developers' own release notes, JetBrains' own GitHub releases, Gradle's own release notes) at the
+time of the bump, not copied blind from any secondary reference:
+
+| Component | Before | After |
+|---|---|---|
+| AGP | 8.3.0 | **9.3.0** |
+| Kotlin | 1.9.0 | **2.4.10** |
+| Gradle wrapper | 8.4 | **9.7.1** |
+| compileSdk | 34 | **37** |
+| targetSdk | 34 | **36** |
+| minSdk | 29 | **29 (unchanged — out of scope for this bump, a separate product decision)** |
+| Java/Kotlin target | 1.8 | **21** |
+
+### What broke, and what actually fixed it
+- **AGP 9 has built-in Kotlin support and no longer accepts the separate
+  `org.jetbrains.kotlin.android` plugin at all** — applying it now fails the build outright with
+  an explicit error naming the fix. Removed the plugin from `app/build.gradle.kts` and its
+  `settings.gradle.kts`/root `build.gradle.kts` counterpart entirely; pinned the Kotlin *version*
+  (still 2.4.10, since built-in Kotlin otherwise defaults to bundled KGP 2.2.10) via a
+  `buildscript { dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:...") } }`
+  block in the root `build.gradle.kts` instead — `gradle/libs.versions.toml`'s `kotlin` entry
+  stays the single source of truth for the version even though the plugin itself is gone.
+- The old `android { kotlinOptions { jvmTarget = "1.8" } }` block doesn't exist in the built-in-
+  Kotlin world either. Rather than chase the new (and, in two different official-doc fetches
+  during this work, inconsistently described) `kotlin { ... }` DSL, removed it entirely: with
+  built-in Kotlin, `jvmTarget` defaults from `android.compileOptions.targetCompatibility`, which
+  is already set to 21 — simpler and one fewer thing to keep in sync.
+- **This machine's `java-17-openjdk-amd64` and `java-21-openjdk-amd64` installations are
+  JRE-only** (no `javac` — confirmed via direct `ls`/`-version` checks), which newer Gradle
+  validates eagerly enough to fail task configuration outright (`does not provide the required
+  capabilities: [JAVA_COMPILER]`), where old Gradle 8.4 tolerated it. Built with
+  `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64` instead (confirmed a full JDK) — compiles cleanly
+  targeting bytecode level 21 as configured; running the build on a newer JDK than the app targets
+  is normal and expected.
+- Deleted an unused `import org.jetbrains.kotlin.gradle.internal.Kapt3GradleSubplugin.Companion.isKaptVerbose`
+  leftover from the original template (this project never uses kapt) — a stale reference into an
+  explicitly *internal* Kotlin Gradle Plugin API, exactly the kind of thing that silently breaks
+  across a major version bump; removing it preemptively rather than waiting to find out.
+- **Not touched**: the JitPack `android-vad` pin at v2.0.6 (not the newer v2.0.10) stays as-is.
+  The *original* reason for that pin — v2.0.10 was compiled with Kotlin 2.2.0, incompatible with
+  this project's then-Kotlin-1.9.0 compiler — no longer applies now that Kotlin is 2.4.10 (newer
+  than 2.2.0). Deliberately not revisited in the same pass as this already-risky tooling bump, to
+  avoid re-validating VAD behavior parity (`VadSileroParityTest`) against a different upstream
+  release at the same time as everything else changed. Upgrading it is now unblocked whenever
+  wanted, just not bundled into this change.
+- The vendored sherpa-onnx Kotlin source files (`Speaker.kt`, `SpeakerEmbeddingExtractorConfig.kt`,
+  `OnlineStream.kt`) compiled without any changes needed under Kotlin 2.4.10.
+
+### Verified
+`assembleDebug`, `assembleRelease`, `testDebugUnitTest`, `assembleDebugAndroidTest`, and
+`bundleRelease` all succeed. 14/14 unit tests pass. All 5 instrumented tests
+(`MainActivityUiTest`, `VadSileroParityTest`, `PrivacyStorageAuditTest`) pass on the emulator —
+this specifically exercises the real ONNX Runtime/sherpa-onnx native library loading path under
+the new toolchain, the area with the most bump-related risk. The icon and settings dialog were
+also re-confirmed on the physical Pixel 10 Pro on this same build (see §10.3's verification note).
+**Not yet re-confirmed**: an actual live capture session (VAD + embedding + clustering all running
+together) on the physical device specifically — attempted during this pass but blocked by the
+phone's screen locking before the tap landed; the emulator's instrumented-test pass is strong but
+not identical evidence. Worth a quick real-session check next time the phone's in hand.
+
+### APK size mitigation — the real numbers
+Two independent, concrete improvements, not just "should be smaller":
+1. **`packaging { jniLibs { useLegacyPackaging = false } }`** added (the HOW-TO-ANDROID-ONNX.md §2
+   item flagged in the old §10.4/now-renumbered backlog) — native libraries now stored uncompressed
+   and page-aligned in the APK so the OS can `mmap` them directly instead of extracting them to
+   disk on first install.
+2. **Debug APK dropped from ~207MB to 172MB** (`du -h app/build/outputs/apk/debug/app-debug.apk`)
+   from the packaging change plus AGP 9's own packaging improvements — before any deliberate
+   splitting.
+3. **The real fix for Play Store users specifically is the Android App Bundle**, which this app
+   can now produce (`./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`,
+   88MB). Inspecting the `.aab`'s actual internal per-ABI native-library entries directly
+   (`unzip -l`) rather than estimating: the four bundled ABIs' native libraries alone total
+   ~122MB (`arm64-v8a` 39.0MB + `armeabi-v7a` 26.8MB + `x86` 17.8MB + `x86_64` 44.6MB), but Google
+   Play's Dynamic Delivery serves only the one ABI slice a real device needs — an `arm64-v8a`
+   phone (the overwhelming majority of real Android hardware today) downloads roughly **39MB of
+   native libraries instead of ~122MB**, a ~3x reduction, without any manual `splits{}}` Gradle
+   config — App Bundles handle this automatically once uploaded to Play. (Side confirmation while
+   inspecting this: the `.aab`'s `x86` split genuinely has no `libsherpa-onnx-jni.so` entry,
+   matching the documented, deliberate exclusion of that one ABI from the sherpa-onnx vendoring —
+   see `app/THIRD_PARTY_PROVENANCE.md`.)
+4. **Not done**: an actual per-device split APK was not generated to measure a fully realistic
+   total download size (base + one ABI split + resources) — the standalone `bundletool` CLI jar
+   wasn't available in a runnable form in this environment (only AGP's internal, non-executable
+   Maven artifact copies were cached locally) and installing one wasn't worth the time for this
+   pass. The native-library math above is the dominant cost and a solid proxy, but not the exact
+   final number a Play Store listing would show.
+
+### New, unrelated finding surfaced while re-verifying on-device: 16KB page-size non-compliance
+While confirming the app icon on the physical Pixel 10 Pro (2026-09-04), a real system
+"Android App Compatibility" warning appeared naming exactly the vendored native libraries as
+**not compatible with 16KB memory page size devices**:
+```
+lib/arm64-v8a/libsherpa-onnx-jni.so : Unbekannter Fehler
+lib/arm64-v8a/libonnxruntime.so : LOAD-Segment stimmt nicht überein
+lib/arm64-v8a/libonnxruntime4j_jni.so : LOAD-Segment stimmt nicht überein
+```
+This is a real, current Google Play requirement (16KB page-size support became mandatory for new
+app submissions/updates targeting recent API levels in late 2025) and a genuinely serious risk
+for this app's stated goal of public Play Store distribution (§9 decision 4) — not a cosmetic
+warning. `useLegacyPackaging = false` (above) makes *this app's own* packaging 16KB-aligned, but
+does **not** fix the underlying problem: the vendored prebuilt `.so` files themselves
+(`onnxruntime-android`'s Java dependency, and the separately-vendored sherpa-onnx static-link
+release, see `app/THIRD_PARTY_PROVENANCE.md`) were compiled upstream with an older NDK that
+doesn't 16KB-align their ELF LOAD segments. Fixing this needs either: newer upstream releases of
+`onnxruntime-android` and sherpa-onnx's Android build that are themselves 16KB-aligned (check
+their release notes/issue trackers first — likely the lowest-effort real fix, if available), or a
+local rebuild of both from source with a current NDK (much higher effort, especially for
+sherpa-onnx's static-link variant this project already had to work around a packaging bug in
+once, see the "libonnxruntime.so native library collision" note in earlier project history).
+**Not fixed in this pass** — recorded here as a newly-discovered, concrete blocker for actual Play
+Store submission, separate from (and more urgent than) the general APK-size work above.
