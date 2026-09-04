@@ -1,1 +1,6 @@
 /build
+
+# Vendored large/binary deps, fetched by scripts/fetch_vendored_deps.sh -- see
+# THIRD_PARTY_PROVENANCE.md. Not committed, same policy as research/data and research/models.
+/src/main/assets/nemo_en_titanet_small.onnx
+/src/main/jniLibs/

@@ -1,0 +1,74 @@
+# Vendored third-party dependencies not tracked in git
+
+Large binaries don't belong in version control (same policy as `research/data/` and
+`research/models/nemo_en_titanet_small.onnx` — see those directories' own PROVENANCE files for
+the precedent). This file documents what's vendored here, why, and how to reproduce it exactly.
+Run `app/scripts/fetch_vendored_deps.sh` to fetch everything below with checksum verification.
+
+## `app/src/main/assets/nemo_en_titanet_small.onnx`
+
+Identical file to `research/models/nemo_en_titanet_small.onnx` — see
+`research/models/PROVENANCE_titanet.md` for full provenance (source, CC-BY-4.0 license,
+checksum, why this exact model). Not a symlink/copy of the research one at build time; fetched
+independently by the script below so the app module doesn't depend on `research/` existing.
+
+- SHA-256: `ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e`
+- Source: `https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/nemo_en_titanet_small.onnx`
+- Placed directly in `assets/` (not a subdirectory) — required by
+  `com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor`'s asset-loading code, see the vendored
+  `Speaker.kt` below for the comment explaining why.
+
+## `app/src/main/jniLibs/{arm64-v8a,armeabi-v7a,x86_64}/libsherpa-onnx-jni.so`
+
+Prebuilt native library from k2-fsa/sherpa-onnx v1.13.7's Android release — see
+`DEVELOPMENT_PLAN.md` §4 Phase 2 for why sherpa-onnx's own feature-extraction code is used here
+instead of a hand-rolled Kotlin mel-filterbank (candidate B's c0 bug in `research/` is the
+concrete example of how that goes wrong silently). No NDK build performed by this project; this
+is k2-fsa's own prebuilt binary, used as-is.
+
+- Source: `https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.7/sherpa-onnx-v1.13.7-android-static-link-onnxruntime.tar.bz2`
+  — **the static-link-onnxruntime variant, deliberately not the plain "android" one.** The plain
+  variant ships its own separate `libonnxruntime.so` per ABI, which has the exact same filename
+  as the `libonnxruntime.so` already pulled in by `com.microsoft.onnxruntime:onnxruntime-android`
+  (used by Silero VAD). Confirmed by actually building with the plain variant first: Gradle logs
+  "2 files found for path 'lib/arm64-v8a/libonnxruntime.so' ... chooses the file from the app
+  module," silently picking one and dropping the other — which would either break Silero VAD's
+  parity-tested behavior (if the wrong version wins) or the embedding extractor (if it needs a
+  different ABI/version than what's bundled in the Java `onnxruntime-android` AAR). The
+  static-link variant bakes ONNX Runtime into `libsherpa-onnx-jni.so` itself instead of shipping
+  it as a separate file, so there's nothing to collide.
+- Tarball SHA-256: `3250cc5cea341c9a3b85b2612a7c231dbae839b4a2973216efeca100770362e9`
+- License: Apache-2.0 (the sherpa-onnx project itself; its statically-linked copy of ONNX Runtime,
+  MIT-licensed, is separate from and in addition to the `onnxruntime-android` Maven dependency
+  used by Silero VAD — see "Known cost" below)
+- **x86 (32-bit) is deliberately not vendored**: this specific release's x86 build under the
+  static-link tarball isn't actually statically linked (it still ships a separate
+  `libonnxruntime.so`, unlike the other three ABIs) — the same collision this variant exists to
+  avoid. x86 has essentially no real modern devices, so TitaNet/embedding extraction simply isn't
+  available if the app ever runs there; VAD and everything else still works normally.
+- Only `libsherpa-onnx-jni.so` is called directly, via `System.loadLibrary("sherpa-onnx-jni")` in
+  the vendored Kotlin wrapper.
+
+## `app/src/main/java/com/k2fsa/sherpa/onnx/{Speaker,SpeakerEmbeddingExtractorConfig,OnlineStream}.kt`
+
+Vendored **source**, not a binary — copied essentially unmodified (see each file's own top for
+the one trim: `Speaker.kt` upstream also defines `SpeakerEmbeddingManager` and a
+`SpeakerRecognition` singleton for speaker enrollment/search, neither used by this project, so
+only the `SpeakerEmbeddingExtractor` class was kept) from:
+
+- `https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v1.13.7/sherpa-onnx/kotlin-api/Speaker.kt`
+- `https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v1.13.7/sherpa-onnx/kotlin-api/SpeakerEmbeddingExtractorConfig.kt`
+- `https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v1.13.7/sherpa-onnx/kotlin-api/OnlineStream.kt`
+
+**Must stay in package `com.k2fsa.sherpa.onnx`** with unchanged class/method names — the native
+`.so` above resolves JNI methods by exact qualified name, so renaming anything here breaks the
+native binding silently (`UnsatisfiedLinkError` at runtime, not a compile error).
+
+## Known cost, accepted
+
+This roughly doubles the app's ONNX Runtime native-library footprint: `onnxruntime-android`
+(pulled in by `com.github.gkonovalov.android-vad:silero`, used for VAD) and sherpa-onnx's own
+bundled `libonnxruntime.so` (used for the TitaNet embedding model) are two separate copies, one
+per ABI each. Debug APK size grows substantially as a result — real, known, accepted as the cost
+of reusing validated feature-extraction code rather than hand-rolling it. APK size mitigation
+(splits/App Bundle) remains explicitly out of scope for this phase, tracked as Phase 5 work.

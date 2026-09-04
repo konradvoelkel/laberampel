@@ -9,4 +9,10 @@
     <string name="notification_title">Laberampel is listening</string>
     <string name="notification_text">Audio is processed on-device and never stored.</string>
     <string name="notification_stop_action">Stop</string>
+    <string name="speaker_count_label">Speakers:</string>
+    <string name="decrease">−</string>
+    <string name="increase">+</string>
+    <string name="decrease_speaker_count">Decrease expected speaker count</string>
+    <string name="increase_speaker_count">Increase expected speaker count</string>
+    <string name="speaker_row_format">Speaker %1$d: %2$s</string>
 </resources>

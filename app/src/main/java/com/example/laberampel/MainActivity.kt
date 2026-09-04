@@ -15,6 +15,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -22,19 +24,25 @@ import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch
 
 /**
- * Phase 1 (see DEVELOPMENT_PLAN.md §4): drives [AudioCaptureService], a continuous foreground-
- * service capture backbone, instead of the old one-shot 5-second recorder. This Activity only
- * starts/stops the session and reflects its live speech/silence state — the actual capture and
- * placeholder VAD gate live in the service so they survive backgrounding.
+ * Drives [AudioCaptureService], a continuous foreground-service capture backbone (Phase 1, see
+ * DEVELOPMENT_PLAN.md §4) that now also runs Phase 2's diarization pipeline. This Activity picks
+ * the expected speaker count before starting a session, starts/stops it, and reflects its live
+ * speech/silence state and per-speaker running durations — the actual capture, VAD, embedding,
+ * and clustering all live in the service so they survive backgrounding.
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var btnRecord: MaterialButton
-    private lateinit var tvStatus: android.widget.TextView
+    private lateinit var tvStatus: TextView
+    private lateinit var tvSpeakerCount: TextView
+    private lateinit var btnSpeakerCountMinus: MaterialButton
+    private lateinit var btnSpeakerCountPlus: MaterialButton
+    private lateinit var speakerListContainer: LinearLayout
 
     private var isSessionRunning = false
     private var isBound = false
     private var boundService: AudioCaptureService? = null
+    private var speakerCount = AudioCaptureService.DEFAULT_MAX_SPEAKERS
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -44,6 +52,7 @@ class MainActivity : AppCompatActivity() {
             isSessionRunning = true
             updateUiForRunningState()
             observeSpeechState()
+            observeSpeakerDurations()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -69,12 +78,31 @@ class MainActivity : AppCompatActivity() {
 
         btnRecord = findViewById(R.id.btnRecord)
         tvStatus = findViewById(R.id.tvStatus)
+        tvSpeakerCount = findViewById(R.id.tvSpeakerCount)
+        btnSpeakerCountMinus = findViewById(R.id.btnSpeakerCountMinus)
+        btnSpeakerCountPlus = findViewById(R.id.btnSpeakerCountPlus)
+        speakerListContainer = findViewById(R.id.speakerListContainer)
+
+        updateSpeakerCountLabel()
 
         btnRecord.setOnClickListener {
             if (isSessionRunning) {
                 stopSession()
             } else {
                 requestPermissionsThenStart()
+            }
+        }
+
+        btnSpeakerCountMinus.setOnClickListener {
+            if (speakerCount > MIN_SPEAKER_COUNT) {
+                speakerCount--
+                updateSpeakerCountLabel()
+            }
+        }
+        btnSpeakerCountPlus.setOnClickListener {
+            if (speakerCount < MAX_SPEAKER_COUNT) {
+                speakerCount++
+                updateSpeakerCountLabel()
             }
         }
 
@@ -124,6 +152,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startSession() {
         val intent = Intent(this, AudioCaptureService::class.java)
+            .putExtra(AudioCaptureService.EXTRA_MAX_SPEAKERS, speakerCount)
         ContextCompat.startForegroundService(this, intent)
         bindService(intent, connection, Context.BIND_AUTO_CREATE)
     }
@@ -153,10 +182,49 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun observeSpeakerDurations() {
+        val service = boundService ?: return
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                service.speakerDurationsMs.collect { durations -> renderSpeakerDurations(durations) }
+            }
+        }
+    }
+
+    private fun renderSpeakerDurations(durationsMs: Map<Int, Long>) {
+        speakerListContainer.removeAllViews()
+        durationsMs.entries.sortedBy { it.key }.forEach { (slot, ms) ->
+            val row = TextView(this).apply {
+                text = getString(R.string.speaker_row_format, slot + 1, formatDuration(ms))
+                textSize = 16f
+            }
+            speakerListContainer.addView(row)
+        }
+    }
+
+    private fun formatDuration(ms: Long): String {
+        val totalSeconds = ms / 1000
+        val minutes = totalSeconds / 60
+        val seconds = totalSeconds % 60
+        return "%d:%02d".format(minutes, seconds)
+    }
+
+    private fun updateSpeakerCountLabel() {
+        tvSpeakerCount.text = speakerCount.toString()
+    }
+
     private fun updateUiForRunningState() {
         btnRecord.text = getString(if (isSessionRunning) R.string.stop else R.string.record)
+        btnSpeakerCountMinus.isEnabled = !isSessionRunning
+        btnSpeakerCountPlus.isEnabled = !isSessionRunning
         if (!isSessionRunning) {
             tvStatus.text = getString(R.string.status_stopped)
+            speakerListContainer.removeAllViews()
         }
+    }
+
+    companion object {
+        private const val MIN_SPEAKER_COUNT = 1
+        private const val MAX_SPEAKER_COUNT = 8
     }
 }

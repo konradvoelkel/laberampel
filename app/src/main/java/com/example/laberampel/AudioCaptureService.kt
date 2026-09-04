@@ -29,12 +29,17 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Continuous, lifecycle-safe capture backbone (Phase 1 of DEVELOPMENT_PLAN.md §4).
+ * Continuous, lifecycle-safe capture backbone (Phase 1 of DEVELOPMENT_PLAN.md §4), now with
+ * Phase 2's diarization pipeline wired in.
  *
  * Runs as a foreground service so it survives backgrounding/screen-off, per Android's
  * requirement for any sustained microphone use. Audio is read into a small bounded
- * [AudioRingBuffer] — never a file — and gated by Silero VAD (a real neural VAD, not the
- * energy-heuristic placeholder this replaced) for the live speech/silence indicator.
+ * [AudioRingBuffer] — never a file — and gated by Silero VAD for the live speech/silence
+ * indicator. Speech frames also feed [SegmentAccumulator]; each completed segment goes through
+ * [TitaNetEmbedder] → [OnlineClusterer] → [SpeakerTimeAggregator], the same VAD→embedding→
+ * clustering→aggregation pipeline validated in `research/` (candidate C), ported 1:1 where
+ * possible — see the Phase 2 plan in `DEVELOPMENT_PLAN.md` §4 for what's a direct port vs. new
+ * streaming-specific code.
  */
 class AudioCaptureService : Service() {
 
@@ -49,11 +54,19 @@ class AudioCaptureService : Service() {
     private val _isSpeechDetected = MutableStateFlow(false)
     val isSpeechDetected: StateFlow<Boolean> = _isSpeechDetected.asStateFlow()
 
+    val speakerDurationsMs: StateFlow<Map<Int, Long>>
+        get() = speakerTimeAggregator.speakerDurationsMs
+
     private var captureJob: Job? = null
     private val serviceJob = Job()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
     private var audioRecord: AudioRecord? = null
     private var ringBuffer: AudioRingBuffer? = null
+    private var titaNetEmbedder: TitaNetEmbedder? = null
+
+    // A stable instance (not recreated per session) so any StateFlow collector bound to
+    // [speakerDurationsMs] keeps working across a stop/restart cycle -- see reset() calls below.
+    private val speakerTimeAggregator = SpeakerTimeAggregator()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -72,7 +85,9 @@ class AudioCaptureService : Service() {
         )
 
         if (captureJob == null) {
-            startCapture()
+            val maxSpeakers = intent?.getIntExtra(EXTRA_MAX_SPEAKERS, DEFAULT_MAX_SPEAKERS)
+                ?: DEFAULT_MAX_SPEAKERS
+            startCapture(maxSpeakers)
         }
 
         // Not restarted automatically by the system if killed — a listening session should
@@ -86,7 +101,7 @@ class AudioCaptureService : Service() {
         serviceJob.cancel()
     }
 
-    private fun startCapture() {
+    private fun startCapture(maxSpeakers: Int) {
         // Silero VAD only accepts fixed frame sizes per sample rate (512/1024/1536 @ 16kHz) —
         // the AudioRecord internal buffer just needs to be at least the platform minimum, sized
         // up a bit so reads keep pace without underrunning.
@@ -127,6 +142,12 @@ class AudioCaptureService : Service() {
             silenceDurationMs = SILENCE_DURATION_MS,
         )
 
+        val segmentAccumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
+        val clusterer = OnlineClusterer(maxSpeakers = maxSpeakers)
+        speakerTimeAggregator.reset()
+        val embedder = TitaNetEmbedder(applicationContext)
+        titaNetEmbedder = embedder
+
         record.startRecording()
 
         captureJob = serviceScope.launch {
@@ -139,13 +160,25 @@ class AudioCaptureService : Service() {
                     }
                     // Only a full frame matches the shape Silero's model expects.
                     if (readSize == frame.size) {
-                        _isSpeechDetected.value = vad.isSpeech(frame)
+                        val isSpeech = vad.isSpeech(frame)
+                        _isSpeechDetected.value = isSpeech
+
+                        val segment = segmentAccumulator.acceptFrame(frame, isSpeech)
+                        if (segment != null) {
+                            val embedding = embedder.embed(segment, SAMPLE_RATE_HZ)
+                            if (embedding != null) {
+                                val speakerSlot = clusterer.assign(embedding)
+                                val durationMs = segment.size * 1000L / SAMPLE_RATE_HZ
+                                speakerTimeAggregator.addSegment(speakerSlot, durationMs)
+                            }
+                        }
                     }
                 }
             } finally {
                 record.stop()
                 record.release()
                 vad.close()
+                embedder.release()
             }
         }
     }
@@ -171,6 +204,7 @@ class AudioCaptureService : Service() {
         captureJob = null
         audioRecord = null
         ringBuffer = null
+        titaNetEmbedder = null
         _isSpeechDetected.value = false
     }
 
@@ -207,6 +241,8 @@ class AudioCaptureService : Service() {
         private const val CHANNEL_ID = "audio_capture"
         private const val NOTIFICATION_ID = 1
         const val ACTION_STOP = "com.example.laberampel.action.STOP"
+        const val EXTRA_MAX_SPEAKERS = "com.example.laberampel.extra.MAX_SPEAKERS"
+        const val DEFAULT_MAX_SPEAKERS = 3
 
         // Silero VAD requires 16kHz mono 16-bit PCM input (also what Phase 2's embedding models
         // are likely to want — see DEVELOPMENT_PLAN.md §3.1), not the 44.1kHz used previously.
