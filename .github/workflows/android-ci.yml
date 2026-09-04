@@ -37,6 +37,13 @@ jobs:
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-37" "build-tools;36.0.0"
 
+      # TitaNet's ONNX model + sherpa-onnx's native libs are deliberately not committed
+      # (THIRD_PARTY_PROVENANCE.md) -- without this, assembleDebug still "succeeds" but silently
+      # produces an APK with no embedding extraction, since these are packaged assets/jniLibs, not
+      # a compile-time dependency Gradle would otherwise fail on missing.
+      - name: Fetch vendored native deps (TitaNet model, sherpa-onnx libs)
+        run: ./app/scripts/fetch_vendored_deps.sh
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 

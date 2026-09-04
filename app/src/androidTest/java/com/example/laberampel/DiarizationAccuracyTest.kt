@@ -28,6 +28,13 @@ import java.nio.ByteOrder
  * from AMI's own NXT-XML segment annotations (ami_labels.py's approach, ported by hand for this
  * one fixture rather than pulled in as a dependency).
  *
+ * **Attribution (CC BY 4.0, required by license)**: this fixture and its reference JSON are
+ * derived from The AMI Meeting Corpus (groups.inf.ed.ac.uk/ami/corpus/), University of Edinburgh
+ * -- J. Carletta et al., "The AMI Meeting Corpus: A Pre-announcement," *Machine Learning for
+ * Multimodal Interaction*, 2005. See `diarization_accuracy_fixture_ATTRIBUTION.md` right next to
+ * the fixture in this module's assets for the full notice, kept alongside the binary itself (not
+ * only in this comment) so it travels with the file if it's ever extracted independently.
+ *
  * This runs the same real on-device pipeline as PrivacyStorageAuditTest (VadSilero ->
  * SegmentAccumulator -> TitaNetEmbedder -> OnlineClusterer -> SpeakerTimeAggregator) and scores
  * its output against the reference by best-matching found speaker slots to true AMI speakers
