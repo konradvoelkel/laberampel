@@ -521,7 +521,16 @@ class MainActivity : AppCompatActivity() {
                 .setMessage(R.string.settings_wipe_remembered_speakers_confirm_body)
                 .setPositiveButton(R.string.settings_wipe_confirm_action) { _, _ ->
                     profileStore.wipeAll()
+                    // Also revert any slot's display name back to "Speaker N" if it came from a
+                    // now-wiped remembered profile -- otherwise the name stays on screen with
+                    // nothing that looks wiped, which reads as "the wipe didn't work" (real
+                    // feedback from testing this on-device). A name typed for a speaker who was
+                    // never remembered is untouched, same as speakerProfileIdsBySlot itself only
+                    // ever tracked remembered slots.
+                    speakerProfileIdsBySlot.keys.forEach { slot -> speakerNames.remove(slot) }
+                    speakerProfileIdsBySlot.clear()
                     renderRememberedSpeakersCount()
+                    renderInto(lastKnownDurations)
                 }
                 .setNegativeButton(R.string.settings_cancel, null)
                 .show()
@@ -587,7 +596,15 @@ class MainActivity : AppCompatActivity() {
                 showForgetSpeakerDialog(currentDisplayName()) {
                     profileStore.delete(existingProfileId)
                     speakerProfileIdsBySlot.remove(slot)
+                    // Revert the display name too, not just the remembered-profile bookkeeping --
+                    // otherwise the card still shows the old name with nothing that looks
+                    // forgotten. Clear the text field as well as the backing map, so the outer
+                    // dialog's own "Save" button (which re-reads etName's current text) can't
+                    // silently re-commit the name we just cleared.
+                    speakerNames.remove(slot)
+                    etName.setText("")
                     renderRememberButton()
+                    renderInto(lastKnownDurations)
                 }
             } else {
                 showRememberSpeakerConsentDialog(currentDisplayName()) {

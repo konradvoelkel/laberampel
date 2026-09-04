@@ -538,6 +538,26 @@ row — same limitation §11.1 already noted (the emulator has no mic, so no liv
 there to tap), not newly introduced by this feature. Worth checking in the next real live session
 alongside §11.1's own still-open manual check.
 
+**Real bug found via that exact on-device check, fixed same day**: the owner tried the physical-
+device build and reported that after "Wipe remembered speakers" (Settings), a previously-
+remembered speaker's *name* was still showing — "looks like wiping didn't work, which gives a bad
+impression." The wipe itself was working correctly (`profileStore.wipeAll()` really did delete the
+encrypted file); the bug was that `MainActivity`'s own bookkeeping never reflected it:
+`speakerProfileIdsBySlot` (which slot is remembered, drives the fingerprint button's Remember/
+Forget label) wasn't cleared by the Settings wipe, and neither the Settings wipe nor the
+per-speaker "Forget this speaker" action ever cleared the typed display name (`speakerNames`) that
+had been attached to that slot — so a forgotten/wiped speaker's name kept showing with nothing
+visibly different, exactly the "did this actually do anything?" impression the owner flagged.
+Fixed in both places: Settings' wipe handler now also clears `speakerNames` for every slot that
+was in `speakerProfileIdsBySlot` (then clears that map) and re-renders the visible list;
+`showRenameSpeakerDialog`'s Forget-confirm handler now also clears that one slot's name (map entry
+*and* the still-open dialog's text field, so its own "Save" button can't silently re-commit the
+just-cleared name) and re-renders. A forgotten/wiped speaker's card now reverts to the generic
+"Speaker N" label, matching what "forget"/"wipe" should visibly mean. Verified: `assembleDebug`,
+`testDebugUnitTest`, and all 14 instrumented tests still pass; the interactive remember → wipe →
+"name reverts" sequence itself still needs the live-mic on-device check noted above, same as the
+rest of §11.1/§11.2's interactive flows.
+
 ## 12. AGP/Kotlin/Gradle version bump + APK size mitigation (done 2026-09-04)
 
 The Phase 0 deferral above is resolved. Versions confirmed against primary sources (Android

@@ -141,12 +141,14 @@ Pixel 10 Pro too (not re-run there this pass, nor were the new ones).
 - **Store listing** (screenshots, privacy policy hosting, Play Console setup) — entirely
   unstarted; needs the owner's own Play Console access. `PRIVACY_POLICY.md` is a draft starting
   point, not yet reviewed or hosted anywhere.
-- **The on-device remember/forget tap-through for §11.2** hasn't been manually verified on a live
-  session — same "emulator has no mic, so no live speaker rows to tap" limitation §11.1's own
-  rename-dialog interaction already had (never independently re-checked either). Worth doing both
-  together next real live test session: tap a card, rename it, tap "Remember this speaker",
-  confirm the consent dialog, confirm the name/button state survives a Stop → Start cycle and a
-  full app restart correctly re-recognizes the same voice.
+- **The on-device remember/forget tap-through for §11.2** — the owner's own quick check on the
+  physical device already caught one real bug (Settings' "Wipe remembered speakers" left the old
+  name showing, "looks like wiping didn't work" — fixed same day, see `DEVELOPMENT_PLAN.md` §11.2's
+  "Real bug found" note), but the full interactive flow still hasn't been systematically verified:
+  tap a card, rename it, tap "Remember this speaker", confirm the consent dialog, confirm the
+  name/button state survives a Stop → Start cycle, a full app restart correctly re-recognizes the
+  same voice, and forget/wipe both correctly revert the name (just-fixed, worth double-checking).
+  Same "emulator has no mic" limitation §11.1's own rename-dialog interaction already had.
 - **Launcher icon's monochrome/themed variant** — the regular icon is confirmed on both the
   emulator and the physical Pixel 10 Pro (rounded-square mask there, showing even more of the
   bubble than the emulator's circular mask), but the monochrome variant wasn't checked with a
