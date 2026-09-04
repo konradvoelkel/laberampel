@@ -3,4 +3,20 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="red">#FF0000</color> <!-- Example red color -->
+
+    <!-- Per-speaker bar colors, indexed by speaker slot (cycles if slot >= 8, which shouldn't
+         happen given MAX_SPEAKER_COUNT=8 in MainActivity). Chosen for mutual distinguishability,
+         not semantic meaning: see DEVELOPMENT_PLAN.md §3.3's closing note. This app shows
+         relative speaking-time proportions among several people, which doesn't map onto a
+         literal red/yellow/green traffic light the way a single noise-level value would. -->
+    <color name="speaker_1">#E53935</color>
+    <color name="speaker_2">#1E88E5</color>
+    <color name="speaker_3">#43A047</color>
+    <color name="speaker_4">#FB8C00</color>
+    <color name="speaker_5">#8E24AA</color>
+    <color name="speaker_6">#00ACC1</color>
+    <color name="speaker_7">#C0A000</color>
+    <color name="speaker_8">#6D4C41</color>
+
+    <color name="bar_track">#E0E0E0</color>
 </resources>

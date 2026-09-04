@@ -62,14 +62,29 @@
         app:layout_constraintRight_toRightOf="parent"
         android:layout_marginTop="24dp" />
 
+    <TextView
+        android:id="@+id/tvListLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:alpha="0.7"
+        android:paddingHorizontal="32dp"
+        android:visibility="gone"
+        tools:visibility="visible"
+        tools:text="@string/speaker_summary_label"
+        app:layout_constraintTop_toBottomOf="@id/tvStatus"
+        app:layout_constraintLeft_toLeftOf="parent"
+        android:layout_marginTop="20dp" />
+
     <LinearLayout
         android:id="@+id/speakerListContainer"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:orientation="vertical"
         android:paddingHorizontal="32dp"
-        android:paddingTop="16dp"
-        app:layout_constraintTop_toBottomOf="@id/tvStatus"
+        android:paddingTop="8dp"
+        app:layout_constraintTop_toBottomOf="@id/tvListLabel"
         app:layout_constraintBottom_toTopOf="@id/btnRecord"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toRightOf="parent" />
@@ -83,12 +98,26 @@
         app:cornerRadius="50dp"
         android:background="@drawable/bg_recording_button"
         android:src="@android:drawable/ic_btn_speak_now"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/tvPrivacyNote"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toRightOf="parent"
         android:layout_marginBottom="16dp"
         android:contentDescription="@string/record"
         android:padding="20dp"
         android:layout_centerInParent="true"/>
+
+    <TextView
+        android:id="@+id/tvPrivacyNote"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:text="@string/privacy_note"
+        android:textSize="12sp"
+        android:alpha="0.6"
+        android:gravity="center"
+        android:paddingHorizontal="24dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintLeft_toLeftOf="parent"
+        app:layout_constraintRight_toRightOf="parent"
+        android:layout_marginBottom="12dp" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
