@@ -67,16 +67,21 @@ physical Pixel 10 Pro.
   generated. Deliberately deferred, owner's choice — see `DEVELOPMENT_PLAN.md` §4 Phase 5.
 - **Store listing** (screenshots, privacy policy hosting, Play Console setup) — entirely
   unstarted; needs the owner's own Play Console access.
-- **New Phase 5 code not yet re-verified on the physical device** — built and unit-tested clean,
-  and the debug APK was rebuilt, but the phone's wireless-debugging connection dropped
-  (screen-timeout related) before the install/smoke-test step could run against it. Needs a
-  reconnect + `./gradlew installDebug` + a quick settings-dialog/TalkBack check next session.
+- **Phase 5 settings dialog not yet visually confirmed by the owner** — the Phase 5 build is
+  installed on the physical Pixel 10 Pro and launches with no crashes in logcat (confirmed), but
+  the phone was locked at verification time, so the actual settings-dialog open/Save/Cancel/Reset
+  flow and the TalkBack label fix haven't been visually confirmed yet — automated instrumented UI
+  tests (§10.1 below) would remove this manual-check dependency going forward.
 
 ## Suggested next steps
 
-1. Reconnect wireless debugging and re-run the on-device install/smoke test for the Phase 5
-   changes (settings dialog, touch targets, TalkBack labels) — the one step that didn't finish
-   this pass.
+0. **New 2026-09-04**: automated UI testing (currently zero) and a critical design review (owner
+   feedback: current UI isn't good, e.g. a real settings-button overlap bug) — see
+   `DEVELOPMENT_PLAN.md` §10 for the full backlog. Not started, todo-list only per explicit
+   instruction. Partly sourced from `HOW-TO-ANDROID-ONNX.md` (project root, **untracked** —
+   owner-provided reference doc; worth deciding whether to commit it or keep it local-only).
+1. Visually confirm the Phase 5 settings dialog and TalkBack fix on the unlocked device (the one
+   check that didn't finish this session — see above).
 2. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
    gap).
 3. A labeled multi-speaker WAV fixture + expected-output regression test, to make future

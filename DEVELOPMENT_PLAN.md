@@ -228,3 +228,108 @@ Resolved with the project owner on 2026-09-03 (superseding the original "open qu
    traffic light. A single-value 3-color signal fits a single continuous quantity (e.g. room
    noise level, the original Lärmampel's actual use case); this app tracks relative proportions
    *among several people*, which doesn't collapse onto three semantic buckets. See `colors.xml`.
+
+## 10. Backlog (added 2026-09-04): automated UI testing and a design review
+
+**Not started** — deliberately scoped as a todo list only, per explicit owner instruction ("let's
+not dive into work right now, let's just write a good todo list for later"). Partly distilled from
+`HOW-TO-ANDROID-ONNX.md` (project root, untracked — owner-provided reference doc from a separate
+shipped Android/ONNX vision app; genuinely useful, references below are to its section numbers).
+Whoever picks this up should also just read that doc directly rather than only this summary.
+
+### 10.1 Automated UI/instrumented testing (currently zero — a real gap)
+The app has zero UI tests today: `ExampleInstrumentedTest.kt` is still the unedited template
+stub, and `VadSileroParityTest`/`PrivacyStorageAuditTest` both test backend pipeline logic, never
+the UI layer. Roughly cheapest-to-build first:
+1. Basic Espresso instrumented tests for `MainActivity`: tap Start, verify a session actually
+   starts (foreground notification appears, status text changes); tap Stop, verify the summary
+   view appears; tap Settings, verify the dialog opens and Save/Cancel/Reset all behave correctly.
+2. Espresso's built-in accessibility scanner, one line
+   (`androidx.test.espresso.accessibility.AccessibilityChecks.enable()`) wired into the existing
+   instrumented test setup — would have caught the touch-target and `contentDescription` bugs
+   fixed by hand in Phase 5 automatically, and catches regressions going forward (HOW-TO-ANDROID-
+   ONNX.md §4.6).
+3. A rotation/config-change survival test: start a session, rotate, assert the service is still
+   running exactly once (not restarted/duplicated) and the UI correctly re-binds and shows the
+   same running state (HOW-TO-ANDROID-ONNX.md §4.4 — its audio-specific equivalent is named
+   explicitly there: an audio-route change or a phone-call interruption are also worth testing
+   once Bluetooth/wired-headset routing is handled at all, not just rotation).
+4. Screenshot/config-matrix testing (e.g. Paparazzi — JVM-only, no emulator needed) across
+   light/dark mode × at least two screen widths, with golden images diffed on every change. Would
+   have caught the settings-button overlap bug in §10.2 without needing a physical device
+   (HOW-TO-ANDROID-ONNX.md §4.6).
+5. The blanket "no error surface visible" check pattern (HOW-TO-ANDROID-ONNX.md §4.2) — not
+   directly applicable yet since this app doesn't use Snackbar/Toast for errors (the permission-
+   denial `TODO` in `MainActivity`'s `requestPermissions` callback is exactly the gap that would
+   eventually need this) — worth designing the error-surface UI and its test together rather than
+   bolting the test on after the fact.
+6. The reference doc's single most valuable pattern, "verify the transformation happened, not
+   just that it didn't crash" (HOW-TO-ANDROID-ONNX.md §4.3) — the audio-specific form of this is
+   already tracked elsewhere, not duplicated here: a labeled multi-speaker WAV fixture + expected-
+   output regression test, see `STATUS.md` "What's NOT yet verified" and §6 above.
+
+### 10.2 UI/visual design — a real critical review, not just incremental fixes
+Explicit owner feedback (2026-09-04): the current UI isn't good, citing the settings button
+overlapping other elements as a concrete example. That specific bug is real and reproducible, not
+a taste question — worth fixing on its own before any broader redesign:
+- **Known bug**: `activity_main.xml`'s `btnSettings` (top-right, `layout_marginTop="24dp"`) and
+  `speakerCountRow` (centered, spanning most of the width, `layout_marginTop="32dp"`) sit at
+  almost the same vertical position with no width reservation between them — on a narrow phone,
+  `speakerCountRow`'s right edge (the `+` stepper button) can run directly under/into
+  `btnSettings`. Needs either an explicit `layout_marginEnd` on `speakerCountRow` that reserves
+  `btnSettings`'s width, or (more robust) both rebuilt into one properly constrained top bar
+  (a `Barrier` or horizontal chain), not independent parent-relative constraints that only happen
+  not to collide at one specific screen width.
+- **The bigger, open question the owner raised**: is the visual design actually Material Design,
+  and which version? Current understanding, worth re-verifying properly rather than trusting this
+  note as-is: the **theme** is Material 3 (`Theme.Material3.DayNight.NoActionBar`, `material`
+  1.10.0 in `gradle/libs.versions.toml`), but the **screen construction** mostly isn't idiomatic
+  M3 — `MainActivity` builds speaker rows and placeholders as raw `LinearLayout`/`TextView`/`View`
+  calls in Kotlin (`buildSpeakerRow`, `barSegment`, `placeholderTextView`) rather than M3
+  components: `LinearProgressIndicator` instead of hand-built weighted `View`s for the bars, the
+  M3 typography scale (`TextAppearance.Material3.*`) instead of raw `textSize` values, M3 spacing
+  tokens instead of hand-picked `dp` values, `MaterialAlertDialogBuilder` instead of plain
+  `AlertDialog.Builder` for the settings dialog. None of this is broken, but it's not
+  idiomatically M3 either, which is likely part of what reads as "bad" — a real design pass should
+  either commit to M3 components throughout or make a deliberate, documented choice not to.
+- Also worth a proper look while in there: dark-mode contrast (`bar_track` = `#E0E0E0` was picked
+  against a light background only, never checked against `Theme.Material3.DayNight`'s dark
+  variant), and whether `MainActivity`'s fully-manual, imperative view construction (no Compose,
+  no XML-declared list items) is the right long-term structure versus migrating to Jetpack
+  Compose, now the more current idiomatic choice for exactly this kind of dynamic, data-driven
+  list UI.
+- **Locale inconsistency spotted while reading `strings.xml` for this list**: the default
+  `values/strings.xml` mixes English (`"Stop"`, `"Not listening"`, `"Speakers:"`) with one
+  untranslated German string (`record` = `"Losi los"`, colloquial South German/Austrian for "come
+  on, let's go") — no `values-de/strings.xml` exists. Given the app's own name is German
+  ("Laberampel"), worth deciding deliberately whether this should be a German-first app needing a
+  full `values-de` (with `values/strings.xml` as the English fallback) or an English-first app
+  where `"Losi los"` should just become `"Start"`/`"Go"` — not left as an accidental mix.
+  HOW-TO-ANDROID-ONNX.md §4.5 also flags a cheap pure-JVM test worth adding once locales exist:
+  parse `strings.xml` files directly and diff key sets/values between the default and each
+  override, catching exactly this kind of drift automatically going forward.
+
+### 10.3 Smaller items pulled from HOW-TO-ANDROID-ONNX.md, not yet applied here
+- `packaging { jniLibs { useLegacyPackaging = false } }` is not set in `app/build.gradle.kts` —
+  §2 of the reference doc calls this the single easiest thing to miss when bundling native `.so`
+  libraries (which this app does, twice over: ONNX Runtime and sherpa-onnx). Missing it doesn't
+  break the build, just leaves native libs compressed in the APK instead of `mmap`-able, meaning a
+  slower cold start and a larger on-disk footprint than necessary. Cheap, worth doing alongside
+  the APK-size work already on the backlog.
+- No ProGuard/R8 keep rules exist yet for `ai.onnxruntime.**` or `com.k2fsa.sherpa.onnx.**`
+  (checked `app/proguard-rules.pro` — still the empty default template). Not biting today because
+  `isMinifyEnabled = false` on the release build type, but the moment that gets turned on (likely
+  alongside the APK-size mitigation work), a release build will silently strip these classes and
+  crash with `NoClassDefFoundError`/`UnsatisfiedLinkError` — a "works in debug, breaks in release"
+  trap called out explicitly in HOW-TO-ANDROID-ONNX.md §3.4, which also has the exact keep-rule
+  block to adapt.
+- `gradle/libs.versions.toml` has both `material = "1.10.0"` and an apparently-unused
+  `materialVersion = "1.4.0"` / `material-v140` alias — worth checking whether `material-v140` is
+  actually referenced anywhere and removing it if not, simple catalog hygiene.
+- Native/JNI cancellation discipline (HOW-TO-ANDROID-ONNX.md §3.5.3): `AudioCaptureService`'s
+  capture loop only checks `isActive` once per frame at the top of the `while` loop, not between
+  the VAD/embed/cluster/aggregate sub-stages within a single frame's processing. Low priority
+  (per-frame work is short and everything already releases native resources in a `finally` block
+  either way, see `stopCapture()`/the loop's own `finally`), but worth an explicit
+  `currentCoroutineContext().ensureActive()` between stages if this ever gets flakier under
+  cancellation during profiling (Phase 4's remaining battery/thermal work, §4 above).
