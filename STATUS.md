@@ -13,7 +13,9 @@ release-signing scaffolding) are now also done — see `DEVELOPMENT_PLAN.md` §4
 each, including exactly what's still open. The UI has since been rebuilt around idiomatic
 Material 3 components (§10.2 below, also 2026-09-04) — the "settings, accessibility" work above
 still stands functionally, but its *visuals* are now the redesigned ones, not what's described in
-git history before this rebuild.
+git history before this rebuild. A bare-minimum instrumented UI test suite (§10.1) and a real
+launcher icon (§10.3, replacing the unedited Android Studio template) were also added the same
+day.
 
 ## What exists in the app
 
@@ -46,6 +48,12 @@ git history before this rebuild.
   no crashes throughout.
 - **`AppSettings`** (new, Phase 5) — SharedPreferences-backed VAD mode + clustering threshold,
   read once at session start and passed to `AudioCaptureService` via intent extras.
+
+**App launcher icon** (new, 2026-09-04, §10.3) — a real design replacing the unedited Android
+Studio template (green grid background, robot silhouette): a white speech bubble holding three
+stacked dots in the app's own `speaker_1`/`speaker_2`/`speaker_3` colors, tapering
+largest-to-smallest. A proper adaptive icon (background/foreground/monochrome layers), with the
+legacy raster fallback icons deleted as genuinely dead weight given `minSdk 29`.
 
 Unit tests (JVM, no device): 14 tests across `SegmentAccumulator`, `OnlineClusterer`, and
 `SpeakerTimeAggregator`, all passing. Instrumented tests (on-device): `VadSileroParityTest`
@@ -88,6 +96,10 @@ previously confirmed on the owner's physical Pixel 10 Pro too (not re-run there 
   covers the static screen and the accessibility scanner, but never starts a real session, so
   rotation-survival, the foreground-service notification, and live status updates are still only
   checked by hand. See `DEVELOPMENT_PLAN.md` §10.1 for the rest of the list.
+- **New launcher icon not re-verified on the physical Pixel 10 Pro** (it wasn't connected at the
+  time; confirmed visually on the emulator instead), and the monochrome/themed-icon variant
+  wasn't checked with a live "themed icons" toggle on either device. See `DEVELOPMENT_PLAN.md`
+  §10.3. A 512×512 PNG for the Play Store listing itself also isn't produced yet.
 
 ## Suggested next steps
 

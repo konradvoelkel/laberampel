@@ -344,7 +344,54 @@ HOW-TO-ANDROID-ONNX.md §4.5 also flags a cheap pure-JVM test worth adding once 
 `strings.xml` files directly and diff key sets/values between the default and each override,
 catching exactly this kind of drift automatically going forward.
 
-### 10.3 Smaller items pulled from HOW-TO-ANDROID-ONNX.md, not yet applied here
+### 10.3 App launcher icon — designed and implemented (done 2026-09-04)
+The app still had the unedited Android Studio template icon (green background, grid lines,
+Android robot silhouette) — replaced with a real design, per owner request.
+
+**Concept**: a white speech bubble (for "Laber-", colloquial German for chatting/blabbing) holding
+three stacked colored dots, tapering largest-to-smallest top to bottom. Reads as a nod to
+"-ampel" (traffic light — the app's namesake, and the classroom "Lärmampel" noise-light devices
+that inspired it) without literally reproducing a red/yellow/green semaphore in the icon, which
+would misrepresent what the app actually shows — consistent with the in-app decision (§9 decision
+5) that this app tracks relative speaking-time proportions among several people, not a
+single-value signal. The three dot colors are the app's own actual `speaker_1`/`speaker_2`/
+`speaker_3` colors from `colors.xml` (not arbitrary red/yellow/green), tying the icon directly to
+what's on screen; the size taper is a small wink at "who talks most."
+
+**Implementation**: a proper adaptive icon (`app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` +
+`ic_launcher_round.xml`) with three drawables:
+- `ic_launcher_background.xml` — solid deep indigo (`#332B5C`).
+- `ic_launcher_foreground.xml` — the bubble + tail (white) with the three colored dots drawn on
+  top.
+- `ic_launcher_monochrome.xml` (new, previously both `background`/`foreground` reused the same
+  drawable for Android 13+ themed-icon mode, which was never right — see below) — same silhouette,
+  but the three dots are cut as holes via `android:fillType="evenOdd"` instead of drawn as
+  separate colored circles: under a single system-chosen tint, same-color circles on a same-color
+  bubble would simply vanish, so they need to be negative space to stay visible as a "bubble with
+  three dots" shape.
+
+**Also fixed in passing**: `mipmap-anydpi` was missing its `-v26` API-level qualifier (should be
+`mipmap-anydpi-v26` — the standard AGP-template name, and what makes the resource-selection
+system treat it as an API 26+-only override rather than applying universally). Harmless in
+practice since `minSdk` is already 29, but incorrect naming, now fixed. The legacy raster
+`ic_launcher.webp`/`ic_launcher_round.webp` fallbacks (mdpi through xxxhdpi, still the default
+green robot) were deleted rather than regenerated: with `minSdk 29`, the vector adaptive icon in
+`mipmap-anydpi-v26` always wins at runtime, so those files were 100% dead weight, not a fallback
+that could ever actually render.
+
+**Verified**: `assembleDebug`/`assembleRelease` both clean; installed on the emulator and
+confirmed visually in the app drawer (the regular, non-monochrome variant) — reads clearly even
+at launcher size, circular mask crops the bubble's top corners as expected (normal for
+adaptive icons that use most of the canvas) without hurting legibility. **Not independently
+re-verified on the physical Pixel 10 Pro** (it wasn't connected at the time), and the monochrome/
+themed-icon variant wasn't separately checked with a live "themed icons" toggle — the `evenOdd`
+hole technique is standard and should be correct, but hasn't been eyeballed in that specific mode.
+
+A **512×512 PNG for the Play Store listing itself** (separate from the in-app adaptive icon,
+required at upload time) is not yet produced — needed whenever the Phase 5 "Store listing" work
+in §4 actually starts.
+
+### 10.4 Smaller items pulled from HOW-TO-ANDROID-ONNX.md, not yet applied here
 - `packaging { jniLibs { useLegacyPackaging = false } }` is not set in `app/build.gradle.kts` —
   §2 of the reference doc calls this the single easiest thing to miss when bundling native `.so`
   libraries (which this app does, twice over: ONNX Runtime and sherpa-onnx). Missing it doesn't
