@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +19,15 @@ import org.junit.runner.RunWith
  * exercises this class (nothing in the ordinary VAD/embedding/clustering pipeline touches it), so
  * this is the test that actually proves the store's own guarantees: on-device only, encrypted at
  * rest (not plaintext-recoverable by just reading the file), capped, and correctly expiring.
+ *
+ * Runs against [InstrumentationRegistry]'s *targetContext* -- the real app's own package, same
+ * `noBackupFilesDir` a real user's session would write to, not an isolated test sandbox. That's
+ * deliberate (it's the only way to test the real encrypted file against the real Keystore alias
+ * the app itself uses) but means a test that leaves data behind pollutes whatever device this
+ * runs on, including a real physical device -- confirmed the hard way 2026-09-04, when a prior
+ * run's leftover profile showed up in the actual app's Settings screen ("1 of 8 used") on a device
+ * this suite had been run against. [tearDown] wipes after every test, not just [setUp] before, so
+ * this suite is a no-op on the app's real remembered-speaker state once it finishes.
  */
 @RunWith(AndroidJUnit4::class)
 class SpeakerProfileStoreTest {
@@ -31,6 +41,13 @@ class SpeakerProfileStoreTest {
         // this device/emulator) shouldn't leak into these assertions.
         SpeakerProfileStore(context).wipeAll()
         store = SpeakerProfileStore(context)
+    }
+
+    @After
+    fun tearDown() {
+        // Leave the real app's remembered-speaker state exactly as this suite found it -- see the
+        // class doc comment for why this matters beyond just test isolation.
+        store.wipeAll()
     }
 
     @Test

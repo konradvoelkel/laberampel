@@ -13,3 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Release signing (DEVELOPMENT_PLAN.md §4 Phase 5, §14.2) -- never commit the real keystore or its
+# credentials. app/keystore.properties.example is the checked-in template.
+app/keystore.properties
+*.jks
+*.keystore
