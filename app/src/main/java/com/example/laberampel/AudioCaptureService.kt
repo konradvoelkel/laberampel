@@ -87,7 +87,14 @@ class AudioCaptureService : Service() {
         if (captureJob == null) {
             val maxSpeakers = intent?.getIntExtra(EXTRA_MAX_SPEAKERS, DEFAULT_MAX_SPEAKERS)
                 ?: DEFAULT_MAX_SPEAKERS
-            startCapture(maxSpeakers)
+            val vadMode = intent?.getStringExtra(EXTRA_VAD_MODE)
+                ?.let { runCatching { Mode.valueOf(it) }.getOrNull() }
+                ?: AppSettings.DEFAULT_VAD_MODE
+            val clusteringThreshold = intent?.getFloatExtra(
+                EXTRA_CLUSTERING_THRESHOLD,
+                AppSettings.DEFAULT_CLUSTERING_THRESHOLD,
+            ) ?: AppSettings.DEFAULT_CLUSTERING_THRESHOLD
+            startCapture(maxSpeakers, vadMode, clusteringThreshold)
         }
 
         // Not restarted automatically by the system if killed — a listening session should
@@ -101,7 +108,7 @@ class AudioCaptureService : Service() {
         serviceJob.cancel()
     }
 
-    private fun startCapture(maxSpeakers: Int) {
+    private fun startCapture(maxSpeakers: Int, vadMode: Mode, clusteringThreshold: Float) {
         // Silero VAD only accepts fixed frame sizes per sample rate (512/1024/1536 @ 16kHz) —
         // the AudioRecord internal buffer just needs to be at least the platform minimum, sized
         // up a bit so reads keep pace without underrunning.
@@ -137,13 +144,13 @@ class AudioCaptureService : Service() {
             applicationContext,
             SampleRate.SAMPLE_RATE_16K,
             frameSize,
-            Mode.NORMAL,
+            vadMode,
             speechDurationMs = SPEECH_DURATION_MS,
             silenceDurationMs = SILENCE_DURATION_MS,
         )
 
         val segmentAccumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
-        val clusterer = OnlineClusterer(maxSpeakers = maxSpeakers)
+        val clusterer = OnlineClusterer(maxSpeakers = maxSpeakers, similarityThreshold = clusteringThreshold)
         speakerTimeAggregator.reset()
         val embedder = TitaNetEmbedder(applicationContext)
         titaNetEmbedder = embedder
@@ -242,6 +249,8 @@ class AudioCaptureService : Service() {
         private const val NOTIFICATION_ID = 1
         const val ACTION_STOP = "com.example.laberampel.action.STOP"
         const val EXTRA_MAX_SPEAKERS = "com.example.laberampel.extra.MAX_SPEAKERS"
+        const val EXTRA_VAD_MODE = "com.example.laberampel.extra.VAD_MODE"
+        const val EXTRA_CLUSTERING_THRESHOLD = "com.example.laberampel.extra.CLUSTERING_THRESHOLD"
         const val DEFAULT_MAX_SPEAKERS = 3
 
         // Silero VAD requires 16kHz mono 16-bit PCM input (also what Phase 2's embedding models

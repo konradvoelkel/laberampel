@@ -20,4 +20,14 @@
     <string name="speaker_summary_label">Session summary</string>
     <string name="speaker_cap_reached_hint">Speaker cap reached — new voices are grouped with the closest existing speaker.</string>
     <string name="privacy_note">Processed on-device only. Nothing is recorded, saved, or sent anywhere.</string>
+    <string name="settings">Settings</string>
+    <string name="settings_vad_sensitivity_label">Listening sensitivity</string>
+    <string name="settings_vad_normal">Normal (recommended)</string>
+    <string name="settings_vad_aggressive">Aggressive — filters more background noise</string>
+    <string name="settings_vad_very_aggressive">Very aggressive — quiet speech may be missed</string>
+    <string name="settings_threshold_label">Speaker clustering threshold</string>
+    <string name="settings_applies_next_session">Changes apply the next time you start a session.</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_reset">Reset to defaults</string>
 </resources>

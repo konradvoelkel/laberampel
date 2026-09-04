@@ -12,9 +12,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.view.View
+import android.widget.RadioGroup
+import android.widget.SeekBar
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -25,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
+import com.konovalov.vad.silero.config.Mode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -44,8 +48,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSpeakerCount: TextView
     private lateinit var btnSpeakerCountMinus: MaterialButton
     private lateinit var btnSpeakerCountPlus: MaterialButton
+    private lateinit var btnSettings: MaterialButton
     private lateinit var tvListLabel: TextView
     private lateinit var speakerListContainer: LinearLayout
+    private lateinit var settings: AppSettings
 
     private var isSessionRunning = false
     private var isBound = false
@@ -94,15 +100,19 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
+        settings = AppSettings(this)
+
         btnRecord = findViewById(R.id.btnRecord)
         tvStatus = findViewById(R.id.tvStatus)
         tvSpeakerCount = findViewById(R.id.tvSpeakerCount)
         btnSpeakerCountMinus = findViewById(R.id.btnSpeakerCountMinus)
         btnSpeakerCountPlus = findViewById(R.id.btnSpeakerCountPlus)
+        btnSettings = findViewById(R.id.btnSettings)
         tvListLabel = findViewById(R.id.tvListLabel)
         speakerListContainer = findViewById(R.id.speakerListContainer)
 
         updateSpeakerCountLabel()
+        updateUiForRunningState()
 
         btnRecord.setOnClickListener {
             if (isSessionRunning) {
@@ -124,6 +134,7 @@ class MainActivity : AppCompatActivity() {
                 updateSpeakerCountLabel()
             }
         }
+        btnSettings.setOnClickListener { showSettingsDialog() }
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -173,6 +184,8 @@ class MainActivity : AppCompatActivity() {
     private fun startSession() {
         val intent = Intent(this, AudioCaptureService::class.java)
             .putExtra(AudioCaptureService.EXTRA_MAX_SPEAKERS, speakerCount)
+            .putExtra(AudioCaptureService.EXTRA_VAD_MODE, settings.vadMode.name)
+            .putExtra(AudioCaptureService.EXTRA_CLUSTERING_THRESHOLD, settings.clusteringThreshold)
         ContextCompat.startForegroundService(this, intent)
         bindService(intent, connection, Context.BIND_AUTO_CREATE)
     }
@@ -329,12 +342,64 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateUiForRunningState() {
-        btnRecord.text = getString(if (isSessionRunning) R.string.stop else R.string.record)
+        val label = getString(if (isSessionRunning) R.string.stop else R.string.record)
+        btnRecord.text = label
+        // TalkBack reads contentDescription over visible text when both are set -- without this,
+        // a screen reader would always announce "record" even while the button reads "Stop".
+        btnRecord.contentDescription = label
         btnSpeakerCountMinus.isEnabled = !isSessionRunning
         btnSpeakerCountPlus.isEnabled = !isSessionRunning
+        // Settings (VAD sensitivity, clustering threshold) only take effect at session start --
+        // disabled while running so it's clear a mid-session change wouldn't do anything yet.
+        btnSettings.isEnabled = !isSessionRunning
         if (!isSessionRunning) {
             tvStatus.text = getString(R.string.status_stopped)
         }
+    }
+
+    private fun showSettingsDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_settings, null)
+        val rgVadMode = dialogView.findViewById<RadioGroup>(R.id.rgVadMode)
+        val tvThresholdValue = dialogView.findViewById<TextView>(R.id.tvThresholdValue)
+        val sbThreshold = dialogView.findViewById<SeekBar>(R.id.sbThreshold)
+
+        fun modeToRadioId(mode: Mode) = when (mode) {
+            Mode.AGGRESSIVE -> R.id.rbVadAggressive
+            Mode.VERY_AGGRESSIVE -> R.id.rbVadVeryAggressive
+            else -> R.id.rbVadNormal
+        }
+
+        fun radioIdToMode(id: Int) = when (id) {
+            R.id.rbVadAggressive -> Mode.AGGRESSIVE
+            R.id.rbVadVeryAggressive -> Mode.VERY_AGGRESSIVE
+            else -> Mode.NORMAL
+        }
+
+        fun renderThreshold(progress: Int) {
+            tvThresholdValue.text = "%.2f".format(progress / 100f)
+        }
+
+        rgVadMode.check(modeToRadioId(settings.vadMode))
+        val initialProgress = (settings.clusteringThreshold * 100).roundToInt()
+        sbThreshold.progress = initialProgress
+        renderThreshold(initialProgress)
+        sbThreshold.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) =
+                renderThreshold(progress)
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+        })
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings)
+            .setView(dialogView)
+            .setPositiveButton(R.string.settings_save) { _, _ ->
+                settings.vadMode = radioIdToMode(rgVadMode.checkedRadioButtonId)
+                settings.clusteringThreshold = sbThreshold.progress / 100f
+            }
+            .setNegativeButton(R.string.settings_cancel, null)
+            .setNeutralButton(R.string.settings_reset) { _, _ -> settings.resetToDefaults() }
+            .show()
     }
 
     companion object {
