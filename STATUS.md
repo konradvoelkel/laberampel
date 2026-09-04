@@ -176,28 +176,35 @@ for an in-app **"Open source licenses" screen** — both done: Settings → "Ope
 shows every vendored component's notice and full license text, verified rendering correctly
 on-device (a real edge-to-edge/toolbar-title bug was found and fixed while checking this).
 
-**Repository is now public, first alpha release published, 2026-09-04**: pushed to
+**Repository has a real remote now, first alpha release published, 2026-09-04**: pushed to
 `https://github.com/konradvoelkel/laberampel` (`main` branch) and released as `v0.1.0-alpha` (debug
-APK attached, no release keystore needed for sideloading). See `DEVELOPMENT_PLAN.md` §16 — this
-also produced this project's actual first CI run ever (the workflow existed since Phase 0 but had
-no remote to trigger on until now), which found and fixed two real, previously-latent bugs in
-`android-ci.yml` (`sdkmanager` not on `PATH`; the wrong package name for compileSdk 37).
+APK attached, no release keystore needed for sideloading). **Still private, by the owner's explicit
+choice** — an initial assumption that it was public turned out to be wrong (`git ls-remote`
+succeeding used locally-authenticated credentials, not proof of anonymous access; `gh api` confirmed
+private) — so nothing here is actually reachable by friends yet without the owner adding them as
+collaborators or later making it public. See `DEVELOPMENT_PLAN.md` §16. This push also produced
+this project's actual first CI run ever (the workflow existed since Phase 0 but had no remote to
+trigger on until now), which found and fixed two real, previously-latent bugs in `android-ci.yml`
+(`sdkmanager` not on `PATH`; the wrong package name for compileSdk 37).
 
 ## Suggested next steps
 
-1. **Generate the release keystore** — either the owner runs the command in
+1. **Make the repo public, or add specific friends as collaborators** — it's still private (owner's
+   explicit choice, 2026-09-04); either move actually gets `v0.1.0-alpha` in front of anyone besides
+   the owner. Neither was done as part of this pass.
+2. **Generate the release keystore** — either the owner runs the command in
    `app/keystore.properties.example`, or explicitly authorizes it being run on their behalf
    (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK (already done, §16),
    only for Play Store distribution.
-2. Once the physical device is back: the live multi-speaker screenshot for the store listing, the
+3. Once the physical device is back: the live multi-speaker screenshot for the store listing, the
    on-device remember/forget flow + rename-dialog interaction check (§11.1/§11.2), and — separately
    — a Google Play Developer account, sharing/hosting `PRIVACY_POLICY.md` properly, and the actual
    Play Console submission (tester list for Closed testing, content rating, data safety form).
-3. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
-   technically met, but not independently tried) — now genuinely possible via the published
-   `v0.1.0-alpha` release, not just hypothetical.
-4. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
+4. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
+   technically met, but not independently tried) — needs #1 above first (repo/release isn't
+   actually reachable by anyone else yet).
+5. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
    procedure ready) — the one remaining Phase 4 exit-criterion gap, held back this pass at the
    owner's request.
-5. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
+6. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
    toggle on either device (the 512×512 Play Store PNG itself is now done, see above).

@@ -879,7 +879,14 @@ publish action, held for the owner's explicit go-ahead, separate from this audit
 
 ## 16. Repository made public, first alpha release (2026-09-04)
 
-The owner created `https://github.com/konradvoelkel/laberampel` (public) and gave the go-ahead.
+The owner created `https://github.com/konradvoelkel/laberampel` and gave the go-ahead to push.
+**Correction, same session**: initially assumed public because `git ls-remote` succeeded — that
+was misleading, since it used the locally-authenticated `gh`/git credentials transparently rather
+than proving anonymous access. Checked properly via `gh api repos/.../laberampel --jq '.private'`:
+the repo is actually **private**. Asked the owner explicitly whether to flip it public now that
+this was caught — owner chose to **keep it private for now**. So: pushed and released, but not
+actually visible to friends yet without the owner either adding them as collaborators or later
+choosing to make the repo public themselves (or asking this session to).
 Local history pushed to `origin main`; GitHub had already auto-created one commit (a template MIT
 `LICENSE`, from the repo-creation flow) — merged with `--allow-unrelated-histories` rather than
 force-pushed over, keeping our own `LICENSE` (correct name spelling, the third-party-notices
