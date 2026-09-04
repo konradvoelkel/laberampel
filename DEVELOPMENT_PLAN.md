@@ -823,3 +823,56 @@ Developer account (a real account + a one-time registration fee — squarely out
 session can or should do on someone's behalf), and everything inside Play Console itself (the
 actual listing submission, the tester list for Closed testing, content-rating questionnaire,
 final data-safety-form submission).
+
+## 15. Pre-publication audit and licensing (2026-09-04)
+
+Prompted by a concrete near-term goal, sharing the APK with friends via a public repository
+(easier than Play Console for a fast first cut) — which meant the repo audit and licensing
+questions §14.2 deferred to "before actually going public" needed answering now, not later.
+
+**Repo audit**: full history (32 commits) scanned for secrets/credentials — clean. Licensing on
+every vendored binary (TitaNet, AMI corpus test fixture, Silero VAD model, sherpa-onnx, ONNX
+Runtime) already checked out compatible with public/commercial redistribution, with proper
+attribution already documented (`app/THIRD_PARTY_PROVENANCE.md`, `research/models/PROVENANCE*.md`,
+`research/data/ami/PROVENANCE.md`) — this project's existing "don't commit large binaries, commit
+provenance + checksums + fetch scripts instead" discipline (already in place before this pass)
+meant there was nothing risky sitting in git to begin with. Two real gaps found and fixed:
+`android-ci.yml` never called `app/scripts/fetch_vendored_deps.sh`, so a fresh CI checkout would
+silently produce a build lacking embedding extraction; and the AMI-derived test fixture's CC BY
+4.0 attribution only lived as an indirect doc pointer, not next to the binary itself — now has its
+own `diarization_accuracy_fixture_ATTRIBUTION.md` beside it.
+
+**License: MIT (owner's choice, 2026-09-04)**. `LICENSE` (repo root) covers Laberampel's own
+source; vendored third-party components keep their own original licenses (unchanged, already
+documented) — the MIT choice doesn't relicense anything not already owned by this project.
+
+**In-app "Open source licenses" screen (owner's choice, 2026-09-04)**: several of the vendored
+components' licenses (Apache-2.0 in particular) expect attribution notices to travel with
+*distributed copies* of the software, not just be discoverable in the source repo — a real gap for
+an app that's about to actually be handed to people, not just published as source. Added
+`OpenSourceLicensesActivity`, reached via Settings → "Open source licenses", displaying
+`app/src/main/assets/open_source_notices.txt` (per-component copyright/source lines grouped by
+license, followed by the verbatim full text of each license actually used — MIT and Apache-2.0 in
+full, CC BY 4.0 linked rather than reproduced, per that license's own convention). The Apache-2.0
+text was fetched directly from `www.apache.org/licenses/LICENSE-2.0.txt` rather than reproduced
+from memory, specifically to avoid subtle inaccuracies in a legal document. Deliberately excludes
+the AMI Corpus test fixture and Paparazzi: neither ships in this app's own APK (AMI audio is
+androidTest-only; Paparazzi is a JVM test-only dependency), so neither belongs on a notices screen
+shown to people running the actual app — a notices screen should list what's actually distributed,
+not everything the repository happens to touch.
+
+Found and fixed one on-device rendering bug while verifying this screen: without matching
+`MainActivity`'s `enableEdgeToEdge()` + window-insets-padding pattern, the new Activity's toolbar
+rendered underneath (not below) the status bar on targetSdk 36 (which forces edge-to-edge) — and
+separately, calling `setSupportActionBar()` silently overrode the toolbar's own XML title with the
+app's default label ("Laberampel" instead of "Open source licenses") until set explicitly in code
+after the call. Both confirmed fixed via real on-device screenshots (emulator, API 36), not just
+code review.
+
+**Verified**: `assembleDebug`, `testDebugUnitTest` (25/25, including `verifyPaparazziDebug`), and
+all 14 instrumented tests pass. Real on-device check: Settings → "Open source licenses" opens,
+renders correctly (correct title, no status-bar overlap), and the system back button returns
+cleanly to `MainActivity`.
+
+**Still not done**: actually making the repository public, or pushing anywhere — that's a real
+publish action, held for the owner's explicit go-ahead, separate from this audit/prep pass.

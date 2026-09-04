@@ -54,4 +54,6 @@
     <string name="settings_wipe_remembered_speakers_confirm_title">Wipe all remembered speakers?</string>
     <string name="settings_wipe_remembered_speakers_confirm_body">This deletes every saved voice from this device immediately. It can\'t be undone.</string>
     <string name="settings_wipe_confirm_action">Wipe</string>
+    <string name="open_source_licenses">Open source licenses</string>
+    <string name="navigate_up">Navigate up</string>
 </resources>

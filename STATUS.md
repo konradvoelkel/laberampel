@@ -167,19 +167,31 @@ permission classifier, not a choice made here — needs the owner to run the doc
 command or explicitly authorize it), and creating the Google Play Developer account itself (a real
 account + fee, squarely the owner's own action).
 
+**Pre-publication audit + licensing, 2026-09-04**: prompted by the nearer-term goal of sharing the
+APK with friends via a public repository. Full audit (all 32 commits scanned for secrets, vendored-
+model licensing re-checked) came back clean — see `DEVELOPMENT_PLAN.md` §15 for the two real gaps
+found and fixed (CI missing a fetch-deps step; the AMI test fixture's attribution not living next
+to the binary). Owner chose **MIT** for the project's own license (`LICENSE`, repo root) and asked
+for an in-app **"Open source licenses" screen** — both done: Settings → "Open source licenses" now
+shows every vendored component's notice and full license text, verified rendering correctly
+on-device (a real edge-to-edge/toolbar-title bug was found and fixed while checking this). Actually
+making the repository public is still pending the owner's explicit go-ahead — not done yet.
+
 ## Suggested next steps
 
-1. **Generate the release keystore** — either the owner runs the command in
+1. **Make the repo public and share the APK** — audit and licensing prep is done; this now just
+   needs the owner's go-ahead to actually do it (`DEVELOPMENT_PLAN.md` §15).
+2. **Generate the release keystore** — either the owner runs the command in
    `app/keystore.properties.example`, or explicitly authorizes it being run on their behalf
-   (`DEVELOPMENT_PLAN.md` §14.2). Nothing else in the release-build path is blocked on this.
-2. Once the physical device is back: the live multi-speaker screenshot for the store listing, the
+   (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK, only for Play Store.
+3. Once the physical device is back: the live multi-speaker screenshot for the store listing, the
    on-device remember/forget flow + rename-dialog interaction check (§11.1/§11.2), and — separately
    — a Google Play Developer account, sharing/hosting `PRIVACY_POLICY.md` properly, and the actual
    Play Console submission (tester list for Closed testing, content rating, data safety form).
-3. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
+4. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
    technically met, but not independently tried).
-4. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
+5. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
    procedure ready) — the one remaining Phase 4 exit-criterion gap, held back this pass at the
    owner's request.
-5. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
+6. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
    toggle on either device (the 512×512 Play Store PNG itself is now done, see above).

@@ -506,6 +506,10 @@ class MainActivity : AppCompatActivity() {
         val sliderThreshold = dialogView.findViewById<Slider>(R.id.sliderThreshold)
         val tvRememberedSpeakersCount = dialogView.findViewById<TextView>(R.id.tvRememberedSpeakersCount)
         val btnWipeRememberedSpeakers = dialogView.findViewById<MaterialButton>(R.id.btnWipeRememberedSpeakers)
+        val btnOpenSourceLicenses = dialogView.findViewById<MaterialButton>(R.id.btnOpenSourceLicenses)
+        btnOpenSourceLicenses.setOnClickListener {
+            startActivity(Intent(this, OpenSourceLicensesActivity::class.java))
+        }
 
         fun renderRememberedSpeakersCount() {
             tvRememberedSpeakersCount.text = getString(
