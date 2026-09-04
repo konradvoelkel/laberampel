@@ -29,13 +29,18 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      # Explicit, rather than relying on whatever happens to be cached on the
-      # runner image, so this doesn't silently break when GitHub changes the
-      # preinstalled Android SDK contents.
+      # `sdkmanager` isn't reliably on PATH on the ubuntu-latest runner image on its own (first
+      # real run of this workflow, 2026-09-04, failed with "sdkmanager: command not found" --
+      # nothing had ever pushed to a remote before then to actually exercise it). This action
+      # installs cmdline-tools and sets ANDROID_HOME/ANDROID_SDK_ROOT properly instead of assuming
+      # a preinstalled path that can change under us.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      # Explicit platform/build-tools versions, rather than relying on whatever the action's
+      # default happens to include, so this doesn't silently break when that changes.
       - name: Install Android SDK platform and build-tools
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-37" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
 
       # TitaNet's ONNX model + sherpa-onnx's native libs are deliberately not committed
       # (THIRD_PARTY_PROVENANCE.md) -- without this, assembleDebug still "succeeds" but silently
