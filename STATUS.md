@@ -98,3 +98,8 @@ physical Pixel 10 Pro.
 4. The locale mix (§10.2) — owner said just before the store listing, not now.
 5. When actually approaching publication: generate the real release keystore (owner explicitly
    deferred this, see `app/keystore.properties.example`), then the Play Console/store-listing work.
+6. **New 2026-09-04, not started**: editable speaker labels, and — flagged, not scoped, needs an
+   explicit privacy-policy decision from the owner first — persisting named speaker embeddings
+   across sessions. See `DEVELOPMENT_PLAN.md` §11; the second item genuinely conflicts with the
+   app's current "nothing survives closing the app" privacy guarantee (§5, §9 decision 3) and
+   shouldn't be built without revisiting that decision explicitly.

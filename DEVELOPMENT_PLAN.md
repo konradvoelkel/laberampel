@@ -358,3 +358,63 @@ catching exactly this kind of drift automatically going forward.
   either way, see `stopCapture()`/the loop's own `finally`), but worth an explicit
   `currentCoroutineContext().ensureActive()` between stages if this ever gets flakier under
   cancellation during profiling (Phase 4's remaining battery/thermal work, §4 above).
+
+## 11. Future features (added 2026-09-04): speaker naming and cross-session re-identification
+
+Not started, explicitly deferred — the owner asked for these two to be recorded on the backlog,
+not built now.
+
+### 11.1 Editable speaker labels ("Speaker 1" → a real name)
+Already anticipated in §9 decision 1 ("a planned future feature — letting users name speakers")
+but not yet scoped as a concrete task. Roughly: tap a speaker's `MaterialCardView` row (or a
+dedicated edit affordance on it) to assign a name, held in-memory alongside
+`SpeakerTimeAggregator`'s durations — consistent with the current session-only design, a name
+shouldn't outlive the app being closed unless §11.2 is separately built, decided, and enabled.
+Should work in both the live session and the frozen "Session summary" view. Low risk, no privacy-
+model change: naming something already computed for the current session only is no different in
+kind from picking the speaker count already is.
+
+### 11.2 Persisting speaker embeddings + names across sessions — flagged, not a simple add
+The ask: save a speaker's embedding centroid alongside their assigned name so the same person is
+automatically re-identified in a later session (a different day) without re-entering their name.
+Real, useful UX — but this is not just an engineering task. It directly conflicts with the
+project's current, explicitly documented privacy posture, and needs the owner's deliberate
+sign-off on that policy change before any implementation, not just a green light to build a
+feature:
+
+- **Contradicts the core privacy guarantee as currently stated.** `CLAUDE.md` and this file's
+  §1/§5 state "no audio, features, or embeddings may ever be written to persistent storage" as the
+  app's non-negotiable core promise, and `PrivacyStorageAuditTest` verifies exactly that. A named,
+  persisted embedding is precisely the kind of artifact that guarantee exists to prevent — it
+  doesn't fit as a footnote. It requires rewriting that guarantee to something narrower ("no *raw
+  audio* is ever stored; speaker embeddings *may* be stored locally, opt-in, tied to a name you
+  provide") and then redesigning `PrivacyStorageAuditTest` around the new guarantee — not relaxing
+  it, redesigning it (e.g. "only files in an explicit, user-visible speaker-profile store may
+  change; everything else must still be untouched").
+- **Contradicts §9 decision 3** ("Data export: strict — nothing survives closing the app. No
+  export feature, opt-in or otherwise, for the initial build" — chosen as "the simplest stance to
+  build and to honestly explain to everyone in the room"). Persisted named voiceprints is a real
+  reversal of that decision, not an extension of it, and should be revisited explicitly with the
+  owner the same way decision 1 was revised on 2026-09-03 — not silently implemented as a feature
+  under a decision that was made to rule this exact kind of thing out.
+- **A voice embedding is biometric-ish data about *other people in the room*, not just the app's
+  owner.** §7's risk table already flags this ("processing other people's voices without robust
+  consent handling... this is a room full of non-users, not just the app's owner"). Persisting it,
+  even only locally, raises the stakes materially versus the current transient-only design: it
+  becomes a local enrollment database of people's voice signatures, which plausibly needs its own
+  consent flow (does everyone in the room agree to be *remembered*, not just *measured for this
+  session*?), a way to see who's stored, and a way to delete a stored profile — none of which the
+  app has any UI or data model for today. If this app is ever distributed in the EU (Germany,
+  given the app's own name), this likely touches GDPR's special-category "biometric data used for
+  identification" provisions specifically, a materially higher bar than ordinary personal data —
+  worth a real legal-literate look before building, not just treating it as a UI feature to ship.
+- **Concrete technical shape, once/if the policy question above is resolved**: a small local store
+  (a JSON file or a tiny SQLite/Room table, app-private storage) of
+  `{name, embeddingCentroid, createdAt}` records; on session start, seed `OnlineClusterer`'s
+  initial centroids from the saved profiles (matched by best cosine similarity against the
+  incoming stream — the same mechanism `OnlineClusterer.assign` already uses, just seeded before
+  the first frame instead of starting cold) rather than starting empty every time; an explicit
+  "forget this speaker" / "clear all remembered speakers" control in Settings; and probably a
+  first-run or per-profile consent prompt given the point above. None of this is hard engineering
+  — the clustering algorithm barely changes — the hard part is entirely the privacy/consent
+  design, which is why this is recorded as a flagged decision to make, not a ready-to-build ticket.
