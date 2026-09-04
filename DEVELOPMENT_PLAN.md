@@ -909,3 +909,65 @@ notes covering what's in the build, install steps, and known alpha-stage limits.
 Play distribution; friends sideload it directly, matching the actual stated goal (fast sharing,
 not a Play Console submission) rather than blocking on the still-outstanding keystore/Play Console
 items in §14.2.
+
+## 17. Real usage feedback: phantom speakers, and a disproven hypothesis (2026-09-04)
+
+First real mixed-use feedback from the owner after `v0.1.0-alpha`: worked well with their wife
+(2 people), but with an office colleague their two voices got conflated into one, and separately,
+"some noises were tracked as another voice, which then went unused but still showed up."
+
+**Two different problems, not one**:
+
+1. **Two real people conflated into one slot** — `similarityThreshold` (Settings → "Speaker
+   clustering threshold," default 0.4) was too permissive for that specific pair of voices: their
+   embeddings were similar enough to clear the bar, so the second speaker got folded into the
+   first's slot instead of starting a new one. This is the existing, already-user-facing lever for
+   this exact problem — raising it makes two different people less likely to merge, at the cost of
+   the *same* person being more likely to fragment into extra slots (see finding 2). No code
+   change here; pointed the owner at the existing setting, honestly framed as a real trade-off, not
+   a free fix. Deeper retuning of the default itself would need new sweep data, not a guess, and
+   revisits a dimension the owner already asked to stop tuning once (`OnlineClusterer`'s own doc
+   comment) -- worth reopening explicitly if the owner wants to, not silently.
+
+2. **Phantom "speaker" rows that pick up noise/echo and then just sit there.** Hypothesis before
+   measuring: short segments produce noisy TitaNet embeddings that don't match anyone, spawning a
+   spurious cluster -- so raising `SegmentAccumulator.MIN_SEGMENT_S` (0.3s, inherited unchanged
+   from candidate B's MFCC-tuned chunking, never independently validated for TitaNet) should help.
+   **Checked empirically before touching the constant, per this file's own "measure first" habit
+   (§13) -- and the hypothesis did not hold.** `research/scripts/sweep_min_segment_s.py` (new,
+   kept for reproducibility) reruns candidate C against the full AMI pilot at the app's real
+   default threshold (0.4) and an *uncapped* `max_speakers=8`, sweeping `MIN_SEGMENT_S` from 0.3s
+   to 1.3s. Result (`research/results/min_segment_s_sweep_summary.md`): **every single file, at
+   every segment-length value tested, found exactly 8 speakers** -- the clusterer maxes out
+   whatever capacity it's given, essentially independent of segment length -- and DER didn't
+   improve (if anything, slightly worse at longer minimums, since more real speech gets discarded
+   without buying back any of the fragmentation). Raising `MIN_SEGMENT_S` was **not implemented**
+   as a result of this negative finding, recorded here so the same idea doesn't get silently
+   retried later without the data that already ruled it out.
+
+   That sweep also explains the *mechanism*, not just confirms the symptom: this exact
+   `Found == max_speakers` pattern is already visible in the project's own prior research
+   (`research/results/known_speaker_count_results.md`, §9 decision 1's confirming check) --
+   whenever `max_speakers` is set higher than the number of genuinely distinct voices actually
+   present, the clusterer reliably fills every remaining slot with *something* (an echo, room
+   noise, a mis-clustered sliver of real speech) rather than leaving capacity unused. A "phantom
+   speaker" isn't really a rare noise-triggered edge case -- it's the expected outcome whenever the
+   expected speaker count is set even slightly higher than reality, which is a common, ordinary
+   thing for a user to do (not knowing exactly who'll end up speaking before a session starts).
+
+**What was actually fixed**: `MainActivity.renderInto()` now hides any slot with less than
+`MIN_DISPLAYED_DURATION_MS` (2000ms) of accumulated speech from the list entirely, rather than
+showing every slot the clusterer ever created. Percentages are computed over only the visible
+speakers' total, so what's shown still sums to 100%. This is a **display-only** change -- it
+doesn't touch clustering accuracy, the underlying slot still occupies capacity internally (so the
+existing "speaker cap reached" hint logic, which needs to know about real slot usage, still checks
+the unfiltered count) -- but it directly addresses "went unused but still showed up," the exact
+symptom reported, without risking a regression in the tuned pipeline the way a clustering-side
+change would. The 2000ms threshold is a UX judgment call (documented in the constant's own
+comment), not a swept/measured value the way the clustering threshold and segment-length constants
+are -- safe to retune on its own without touching the pipeline.
+
+**Verified**: `assembleDebug`, `testDebugUnitTest` (all passing), and all 14 instrumented tests
+pass. Not yet independently re-confirmed against a real live conflated-voices/phantom-speaker
+session on the physical device by the owner -- worth a real check next session with people
+around, now that the display fix and the Settings lever are both easier to try together.

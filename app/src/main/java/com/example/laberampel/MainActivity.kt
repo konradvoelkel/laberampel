@@ -361,22 +361,35 @@ class MainActivity : AppCompatActivity() {
     private fun displayNameFor(slot: Int): String =
         speakerNames[slot] ?: getString(R.string.speaker_row_format, slot + 1)
 
-    /** Renders [durationsMs] as proportional per-speaker bars, or the empty-state placeholder. */
+    /** Renders [durationsMs] as proportional per-speaker bars, or the empty-state placeholder.
+     *
+     * Filters out any slot with less than [MIN_DISPLAYED_DURATION_MS] of accumulated speech
+     * before rendering (DEVELOPMENT_PLAN.md §17): confirmed empirically, not assumed, that once
+     * `maxSpeakers` is set higher than the number of genuinely distinct voices present, the
+     * clusterer reliably fills every remaining slot with *something* -- background noise, an
+     * echo, a mis-clustered sliver of real speech -- rather than leaving capacity unused. Real
+     * usage feedback (2026-09-04): "some noises were tracked as another voice, which then went
+     * unused but still showed up." Percentages are computed over only the *visible* speakers'
+     * total, not [durationsMs]'s full total, so what's shown still sums to 100% instead of
+     * silently including a hidden slot's share. */
     private fun renderInto(durationsMs: Map<Int, Long>) {
         speakerListContainer.removeAllViews()
-        if (durationsMs.isEmpty()) {
+        val visible = durationsMs.filterValues { it >= MIN_DISPLAYED_DURATION_MS }
+        if (visible.isEmpty()) {
             speakerListContainer.addView(placeholderTextView(R.string.speaker_empty_state))
             return
         }
-        val total = durationsMs.values.sum().coerceAtLeast(1L)
-        durationsMs.entries.sortedByDescending { it.value }.forEach { (slot, ms) ->
+        val total = visible.values.sum().coerceAtLeast(1L)
+        visible.entries.sortedByDescending { it.value }.forEach { (slot, ms) ->
             val fraction = ms.toFloat() / total.toFloat()
             speakerListContainer.addView(buildSpeakerRow(slot, ms, fraction))
         }
         // The clusterer folds overflow into the nearest existing slot rather than crashing or
         // silently misattributing (DEVELOPMENT_PLAN.md §2) -- surface that it's happening once
         // the found-speaker count reaches what the user was asked for, so a plateau in the list
-        // doesn't read as a bug.
+        // doesn't read as a bug. Checked against the real (unfiltered) count, since that's what
+        // actually reflects the clusterer having no free slots left, regardless of whether every
+        // slot cleared the display-duration bar above.
         if (durationsMs.size >= speakerCount) {
             speakerListContainer.addView(
                 placeholderTextView(R.string.speaker_cap_reached_hint, subtle = true),
@@ -684,6 +697,15 @@ class MainActivity : AppCompatActivity() {
         private const val MIN_SPEAKER_COUNT = 1
         private const val MAX_SPEAKER_COUNT = 8
         private const val PROGRESS_MAX = 1000
+
+        // DEVELOPMENT_PLAN.md §17: a slot needs at least this much accumulated speech before it's
+        // shown as a speaker row at all -- chosen as "clearly more than a single short noise/echo
+        // blip" (individual segments are at most 2s, SegmentAccumulator.MAX_SEGMENT_S) without
+        // hiding a genuinely brief real speaker for long. Not empirically swept the way the
+        // clustering threshold/segment-length constants were (§17's sweep found segment length
+        // *doesn't* fix over-fragmentation) -- this is a display-only UX judgment call, safe to
+        // retune without touching the clustering pipeline itself.
+        private const val MIN_DISPLAYED_DURATION_MS = 2000L
 
         private const val STATE_SPEAKER_COUNT = "speakerCount"
         private const val STATE_DURATION_SLOTS = "lastKnownDurations.slots"

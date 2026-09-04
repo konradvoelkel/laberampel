@@ -183,28 +183,43 @@ choice** — an initial assumption that it was public turned out to be wrong (`g
 succeeding used locally-authenticated credentials, not proof of anonymous access; `gh api` confirmed
 private) — so nothing here is actually reachable by friends yet without the owner adding them as
 collaborators or later making it public. See `DEVELOPMENT_PLAN.md` §16. This push also produced
+**First real mixed-use feedback, 2026-09-04**: worked well with the owner's wife (2 people), but
+two voices got conflated with an office colleague, and a noise/echo got tracked as a phantom
+"speaker" that then just sat in the list unused. Root-caused (not guessed) via a real re-run of the
+AMI benchmark — see `DEVELOPMENT_PLAN.md` §17, including a hypothesis (raise the minimum segment
+length) that was tested and disproven before being ruled out, not just assumed wrong. Fixed:
+`MainActivity` now hides any speaker slot with under 2 seconds of accumulated speech from the
+display, which directly addresses the "still showed up" complaint. The conflation issue has an
+existing lever (Settings → "Speaker clustering threshold") pointed out to the owner, not a code
+fix — real trade-off, not a free one.
+
 this project's actual first CI run ever (the workflow existed since Phase 0 but had no remote to
 trigger on until now), which found and fixed two real, previously-latent bugs in `android-ci.yml`
 (`sdkmanager` not on `PATH`; the wrong package name for compileSdk 37).
 
 ## Suggested next steps
 
-1. **Make the repo public, or add specific friends as collaborators** — it's still private (owner's
+1. **Re-check the phantom-speaker display fix and the clustering-threshold trade-off** live with
+   the same colleague/wife setup that surfaced them (§17) — fixed and unit/instrumented-tested, not
+   yet re-confirmed in the exact real situation that found the bug. Now installed on the owner's
+   physical device.
+2. **Make the repo public, or add specific friends as collaborators** — it's still private (owner's
    explicit choice, 2026-09-04); either move actually gets `v0.1.0-alpha` in front of anyone besides
    the owner. Neither was done as part of this pass.
-2. **Generate the release keystore** — either the owner runs the command in
+3. **Generate the release keystore** — either the owner runs the command in
    `app/keystore.properties.example`, or explicitly authorizes it being run on their behalf
    (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK (already done, §16),
    only for Play Store distribution.
-3. Once the physical device is back: the live multi-speaker screenshot for the store listing, the
-   on-device remember/forget flow + rename-dialog interaction check (§11.1/§11.2), and — separately
-   — a Google Play Developer account, sharing/hosting `PRIVACY_POLICY.md` properly, and the actual
-   Play Console submission (tester list for Closed testing, content rating, data safety form).
-4. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
-   technically met, but not independently tried) — needs #1 above first (repo/release isn't
-   actually reachable by anyone else yet).
-5. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
+4. The live multi-speaker screenshot for the store listing, the on-device remember/forget flow +
+   rename-dialog interaction check (§11.1/§11.2) — the physical device is available now, just not
+   done yet — and, separately, a Google Play Developer account, sharing/hosting
+   `PRIVACY_POLICY.md` properly, and the actual Play Console submission (tester list for Closed
+   testing, content rating, data safety form).
+5. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
+   technically met, and a real 3-person mixed session already happened, §17 — but nobody's
+   independently installed it themselves yet, which still needs #2 above).
+6. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
    procedure ready) — the one remaining Phase 4 exit-criterion gap, held back this pass at the
    owner's request.
-6. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
+7. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
    toggle on either device (the 512×512 Play Store PNG itself is now done, see above).
