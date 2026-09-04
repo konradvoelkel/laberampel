@@ -93,11 +93,6 @@ previously confirmed on the owner's physical Pixel 10 Pro too (not re-run there 
   native libraries are not 16KB-page-aligned, confirmed by a real on-device compatibility warning.
   This is a current Google Play submission requirement, not cosmetic. Fixing it needs newer
   upstream native-library releases or a from-source rebuild with a current NDK — not yet done.
-- **A real live capture session on the physical device, post-bump** — the AGP/Kotlin/Gradle bump
-  (§12) was verified via clean builds and all 5 instrumented tests passing on the emulator (which
-  does exercise the real ONNX/sherpa-onnx native-library loading path), but an actual live session
-  on the physical Pixel 10 Pro specifically wasn't completed this pass — the phone's screen kept
-  locking before the tap landed. Worth a quick confirmation next time it's in hand.
 - **A friend/family test session beyond the owner's own test** — Phase 3's stated exit criterion
   is technically met by the owner's 2026-09-04 test, but an independent tester hasn't tried it yet.
 - **No release keystore exists yet** — `app/build.gradle.kts` is wired to use one if
@@ -124,18 +119,16 @@ previously confirmed on the owner's physical Pixel 10 Pro too (not re-run there 
    nice-to-have. Check upstream `onnxruntime-android`/sherpa-onnx release notes for already-fixed
    builds before considering a from-source rebuild.
 2. Editable speaker labels (§11.1) — small, no privacy implications, ready to build whenever.
-3. A quick live-session confirmation on the physical device post-AGP/Kotlin-bump (§12) — the one
-   check that didn't finish this pass.
-4. The rest of automated UI testing (§10.1) — a bare minimum landed 2026-09-04
+3. The rest of automated UI testing (§10.1) — a bare minimum landed 2026-09-04
    (`MainActivityUiTest` + accessibility scanner); a real-session test, rotation-survival, and a
    Paparazzi screenshot matrix are still open, in roughly that order of value.
-5. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
+4. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
    gap).
-6. A labeled multi-speaker WAV fixture + expected-output regression test, to make future
+5. A labeled multi-speaker WAV fixture + expected-output regression test, to make future
    clustering/threshold changes safely comparable against a baseline instead of "it felt better"
    (per `DEVELOPMENT_PLAN.md` §6's original intent, only partially delivered so far).
-7. The locale mix (§10.2) — owner said just before the store listing, not now.
-8. When actually approaching publication: generate the real release keystore (owner explicitly
+6. The locale mix (§10.2) — owner said just before the store listing, not now.
+7. When actually approaching publication: generate the real release keystore (owner explicitly
    deferred this, see `app/keystore.properties.example`), then the Play Console/store-listing work.
-9. Cross-session speaker re-identification (§11.2) — flagged, needs an explicit privacy-policy
+8. Cross-session speaker re-identification (§11.2) — flagged, needs an explicit privacy-policy
    decision from the owner before any implementation, not a ready-to-build ticket.

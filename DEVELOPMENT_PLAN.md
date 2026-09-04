@@ -533,10 +533,13 @@ time of the bump, not copied blind from any secondary reference:
 this specifically exercises the real ONNX Runtime/sherpa-onnx native library loading path under
 the new toolchain, the area with the most bump-related risk. The icon and settings dialog were
 also re-confirmed on the physical Pixel 10 Pro on this same build (see §10.3's verification note).
-**Not yet re-confirmed**: an actual live capture session (VAD + embedding + clustering all running
-together) on the physical device specifically — attempted during this pass but blocked by the
-phone's screen locking before the tap landed; the emulator's instrumented-test pass is strong but
-not identical evidence. Worth a quick real-session check next time the phone's in hand.
+**Also confirmed the same day, once the phone was in hand again**: a full live capture session on
+the physical device itself — tapped Start, `dumpsys activity services` showed
+`startForegroundCount=1` (the foreground service actually started, not just bound), and logcat
+showed both `libonnxruntime4j_jni.so` and `libsherpa-onnx-jni.so` loading successfully with
+`SpeakerEmbeddingExtractor_newFromAsset` initializing the TitaNet model config — the real,
+complete native-library path exercised end-to-end, not just via the emulator's instrumented
+tests. No crash after running; tapped Stop and the service count went back to 0 cleanly.
 
 ### APK size mitigation — the real numbers
 Two independent, concrete improvements, not just "should be smaller":
