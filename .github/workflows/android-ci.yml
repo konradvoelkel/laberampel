@@ -39,8 +39,12 @@ jobs:
 
       # Explicit platform/build-tools versions, rather than relying on whatever the action's
       # default happens to include, so this doesn't silently break when that changes.
+      # NB: compileSdk 37's package is "platforms;android-37.0" (with the .0), not the old flat
+      # "platforms;android-37" naming earlier API levels used -- confirmed against a local SDK
+      # install after this exact string caused "Failed to find package" here on the first real
+      # CI run, 2026-09-04.
       - name: Install Android SDK platform and build-tools
-        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
       # TitaNet's ONNX model + sherpa-onnx's native libs are deliberately not committed
       # (THIRD_PARTY_PROVENANCE.md) -- without this, assembleDebug still "succeeds" but silently
