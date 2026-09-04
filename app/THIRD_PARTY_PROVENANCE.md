@@ -70,5 +70,12 @@ This roughly doubles the app's ONNX Runtime native-library footprint: `onnxrunti
 (pulled in by `com.github.gkonovalov.android-vad:silero`, used for VAD) and sherpa-onnx's own
 bundled `libonnxruntime.so` (used for the TitaNet embedding model) are two separate copies, one
 per ABI each. Debug APK size grows substantially as a result — real, known, accepted as the cost
-of reusing validated feature-extraction code rather than hand-rolling it. APK size mitigation
-(splits/App Bundle) remains explicitly out of scope for this phase, tracked as Phase 5 work.
+of reusing validated feature-extraction code rather than hand-rolling it. *(Partially mitigated
+2026-09-04, see `DEVELOPMENT_PLAN.md` §12: `packaging.jniLibs.useLegacyPackaging = false` plus
+AGP 9's own packaging improvements dropped the debug APK from ~207MB to 172MB, and
+`./gradlew bundleRelease` now produces a working Android App Bundle from which a real `arm64-v8a`
+device downloads roughly 39MB of native libraries via Play's Dynamic Delivery instead of the
+~122MB all four bundled ABIs total — the doubled-footprint problem itself is unchanged, but its
+real-world cost to an end user is now much smaller. Also surfaced the same day: the vendored
+native libraries here fail a real 16KB memory page-size compatibility check on-device, a current
+Google Play submission requirement — not fixed yet, see §12's closing section.)*
