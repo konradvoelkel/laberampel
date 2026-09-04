@@ -49,10 +49,14 @@ git history before this rebuild.
 
 Unit tests (JVM, no device): 14 tests across `SegmentAccumulator`, `OnlineClusterer`, and
 `SpeakerTimeAggregator`, all passing. Instrumented tests (on-device): `VadSileroParityTest`
-(VAD output parity) and, new 2026-09-04, **`PrivacyStorageAuditTest`** — runs the real
-VAD→embedding→clustering→aggregation pipeline over a bundled speech fixture and asserts no file
-in any of the app's private storage directories is created or grows. Both pass on the owner's
-physical Pixel 10 Pro.
+(VAD output parity), `PrivacyStorageAuditTest` — runs the real VAD→embedding→clustering→
+aggregation pipeline over a bundled speech fixture and asserts no file in any of the app's private
+storage directories is created or grows — and, new 2026-09-04, **`MainActivityUiTest`** — bare-
+minimum Espresso coverage of the static screen (core controls displayed, speaker-count stepper,
+settings dialog open/Cancel) with Espresso's accessibility scanner enabled on every test, so a
+touch-target or missing-`contentDescription` regression fails the build automatically. All 5
+instrumented tests pass on the emulator; `VadSileroParityTest`/`PrivacyStorageAuditTest` were
+previously confirmed on the owner's physical Pixel 10 Pro too (not re-run there this pass).
 
 ## What's NOT yet verified
 
@@ -80,24 +84,29 @@ physical Pixel 10 Pro.
 - **Locale mix** (`strings.xml` has one untranslated German string, "Losi los," next to English
   everywhere else) — explicitly deferred by the owner to just before the store listing, not fixed.
   See `DEVELOPMENT_PLAN.md` §10.2.
-- **Automated UI tests** — still zero (§10.1 below). TalkBack/accessibility-scanner and
-  rotation-survival behavior have only been checked by hand, not by a regression-proof test.
+- **Automated UI tests are bare-minimum only** (owner's explicit instruction) — `MainActivityUiTest`
+  covers the static screen and the accessibility scanner, but never starts a real session, so
+  rotation-survival, the foreground-service notification, and live status updates are still only
+  checked by hand. See `DEVELOPMENT_PLAN.md` §10.1 for the rest of the list.
 
 ## Suggested next steps
 
-0. **Automated UI testing** (§10.1 in `DEVELOPMENT_PLAN.md`) — now the natural next step: the
-   Material 3 redesign (§10.2) it was explicitly sequenced after is done. Espresso smoke tests →
-   accessibility scanner → rotation-survival test → Paparazzi screenshot matrix, in that order.
+0. The rest of automated UI testing (§10.1) — a bare minimum landed 2026-09-04
+   (`MainActivityUiTest` + accessibility scanner); a real-session test, rotation-survival, and a
+   Paparazzi screenshot matrix are still open, in roughly that order of value.
 1. Battery/thermal profiling across a full real session (the one remaining Phase 4 exit-criterion
    gap).
 2. A labeled multi-speaker WAV fixture + expected-output regression test, to make future
    clustering/threshold changes safely comparable against a baseline instead of "it felt better"
    (per `DEVELOPMENT_PLAN.md` §6's original intent, only partially delivered so far).
-3. Revisit the AGP/Kotlin version bump and APK size mitigation together — both were deferred for
+3. Editable speaker labels (§11.1) — small, no privacy implications, ready to build whenever.
+4. Revisit the AGP/Kotlin version bump and APK size mitigation together — both were deferred for
    related reasons.
-4. The locale mix (§10.2) — owner said just before the store listing, not now.
-5. When actually approaching publication: generate the real release keystore (owner explicitly
+5. The locale mix (§10.2) — owner said just before the store listing, not now.
+6. When actually approaching publication: generate the real release keystore (owner explicitly
    deferred this, see `app/keystore.properties.example`), then the Play Console/store-listing work.
+7. Cross-session speaker re-identification (§11.2) — flagged, needs an explicit privacy-policy
+   decision from the owner before any implementation, not a ready-to-build ticket.
 6. **New 2026-09-04, not started**: editable speaker labels, and — flagged, not scoped, needs an
    explicit privacy-policy decision from the owner first — persisting named speaker embeddings
    across sessions. See `DEVELOPMENT_PLAN.md` §11; the second item genuinely conflicts with the

@@ -240,33 +240,42 @@ changed. §10.1 (automated UI testing) is genuinely next, now unblocked. Partly 
 separate shipped Android/ONNX vision app; genuinely useful, references below are to its section
 numbers). Whoever picks this up should also just read that doc directly, not only this summary.
 
-### 10.1 Automated UI/instrumented testing (currently zero — a real gap)
-The app has zero UI tests today: `ExampleInstrumentedTest.kt` is still the unedited template
-stub, and `VadSileroParityTest`/`PrivacyStorageAuditTest` both test backend pipeline logic, never
-the UI layer. Roughly cheapest-to-build first:
-1. Basic Espresso instrumented tests for `MainActivity`: tap Start, verify a session actually
-   starts (foreground notification appears, status text changes); tap Stop, verify the summary
-   view appears; tap Settings, verify the dialog opens and Save/Cancel/Reset all behave correctly.
-2. Espresso's built-in accessibility scanner, one line
-   (`androidx.test.espresso.accessibility.AccessibilityChecks.enable()`) wired into the existing
-   instrumented test setup — would have caught the touch-target and `contentDescription` bugs
-   fixed by hand in Phase 5 automatically, and catches regressions going forward (HOW-TO-ANDROID-
-   ONNX.md §4.6).
-3. A rotation/config-change survival test: start a session, rotate, assert the service is still
+### 10.1 Automated UI/instrumented testing — bare minimum done 2026-09-04, more left
+Owner's instruction: "do only the bare minimum of automated UI testing work." Done: a new
+`MainActivityUiTest` (instrumented, `app/src/androidTest/`) covers the static screen before any
+session starts — toolbar/status/FAB/privacy-note are displayed, the speaker-count stepper
+increments/decrements within its bounds, and the settings dialog opens (VAD radio group + Slider
+visible) and Cancel dismisses it. Espresso's accessibility scanner
+(`androidx.test.espresso.accessibility.AccessibilityChecks.enable()`, new `espresso-accessibility`
+dependency) is enabled for every test in the class, so a touch-target or missing-
+`contentDescription` regression — like the ones fixed by hand in Phase 5 — now fails the build
+automatically (HOW-TO-ANDROID-ONNX.md §4.6). The unedited `ExampleInstrumentedTest.kt` template
+stub was deleted as part of this pass. Verified: 5/5 instrumented tests pass on the emulator
+(`MainActivityUiTest` + the pre-existing `VadSileroParityTest`/`PrivacyStorageAuditTest`), 14/14
+unit tests unaffected.
+
+Deliberately **not** done, staying true to "bare minimum" — left for whenever UI testing gets
+picked up again, roughly in order of value:
+1. A test that actually starts a session (tap Start, verify the foreground notification and a
+   live status change; tap Stop, verify the summary view appears) — skipped this pass because it
+   pulls in the RECORD_AUDIO permission flow, the real foreground service, and full ONNX model
+   loading: heavier and more flake-prone than the static-screen tests above, and arguably wants a
+   `GrantPermissionRule` and its own file rather than being bolted onto `MainActivityUiTest`.
+2. A rotation/config-change survival test: start a session, rotate, assert the service is still
    running exactly once (not restarted/duplicated) and the UI correctly re-binds and shows the
    same running state (HOW-TO-ANDROID-ONNX.md §4.4 — its audio-specific equivalent is named
    explicitly there: an audio-route change or a phone-call interruption are also worth testing
    once Bluetooth/wired-headset routing is handled at all, not just rotation).
-4. Screenshot/config-matrix testing (e.g. Paparazzi — JVM-only, no emulator needed) across
+3. Screenshot/config-matrix testing (e.g. Paparazzi — JVM-only, no emulator needed) across
    light/dark mode × at least two screen widths, with golden images diffed on every change. Would
    have caught the settings-button overlap bug fixed in §10.2 without needing a physical device
    (HOW-TO-ANDROID-ONNX.md §4.6).
-5. The blanket "no error surface visible" check pattern (HOW-TO-ANDROID-ONNX.md §4.2) — not
+4. The blanket "no error surface visible" check pattern (HOW-TO-ANDROID-ONNX.md §4.2) — not
    directly applicable yet since this app doesn't use Snackbar/Toast for errors (the permission-
    denial `TODO` in `MainActivity`'s `requestPermissions` callback is exactly the gap that would
    eventually need this) — worth designing the error-surface UI and its test together rather than
    bolting the test on after the fact.
-6. The reference doc's single most valuable pattern, "verify the transformation happened, not
+5. The reference doc's single most valuable pattern, "verify the transformation happened, not
    just that it didn't crash" (HOW-TO-ANDROID-ONNX.md §4.3) — the audio-specific form of this is
    already tracked elsewhere, not duplicated here: a labeled multi-speaker WAV fixture + expected-
    output regression test, see `STATUS.md` "What's NOT yet verified" and §6 above.
