@@ -30,4 +30,8 @@
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_reset">Reset to defaults</string>
+    <string name="speaker_rename_title">Rename speaker</string>
+    <string name="speaker_rename_hint">Name</string>
+    <string name="speaker_rename_content_description">Rename %1$s</string>
+    <string name="speaker_rename_clear">Clear name</string>
 </resources>

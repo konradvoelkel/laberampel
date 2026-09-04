@@ -417,18 +417,33 @@ in §4 actually starts.
 
 ## 11. Future features (added 2026-09-04): speaker naming and cross-session re-identification
 
-Not started, explicitly deferred — the owner asked for these two to be recorded on the backlog,
-not built now.
+Originally recorded as a backlog-only item, not built ("the owner asked for these two to be
+recorded on the backlog, not built now"). §11.1 was then explicitly asked for and implemented the
+same day — see below. §11.2 remains deliberately not built, for the reasons explained there.
 
-### 11.1 Editable speaker labels ("Speaker 1" → a real name)
-Already anticipated in §9 decision 1 ("a planned future feature — letting users name speakers")
-but not yet scoped as a concrete task. Roughly: tap a speaker's `MaterialCardView` row (or a
-dedicated edit affordance on it) to assign a name, held in-memory alongside
-`SpeakerTimeAggregator`'s durations — consistent with the current session-only design, a name
-shouldn't outlive the app being closed unless §11.2 is separately built, decided, and enabled.
-Should work in both the live session and the frozen "Session summary" view. Low risk, no privacy-
-model change: naming something already computed for the current session only is no different in
-kind from picking the speaker count already is.
+### 11.1 Editable speaker labels ("Speaker 1" → a real name) — done 2026-09-04
+Already anticipated in §9 decision 1 ("a planned future feature — letting users name speakers").
+Implemented as: tapping anywhere on a speaker's `MaterialCardView` row opens a
+`MaterialAlertDialogBuilder` + `TextInputLayout` rename dialog (`dialog_rename_speaker.xml`,
+`MainActivity.showRenameSpeakerDialog`), with a small pencil icon (`ic_edit_24`) next to the name
+as a visual affordance that the row is tappable. Names are held in a plain in-memory
+`speakerNames: MutableMap<Int, String>` in `MainActivity`, cleared in `clearForNewSession()`
+alongside `lastKnownDurations` — same lifetime, consistent with the existing session-only design;
+a name doesn't outlive the app being closed unless §11.2 is separately built, decided, and
+enabled. `displayNameFor(slot)` falls back to the existing "Speaker N" format when no name is
+set. Works in both the live session and the frozen "Session summary" view, since both render
+through the same `renderInto()` → `buildSpeakerRow()` path and `speakerNames` isn't cleared
+between them. A neutral "Clear name" button reverts a slot back to its default numbered label.
+Low risk, no privacy-model change, as originally assessed: naming something already computed for
+the current session only is no different in kind from picking the speaker count already is.
+
+**Verified**: builds clean (`assembleDebug`, `testDebugUnitTest`), all 5 instrumented tests
+(including the accessibility scanner) still pass on the emulator. **Not verified**: the actual
+rename-dialog interaction with real speaker cards on-device — that needs live speech to produce
+any cards to tap in the first place (the emulator has no mic, and the physical device was locked
+for the rest of this session), which neither the automated instrumented tests nor this pass's
+manual on-device checks could exercise. Worth a real check next live test session: tap a card,
+rename it, confirm the name sticks through to the session summary and "Clear name" reverts it.
 
 ### 11.2 Persisting speaker embeddings + names across sessions — flagged, not a simple add
 The ask: save a speaker's embedding centroid alongside their assigned name so the same person is

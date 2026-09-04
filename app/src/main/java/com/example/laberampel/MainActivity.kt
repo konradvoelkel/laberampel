@@ -6,12 +6,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.TextView
@@ -33,6 +36,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
 import com.konovalov.vad.silero.config.Mode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -74,6 +78,12 @@ class MainActivity : AppCompatActivity() {
     // The last durations map seen while running -- frozen and displayed as the session summary
     // after stop, instead of being cleared away (Phase 3: "a simple end-of-session view").
     private var lastKnownDurations: Map<Int, Long> = emptyMap()
+
+    // User-assigned speaker names for the current session only (DEVELOPMENT_PLAN.md §11.1) --
+    // in-memory, same lifetime as lastKnownDurations, cleared on a new session. Deliberately not
+    // persisted across sessions/app restarts -- see §11.2 for why that's a separate, much bigger
+    // decision, not just an extension of this one.
+    private val speakerNames = mutableMapOf<Int, String>()
 
     // Explicitly canceled on stop so a late emission from the just-stopped service can't race
     // with (and overwrite) the frozen summary render.
@@ -267,9 +277,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun clearForNewSession() {
         lastKnownDurations = emptyMap()
+        speakerNames.clear()
         tvListLabel.visibility = View.GONE
         speakerListContainer.removeAllViews()
     }
+
+    private fun displayNameFor(slot: Int): String =
+        speakerNames[slot] ?: getString(R.string.speaker_row_format, slot + 1)
 
     /** Renders [durationsMs] as proportional per-speaker bars, or the empty-state placeholder. */
     private fun renderInto(durationsMs: Map<Int, Long>) {
@@ -304,6 +318,9 @@ class MainActivity : AppCompatActivity() {
             cardElevation = 0f
             strokeWidth = dp(1)
             strokeColor = MaterialColors.getColor(this, MaterialR.attr.colorOutlineVariant)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showRenameSpeakerDialog(slot) }
         }
 
         val content = LinearLayout(this).apply {
@@ -312,11 +329,25 @@ class MainActivity : AppCompatActivity() {
         }
 
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val nameView = TextView(this).apply {
-            text = getString(R.string.speaker_row_format, slot + 1)
-            setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleMedium)
+        val nameRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val nameView = TextView(this).apply {
+            text = displayNameFor(slot)
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleMedium)
+        }
+        val editIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_edit_24)
+            contentDescription = getString(R.string.speaker_rename_content_description, displayNameFor(slot))
+            imageTintList = ColorStateList.valueOf(
+                MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant),
+            )
+            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(6) }
+        }
+        nameRow.addView(nameView)
+        nameRow.addView(editIcon)
         val detailView = TextView(this).apply {
             text = getString(
                 R.string.speaker_row_detail_format,
@@ -326,7 +357,7 @@ class MainActivity : AppCompatActivity() {
             setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
             setTextColor(MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant))
         }
-        header.addView(nameView)
+        header.addView(nameRow)
         header.addView(detailView)
 
         val progress = LinearProgressIndicator(this).apply {
@@ -429,6 +460,29 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.settings_cancel, null)
             .setNeutralButton(R.string.settings_reset) { _, _ -> settings.resetToDefaults() }
+            .show()
+    }
+
+    /** Tap-to-rename a speaker card (DEVELOPMENT_PLAN.md §11.1) -- in-memory for this session only. */
+    private fun showRenameSpeakerDialog(slot: Int) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_rename_speaker, null)
+        val etName = dialogView.findViewById<TextInputEditText>(R.id.etSpeakerName)
+        etName.setText(speakerNames[slot])
+        etName.setSelection(etName.text?.length ?: 0)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.speaker_rename_title)
+            .setView(dialogView)
+            .setPositiveButton(R.string.settings_save) { _, _ ->
+                val name = etName.text?.toString()?.trim().orEmpty()
+                if (name.isEmpty()) speakerNames.remove(slot) else speakerNames[slot] = name
+                renderInto(lastKnownDurations)
+            }
+            .setNegativeButton(R.string.settings_cancel, null)
+            .setNeutralButton(R.string.speaker_rename_clear) { _, _ ->
+                speakerNames.remove(slot)
+                renderInto(lastKnownDurations)
+            }
             .show()
     }
 
