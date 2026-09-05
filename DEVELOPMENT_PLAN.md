@@ -54,41 +54,17 @@ This is the open question the project brief explicitly flags, and it's the highe
 
 ### 3.2 Evaluation methodology (do this before committing to an approach)
 
-*(Started 2026-09-03 — see `research/README.md`. A Python port of the exact `VadSilero` Kotlin
-class + the exact bundled `silero_vad.onnx` model now exists (`research/src/laberampel_research/vad_silero.py`,
-provenance in `research/models/PROVENANCE.md`), with `onnxruntime` pinned to match the on-device
-version. A small AMI Corpus pilot (3 meetings, CC BY 4.0, provenance in
-`research/data/ami/PROVENANCE.md`) was pulled and a first VAD-only evaluation run — see
-`research/README.md` "First results" for the actual numbers. Headline: the far-field/table-mic
-condition (closest to Laberampel's real use case) scores meaningfully worse than the clean
-headset condition, and the VAD under-detects more than it over-detects. Directional only, n=3. Cross-platform parity between the Python port and real on-device Kotlin
-is now confirmed exactly (0 mismatches across 625 frames on a fixed real-speech fixture — see
-`research/README.md` "Cross-platform parity"), so the VAD-only numbers above describe actual
-production behavior, not just a Python approximation of it.
-
-Candidate B (MFCC + online clustering) is now implemented and scored with a standard DER tool
-(simpleder) — see `research/README.md` "Candidate B" for the full writeup, including a real
-feature-normalization bug (c0/energy dominating cosine similarity) caught and fixed before
-trusting any number. After the fix: DER is uniformly poor, 0.53–0.88 across every meeting/stream/
-threshold combination tested, confirming (not just assuming) this table's own prediction that
-candidate B is "noticeably worse than modern embeddings." Not pursuing further tuning of B —
-
-Candidate C (VAD + NeMo TitaNet-small embeddings, CC-BY-4.0, obtained pre-converted to ONNX from
-k2-fsa/sherpa-onnx) is now implemented and scored the same way — see `research/README.md`
-"Candidate C" for the full writeup. Best DER 0.289 vs. candidate B's best of 0.53: a real,
-measured improvement, and the clear better direction of the two. Neither is close to shippable
-yet, and both share the same over-fragmentation pattern (hitting the 6-speaker cap almost
-everywhere), suggesting the online clustering policy itself is a real lever still untried,
-independent of the feature choice.
-
-Tested a post-hoc cluster-merge pass to address that — see `research/README.md` "Clustering
-policy tuning" for the full writeup, including the same collapse-to-1-cluster trap from
-candidate B's earlier bug re-applied as a caveat here (some raw DER gains are genuine, some are
-degenerate collapse, reported separately). Net: it's a genuine, low-cost improvement for
-candidate B (DER improved on every file checked even after excluding degenerate collapses), but
-a mixed bag for candidate C at the thresholds tried — helped on some files, hurt on others. The
-right clustering policy isn't independent of the feature representation; more tuning (a proper
-per-candidate threshold sweep, and jointly with similarity_threshold) is still open.)*
+*(Done 2026-09-03, see `research/README.md` for full numbers — condensed here since the decision
+this evaluation led to is what's now shipping, tracked in §9 decision 1. Candidate B (MFCC +
+online clustering) scored uniformly poor DER (0.53–0.88) after fixing a real feature-normalization
+bug found along the way. Candidate C (VAD + NeMo TitaNet-small embeddings) scored meaningfully
+better (best DER 0.289) — the clear winner, and what shipped. Both shared the same
+over-fragmentation pattern (hitting the speaker cap almost everywhere), which a tested post-hoc
+cluster-merge pass only partially fixed (helped B, mixed for C) — not adopted; this is the same
+"`Found == max_speakers`" pattern §17 later re-encountered and root-caused properly. Cross-platform
+VAD parity between the Python port and on-device Kotlin was confirmed exact (0 mismatches, 625
+frames) and re-confirmed 2026-09-05 after bumping the Python `onnxruntime` pin to match the app's
+current 1.28.0, §22.)*
 
 1. **Build a tiny offline benchmark harness in Python first**, not in the app. The user's own background makes this the natural place to prototype: implement (B), (C), and (D) against a fixed set of short labeled recordings, and compute Diarization Error Rate (DER = (false alarm + missed speech + speaker confusion) / total speech time) plus a simpler "aggregate proportion error" metric that reflects what the app actually needs (how far off is the reported 62/23/15% split from ground truth). This produces a hard accuracy number per approach before any Kotlin/ONNX porting work happens.
 2. **Use a small mix of public and self-recorded audio.** Public meeting-diarization datasets (e.g. AMI Meeting Corpus, VoxConverse) are a reasonable starting point but don't match the target scenario (a single phone mic on a table, close-talking, 2–4 people, possibly children's voices). Record and hand-label a handful of short (~5 minute) pilot sessions in the actual target settings — with the consent of everyone recorded, and delete the raw files once labeled/converted to features, consistent with the project's own privacy stance. This step matters: a model tuned on studio-quality meeting audio can fail badly on a phone mic across a kitchen table.
@@ -249,433 +225,126 @@ Resolved with the project owner on 2026-09-03 (superseding the original "open qu
    consent dialog's wording and the retention/cap numbers came directly from the owner, not
    inferred.
 
-## 10. Backlog (added 2026-09-04): automated UI testing and a design review
+## 10. UI testing, Material 3 redesign, launcher icon (2026-09-04, condensed 2026-09-05)
 
-Originally scoped as a todo-list-only backlog, per explicit owner instruction ("let's not dive
-into work right now, let's just write a good todo list for later"). The owner then asked for
-§10.2's redesign specifically ("First come up with a better UI, based on Material 3 components,
-idiomatic. Only then write tests."), which is **done** as of 2026-09-04 — see §10.2 below for what
-changed. §10.1 (automated UI testing) is genuinely next, now unblocked. Partly distilled from
-`HOW-TO-ANDROID-ONNX.md` (project root, now committed — owner-provided reference doc from a
-separate shipped Android/ONNX vision app; genuinely useful, references below are to its section
-numbers). Whoever picks this up should also just read that doc directly, not only this summary.
+Fully done; condensed here since the implementation detail is now just "read the current code."
+Partly guided by owner-provided `HOW-TO-ANDROID-ONNX.md` (project root) — read that directly for
+Android/ONNX app patterns in general, not reproduced here.
 
-### 10.1 Automated UI/instrumented testing — done 2026-09-04 (bare minimum first, then the rest same day)
-Owner's instruction: "do only the bare minimum of automated UI testing work." Done: a new
-`MainActivityUiTest` (instrumented, `app/src/androidTest/`) covers the static screen before any
-session starts — toolbar/status/FAB/privacy-note are displayed, the speaker-count stepper
-increments/decrements within its bounds, and the settings dialog opens (VAD radio group + Slider
-visible) and Cancel dismisses it. Espresso's accessibility scanner
-(`androidx.test.espresso.accessibility.AccessibilityChecks.enable()`, new `espresso-accessibility`
-dependency) is enabled for every test in the class, so a touch-target or missing-
-`contentDescription` regression — like the ones fixed by hand in Phase 5 — now fails the build
-automatically (HOW-TO-ANDROID-ONNX.md §4.6). The unedited `ExampleInstrumentedTest.kt` template
-stub was deleted as part of this pass.
+**UI testing**: `MainActivityUiTest` + `MainActivitySessionTest` (instrumented) and
+`ScreenshotLightTest`/`ScreenshotDarkTest` (Paparazzi, JVM-only, goldens under
+`app/src/test/snapshots/`, verify via `./gradlew verifyPaparazziDebug`). Espresso's accessibility
+scanner (`AccessibilityChecks.enable()`) runs on every `MainActivityUiTest` case. Found a real bug
+while adding rotation-survival coverage: `MainActivity` has no `configChanges` override, so a
+rotation fully recreates it, and `speakerCount`/`speakerNames`/the frozen session summary used to
+silently reset — fixed via `onSaveInstanceState`/`restoreInstanceState`, which is why that exists.
 
-The three items originally left for later were all picked up the same day, once the owner asked
-for the full todo list to be worked through in order:
+**Material 3 redesign**: replaced a hand-positioned settings button (which overlapped other
+content) and hand-built views throughout with idiomatic M3 components (`MaterialToolbar`,
+`CoordinatorLayout`+`AppBarLayout`, `ExtendedFloatingActionButton`, `MaterialCardView`+
+`LinearProgressIndicator`, `MaterialAlertDialogBuilder`). Owner explicitly chose to stay
+View-based rather than migrate to Compose, for lower risk and to keep Espresso as the test tool —
+revisit that choice explicitly if a Compose migration ever comes up, don't assume it's settled
+forever.
 
-1. **Real-session test — done.** `MainActivitySessionTest.startingAndStoppingARealSessionUpdatesStatusAndButton`
-   pre-grants RECORD_AUDIO (and POST_NOTIFICATIONS on API 33+) via `GrantPermissionRule`, taps
-   Start, and asserts the record button flips to "Stop" and status leaves "stopped" (asserted as
-   "not stopped" rather than a specific listening_* string, since real mic input on the
-   device/emulator determines which one it actually lands on) — genuinely exercises
-   `AudioCaptureService`, `VadSilero`, and `TitaNetEmbedder`, not a mock.
-2. **Rotation/config-change survival — done, and it found a real bug.** `MainActivity` has no
-   `android:configChanges` override, so a rotation fully recreates it — before this pass,
-   `speakerCount`, `speakerNames`, and the frozen session summary (`lastKnownDurations`) silently
-   reset to their defaults on every rotation, because none of them were persisted anywhere else
-   (the service only remembers a *running* session's durations; a stopped session's summary lived
-   only in the Activity). Fixed with `MainActivity.onSaveInstanceState`/`restoreInstanceState`.
-   `MainActivitySessionTest.rotationSurvivesTheSelectedSpeakerCount` is the regression test
-   (bumps the speaker-count stepper, calls `ActivityScenario.recreate()`, asserts the value
-   survived) — it would have failed before the fix and passes after.
-3. **Paparazzi screenshot matrix — done.** `app.cash.paparazzi` 2.0.0-alpha05 specifically:
-   2.0.0-alpha04 and lower aren't compatible with Gradle 9 (which AGP 9 requires) — see
-   [Android's own "Known issue: Paparazzi and Gradle 9" doc](https://developer.android.com/agents/skills/build-system/agp/agp-9-upgrade/references/paparazzi-gradle-9).
-   `ScreenshotLightTest`/`ScreenshotDarkTest` (`app/src/test/`) snapshot the three static XML
-   layouts (`activity_main`'s empty state, the settings dialog, the rename-speaker dialog)
-   directly rather than launching `MainActivity` itself — the Activity binds to a real Service and
-   builds speaker rows programmatically at runtime, neither of which means anything in Paparazzi's
-   headless JVM environment (no real Service, no AudioRecord); `MainActivityUiTest` already covers
-   the Activity's real wiring on-device. Goldens live under `app/src/test/snapshots/`, verified via
-   `./gradlew verifyPaparazziDebug` (JVM-only, no emulator).
+**Locale fix**: `strings.xml` used to mix English with one untranslated colloquial German string
+(`record` = "Losi los") despite no `values-de` existing. Now all-English; `app_name`
+("Laberampel") deliberately stays German — it's the product's name, not a string to translate.
 
-Verified: 14/14 instrumented tests pass on the emulator (API 36) — the above plus the pre-existing
-`VadSileroParityTest`/`PrivacyStorageAuditTest` and the new `DiarizationAccuracyTest`/
-`SpeakerProfileStoreTest` (§6, §11.2) — and the full unit test suite including `verifyPaparazziDebug`
-passes.
+**Launcher icon** (redrawn 2026-09-05 for a real bug, §21 — this describes only the still-current
+design intent): a white speech bubble holding three stacked dots in the app's own
+`speaker_1`/`speaker_2`/`speaker_3` colors, tapering largest-to-smallest — a nod to "-ampel"
+(traffic light) without literally reproducing a red/yellow/green semaphore (§9 decision 5: this
+app tracks relative proportions among several people, not one value). Proper adaptive icon
+(background/foreground/monochrome); monochrome cuts the three dots as `evenOdd` holes since a
+single system-chosen tint would otherwise make same-color dots vanish into a same-color bubble.
 
-Still open, lower value, not picked up this pass:
-4. The blanket "no error surface visible" check pattern (HOW-TO-ANDROID-ONNX.md §4.2) — not
-   directly applicable yet since this app doesn't use Snackbar/Toast for errors (the permission-
-   denial `TODO` in `MainActivity`'s `requestPermissions` callback is exactly the gap that would
-   eventually need this) — worth designing the error-surface UI and its test together rather than
-   bolting the test on after the fact.
+**One standing landmine, still unaddressed**: no ProGuard/R8 keep rules exist yet for
+`ai.onnxruntime.**`/`com.k2fsa.sherpa.onnx.**` (`app/proguard-rules.pro` is still the empty
+default). Harmless while `isMinifyEnabled = false` on release, but turning that on later will
+silently strip these classes and crash with `NoClassDefFoundError`/`UnsatisfiedLinkError` — add
+the keep rules in the same change that ever flips `isMinifyEnabled` to true.
 
-### 10.2 UI/visual design — real critical review, now implemented (done 2026-09-04)
-Explicit owner feedback (2026-09-04): the current UI isn't good, citing the settings button
-overlapping other elements as a concrete example, followed by an explicit instruction to redesign
-around **idiomatic Material 3 components** before writing any UI tests (§10.1), and to defer the
-locale question (below) until closer to the Play Store listing. Asked whether this should be a
-bigger Compose migration or stay View-based with real M3 widgets — owner chose the latter (lower
-risk, keeps Espresso as the natural next-phase test tool).
+## 11. Speaker naming and cross-session re-identification (2026-09-04, condensed 2026-09-05)
 
-What changed, all in `app/src/main/res/layout/activity_main.xml` and `MainActivity.kt`:
-- **Settings button overlap bug, fixed by removing the floating button entirely.** Settings is now
-  a `MaterialToolbar` action icon (`res/menu/menu_main.xml`, standard `setSupportActionBar` +
-  `onCreateOptionsMenu`/`onOptionsItemSelected` pattern) instead of a hand-positioned button
-  competing for the same screen region as the speaker-count row — the overlap can't recur because
-  the toolbar owns and lays out its own action-icon space.
-- **Root layout rebuilt around `CoordinatorLayout` + `AppBarLayout`**, the standard Material
-  structure for "app bar on top, scrollable content below, a floating primary action" — replacing
-  the previous flat `ConstraintLayout` with independent parent-relative constraints (the actual
-  mechanism behind the overlap bug). Content lives in a `NestedScrollView` so it doesn't clip on
-  short screens with several speaker cards.
-- **Record/stop button is now an `ExtendedFloatingActionButton`** (mic/stop icon + text, swapped
-  in `updateUiForRunningState()`) instead of a `MaterialButton` painted with a hand-drawn red oval
-  drawable (`bg_recording_button.xml`, now deleted along with the now-unused `red` color) — the FAB
-  picks up Material's theme-driven primary-container color automatically, light and dark alike.
-- **Speaker rows are `MaterialCardView` + `LinearProgressIndicator`** instead of a hand-built
-  `LinearLayout` of weighted `View`s (`bg_bar_segment.xml`, now deleted). This incidentally fixes
-  the dark-mode contrast gap flagged in the previous version of this note: the track color is now
-  resolved at runtime via `MaterialColors.getColor(view, R.attr.colorSurfaceVariant)` instead of a
-  hardcoded `#E0E0E0` picked only against a light background.
-- **Settings dialog uses `MaterialAlertDialogBuilder` and a real `Slider`** (with tick marks, a
-  themed thumb/track) instead of `AlertDialog.Builder` + a raw `SeekBar`.
-- **Speaker-count stepper uses M3 outlined icon buttons** (`Widget.Material3.Button.IconButton.Outlined`
-  with `ic_add_24`/`ic_remove_24`) instead of text-glyph (`"−"`/`"+"`) `MaterialButton`s.
-- **Typography now uses the M3 scale throughout** (`TextAppearance.Material3.*` via
-  `?attr/textAppearanceTitleMedium` in XML and `setTextAppearance(MaterialR.style....)` in code)
-  instead of raw `textSize`/`Typeface.BOLD` calls.
-- New vector icons added (`ic_mic_24`, `ic_stop_24`, `ic_add_24`, `ic_remove_24`, `ic_settings_24`);
-  `androidx.coordinatorlayout:coordinatorlayout` added as an explicit dependency (previously only
-  pulled transitively through `material`); the unused `material-v140`/`materialVersion` catalog
-  cruft flagged in the old §10.3 was removed as part of this pass.
+### 11.1 Editable speaker labels ("Speaker 1" → a real name)
+Tapping a speaker's card opens a rename dialog (`dialog_rename_speaker.xml`,
+`MainActivity.showRenameSpeakerDialog`). Names live in a plain in-memory
+`speakerNames: MutableMap<Int, String>`, session-only unless §11.2's remember flow is used —
+naming something already computed for the current session only was assessed as no bigger a
+privacy step than picking the speaker count already is.
 
-**Verified**: `assembleDebug` + `testDebugUnitTest` clean (14/14 unit tests unaffected — no pipeline
-logic touched), installed and exercised on the physical Pixel 10 Pro end-to-end with no crashes:
-launch → a live session with real multi-speaker data (cards render correctly with per-speaker
-colors and progress) → stop → frozen "Session summary" → settings dialog open/Slider/Cancel. Not
-yet covered by an automated test — that gap is exactly §10.1, next.
+### 11.2 Persisting speaker embeddings + names across sessions
+This directly touched the project's core privacy posture and needed the owner's explicit sign-off
+before any code — not just a green light to build a feature. §9 decision 6 is the scope call that
+unblocked it: *anyone's* voice may be remembered (not just the owner's), but only via an explicit
+opt-in action with a consent step, never passively.
 
-**Left open, deliberately**: whether to migrate to Jetpack Compose long-term (owner chose the
-smaller View-based M3 pass for now, per the question above) remains a valid future question if the
-UI keeps growing in complexity, but isn't revisited here. Jetpack Compose is a bigger lift and
-changes the testing story from Espresso to Compose UI testing, so re-open explicitly before
-starting §10.1's tests if that changes.
+**Design, exactly as the owner specified** (`SpeakerProfileStore.kt`):
+- **Entry point**: a fingerprint-icon button in the rename dialog ("Remember this speaker" /
+  "Forget this speaker"), deliberately not a generic Save icon — this saves a voice biometric, a
+  materially different action from saving a typed name.
+- **Consent dialog** before any save: on-device only, never sent anywhere (the app has no
+  `INTERNET` permission at all — a structural guarantee, not just a policy promise, true even in
+  airplane mode); only do this with the person's actual agreement; auto-deleted if unseen for 5
+  days, or wipeable immediately from Settings; explicit recommendation to only remember your own
+  voice, never a child's. A confirmation checkbox gates the save — no checkbox, no save.
+- **Storage**: `{id, name, embedding, preferredColor?, createdAtMs, lastSeenAtMs}` in
+  `context.noBackupFilesDir` (platform-excluded from backup, not just an XML rule) as a single
+  `EncryptedFile` (AES256-GCM under a hardware-backed Keystore `MasterKey`) — the ciphertext alone,
+  even pulled off a rooted device, isn't decryptable without also compromising the device's secure
+  hardware.
+- **Retention**: capped at `MAX_PROFILES = 8` ("enough for a friends group" — a larger cap is
+  explicitly left for a not-yet-built commercial tier), swept once per launch for anything unseen
+  in 5 days. `AudioCaptureService` seeds `OnlineClusterer` from stored profiles at session start
+  (most-recently-seen first, so a cap-truncation drops the least-recently-seen), and calls
+  `markSeen` for any seeded slot that gets real speech, resetting its 5-day clock.
+- **Settings**: a "Remembered speakers" count + a "Wipe remembered speakers" control.
+- **Privacy guarantee, rewritten not relaxed**: no *audio* is ever persisted, full stop; a
+  speaker's voice embedding is persisted only through this one explicit, consent-gated path — see
+  `CLAUDE.md` for the exact current wording. `PrivacyStorageAuditTest` is unchanged and still
+  valid: the ordinary pipeline never calls `SpeakerProfileStore`, so "no new files" still holds
+  for any session that doesn't explicitly remember someone.
 
-**Locale inconsistency — fixed 2026-09-04** (originally deferred by the owner until just before the
-Play Store listing, then explicitly asked for as part of working through the full todo list): the
-default `values/strings.xml` mixed English (`"Stop"`, `"Not listening"`, `"Speakers:"`) with one
-untranslated German string (`record` = `"Losi los"`, colloquial South German/Austrian for "come
-on, let's go") — no `values-de/strings.xml` existed. Resolved as English-first, per this file's own
-prior framing of the choice: `"Losi los"` is now `"Start"` (pairs with the existing `"Stop"` for the
-same button), not a full `values-de` translation. `app_name` ("Laberampel") deliberately stays as
-the one intentional German word — it's the product's own name, not a UI string to translate.
-`ScreenshotLightTest`/`ScreenshotDarkTest` (§10.1) now also catch a future regression here, since
-the record button's text is part of what they snapshot. HOW-TO-ANDROID-ONNX.md §4.5 still flags a
-cheap pure-JVM test worth adding if `values-de` (or any other locale) is ever actually added: parse
-`strings.xml` files directly and diff key sets/values between the default and each override,
-catching drift automatically — not needed yet since there's still only one locale.
+**A real bug found via the owner's own on-device check, fixed same day**: after "Wipe remembered
+speakers," a previously-remembered speaker's *name* kept showing — the wipe itself worked, but
+`MainActivity`'s own bookkeeping (`speakerProfileIdsBySlot`, `speakerNames`) wasn't cleared
+alongside it, so nothing visibly changed. Fixed in both the Settings-wipe and per-speaker-forget
+paths. Worth remembering as a pattern: clearing a backing store isn't enough if the UI layer keeps
+its own derived state that doesn't get told about it.
 
-### 10.3 App launcher icon — designed and implemented (done 2026-09-04)
-The app still had the unedited Android Studio template icon (green background, grid lines,
-Android robot silhouette) — replaced with a real design, per owner request.
+## 12. AGP/Kotlin/Gradle version bump + APK size mitigation (done 2026-09-04, condensed 2026-09-05)
 
-**Concept**: a white speech bubble (for "Laber-", colloquial German for chatting/blabbing) holding
-three stacked colored dots, tapering largest-to-smallest top to bottom. Reads as a nod to
-"-ampel" (traffic light — the app's namesake, and the classroom "Lärmampel" noise-light devices
-that inspired it) without literally reproducing a red/yellow/green semaphore in the icon, which
-would misrepresent what the app actually shows — consistent with the in-app decision (§9 decision
-5) that this app tracks relative speaking-time proportions among several people, not a
-single-value signal. The three dot colors are the app's own actual `speaker_1`/`speaker_2`/
-`speaker_3` colors from `colors.xml` (not arbitrary red/yellow/green), tying the icon directly to
-what's on screen; the size taper is a small wink at "who talks most."
+AGP 8.3.0→9.3.0, Kotlin 1.9.0→2.4.10, Gradle 8.4→9.7.1, compileSdk 34→37, targetSdk 34→36,
+Java/Kotlin target 1.8→21. `minSdk` unchanged (29).
 
-**Implementation**: a proper adaptive icon (`app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` +
-`ic_launcher_round.xml`) with three drawables:
-- `ic_launcher_background.xml` — solid deep indigo (`#332B5C`).
-- `ic_launcher_foreground.xml` — the bubble + tail (white) with the three colored dots drawn on
-  top.
-- `ic_launcher_monochrome.xml` (new, previously both `background`/`foreground` reused the same
-  drawable for Android 13+ themed-icon mode, which was never right — see below) — same silhouette,
-  but the three dots are cut as holes via `android:fillType="evenOdd"` instead of drawn as
-  separate colored circles: under a single system-chosen tint, same-color circles on a same-color
-  bubble would simply vanish, so they need to be negative space to stay visible as a "bubble with
-  three dots" shape.
+**Load-bearing gotchas from this bump** (see CLAUDE.md for the still-current summary of these):
+AGP 9's built-in Kotlin support rejects the old separate `org.jetbrains.kotlin.android` plugin
+outright — removed; the Kotlin version is now pinned via a `buildscript` classpath entry in the
+root `build.gradle.kts` instead, with `gradle/libs.versions.toml`'s `kotlin` entry still the
+single source of truth. Building needs a full JDK (`javac`, not just a JRE) — this machine's
+`java-17`/`java-21` were JRE-only; `java-25-openjdk-amd64` worked. The `android-vad` JitPack pin
+stayed at v2.0.6 deliberately in this same pass (v2.0.10 needing Kotlin 2.2.0+ is no longer a
+blocker now that Kotlin is 2.4.10, but re-validating VAD parity against a different upstream
+release wasn't worth bundling into an already-risky tooling bump) — upgrading it is unblocked
+whenever wanted, just not done here.
 
-**Also fixed in passing**: `mipmap-anydpi` was missing its `-v26` API-level qualifier (should be
-`mipmap-anydpi-v26` — the standard AGP-template name, and what makes the resource-selection
-system treat it as an API 26+-only override rather than applying universally). Harmless in
-practice since `minSdk` is already 29, but incorrect naming, now fixed. The legacy raster
-`ic_launcher.webp`/`ic_launcher_round.webp` fallbacks (mdpi through xxxhdpi, still the default
-green robot) were deleted rather than regenerated: with `minSdk 29`, the vector adaptive icon in
-`mipmap-anydpi-v26` always wins at runtime, so those files were 100% dead weight, not a fallback
-that could ever actually render.
+**Verified**: full build/test matrix passed, including a real live session on the physical Pixel
+10 Pro with logcat confirming both native libraries (`libonnxruntime4j_jni.so`,
+`libsherpa-onnx-jni.so`) actually loading under the new toolchain — the area with the most
+bump-related risk.
 
-**Verified**: `assembleDebug`/`assembleRelease` both clean; installed on the emulator and
-confirmed visually in the app drawer (the regular, non-monochrome variant) — reads clearly even
-at launcher size, circular mask crops the bubble's top corners as expected (normal for
-adaptive icons that use most of the canvas) without hurting legibility. **Not independently
-re-verified on the physical Pixel 10 Pro** (it wasn't connected at the time), and the monochrome/
-themed-icon variant wasn't separately checked with a live "themed icons" toggle — the `evenOdd`
-hole technique is standard and should be correct, but hasn't been eyeballed in that specific mode.
+**APK size**: `packaging.jniLibs.useLegacyPackaging = false` added (native libs uncompressed/
+`mmap`-able), dropping the debug APK from ~207MB to 172MB. The real fix for Play Store users is
+the Android App Bundle (`bundleRelease`, 88MB `.aab`): Play's Dynamic Delivery serves only the one
+ABI slice a device needs, so an `arm64-v8a` phone downloads ~39MB of native libs instead of the
+~122MB all four bundled ABIs total — confirmed via the `.aab`'s actual per-ABI entries, not
+estimated.
 
-A **512×512 PNG for the Play Store listing itself** (separate from the in-app adaptive icon,
-required at upload time) is not yet produced — needed whenever the Phase 5 "Store listing" work
-in §4 actually starts.
-
-### 10.4 Smaller items pulled from HOW-TO-ANDROID-ONNX.md, not yet applied here
-- ~~`packaging { jniLibs { useLegacyPackaging = false } }` not set~~ **done as part of §12's
-  version bump / APK-size mitigation pass.**
-- No ProGuard/R8 keep rules exist yet for `ai.onnxruntime.**` or `com.k2fsa.sherpa.onnx.**`
-  (checked `app/proguard-rules.pro` — still the empty default template). Not biting today because
-  `isMinifyEnabled = false` on the release build type, but the moment that gets turned on (likely
-  alongside the APK-size mitigation work), a release build will silently strip these classes and
-  crash with `NoClassDefFoundError`/`UnsatisfiedLinkError` — a "works in debug, breaks in release"
-  trap called out explicitly in HOW-TO-ANDROID-ONNX.md §3.4, which also has the exact keep-rule
-  block to adapt.
-- ~~`gradle/libs.versions.toml` unused `materialVersion`/`material-v140` catalog cruft~~ **fixed as
-  part of §10.2's redesign pass.**
-- Native/JNI cancellation discipline (HOW-TO-ANDROID-ONNX.md §3.5.3): `AudioCaptureService`'s
-  capture loop only checks `isActive` once per frame at the top of the `while` loop, not between
-  the VAD/embed/cluster/aggregate sub-stages within a single frame's processing. Low priority
-  (per-frame work is short and everything already releases native resources in a `finally` block
-  either way, see `stopCapture()`/the loop's own `finally`), but worth an explicit
-  `currentCoroutineContext().ensureActive()` between stages if this ever gets flakier under
-  cancellation during profiling (Phase 4's remaining battery/thermal work, §4 above).
-
-## 11. Future features (added 2026-09-04): speaker naming and cross-session re-identification
-
-Originally recorded as a backlog-only item, not built ("the owner asked for these two to be
-recorded on the backlog, not built now"). §11.1 was then explicitly asked for and implemented the
-same day — see below. §11.2 remains deliberately not built, for the reasons explained there.
-
-### 11.1 Editable speaker labels ("Speaker 1" → a real name) — done 2026-09-04
-Already anticipated in §9 decision 1 ("a planned future feature — letting users name speakers").
-Implemented as: tapping anywhere on a speaker's `MaterialCardView` row opens a
-`MaterialAlertDialogBuilder` + `TextInputLayout` rename dialog (`dialog_rename_speaker.xml`,
-`MainActivity.showRenameSpeakerDialog`), with a small pencil icon (`ic_edit_24`) next to the name
-as a visual affordance that the row is tappable. Names are held in a plain in-memory
-`speakerNames: MutableMap<Int, String>` in `MainActivity`, cleared in `clearForNewSession()`
-alongside `lastKnownDurations` — same lifetime, consistent with the existing session-only design;
-a name doesn't outlive the app being closed unless §11.2 is separately built, decided, and
-enabled. `displayNameFor(slot)` falls back to the existing "Speaker N" format when no name is
-set. Works in both the live session and the frozen "Session summary" view, since both render
-through the same `renderInto()` → `buildSpeakerRow()` path and `speakerNames` isn't cleared
-between them. A neutral "Clear name" button reverts a slot back to its default numbered label.
-Low risk, no privacy-model change, as originally assessed: naming something already computed for
-the current session only is no different in kind from picking the speaker count already is.
-
-**Verified**: builds clean (`assembleDebug`, `testDebugUnitTest`), all 5 instrumented tests
-(including the accessibility scanner) still pass on the emulator. **Not verified**: the actual
-rename-dialog interaction with real speaker cards on-device — that needs live speech to produce
-any cards to tap in the first place (the emulator has no mic, and the physical device was locked
-for the rest of this session), which neither the automated instrumented tests nor this pass's
-manual on-device checks could exercise. Worth a real check next live test session: tap a card,
-rename it, confirm the name sticks through to the session summary and "Clear name" reverts it.
-
-### 11.2 Persisting speaker embeddings + names across sessions — designed with the owner and built 2026-09-04
-Originally flagged, not built: this directly conflicted with the project's prior, unqualified
-privacy posture ("no audio, features, or embeddings may ever be written to persistent storage"),
-touched §9 decision 3 (strict no-export), and raised a real third-party-biometric/GDPR question
-(§7's "a room full of non-users, not just the app's owner"). All three needed the owner's explicit
-sign-off before any code, not just a green light to build a feature — see §9 decision 6 for the
-scope call that unblocked this (anyone's voice may be remembered, not just the owner's, but only
-ever via an explicit opt-in action with a consent step, never passively).
-
-**What got built, exactly per the owner's design:**
-
-- **Entry point**: the rename-speaker dialog (§11.1) gained a fingerprint-icon
-  `MaterialButton` (`ic_fingerprint_24.xml` — deliberately not the generic Save floppy, since this
-  saves a voice biometric, a materially different action from saving a typed name), labeled
-  "Remember this speaker" / "Forget this speaker" depending on whether that slot is already
-  remembered.
-- **Consent dialog** (`dialog_remember_speaker_consent.xml`, shown before any save): states the
-  voice is saved on-device only and never sent anywhere (the app has no `INTERNET` permission at
-  all — not just a policy promise, a structural one — so this is true even in airplane mode, and
-  the dialog says so); that this should only be done with the recorded person's actual agreement;
-  that it's deleted automatically if that person isn't detected again within 5 days, or can be
-  wiped immediately from Settings; and an explicit recommendation to only remember your own voice
-  and never a child's. A checkbox ("I confirm \[name\] has agreed to be remembered on this
-  device") gates the positive button — no checkbox, no save.
-- **Storage** (`SpeakerProfileStore.kt`): `{id, name, embedding, createdAtMs, lastSeenAtMs}`
-  records, in `context.noBackupFilesDir` (excluded from `adb backup`/Auto Backup by the platform
-  itself, not just an XML rule) as a single `EncryptedFile` (AES256-GCM under a Keystore
-  `MasterKey`, hardware-backed on this app's 2023+ device-tier floor) — satisfies the owner's
-  "hard to extract with standard tools, no root" requirement: the ciphertext alone, even pulled
-  off a rooted device, isn't decryptable without also compromising the device's secure hardware.
-  `androidx.security:security-crypto` marks `MasterKey`/`EncryptedFile` `@Deprecated` as of 1.1.0
-  (Google stopped actively maintaining the wrapper) without a like-for-like replacement artifact;
-  kept anyway since it's still cryptographically sound and not removed — see the code comment for
-  when to revisit.
-- **Retention**: capped at `SpeakerProfileStore.MAX_PROFILES = 8` ("enough to accommodate a
-  friends group," per the owner — a larger cap is explicitly left for a not-yet-built commercial
-  tier, no tiering infrastructure added now) and swept once per app launch
-  (`MainActivity.onCreate` → `sweepExpired()`) for anything not seen in `RETENTION_MS` (5 days),
-  so a profile survives consecutive daily use (a classroom, a family dinner table) but doesn't
-  linger forever unused. `AudioCaptureService` seeds `OnlineClusterer` from stored profiles at
-  session start (`OnlineClusterer.seed`/`currentCentroids`, most-recently-seen first so a
-  truncation — more stored profiles than the session's speaker cap — drops the *least*-recently-
-  seen ones) and calls `markSeen` for any seeded slot that actually got real speech, resetting that
-  profile's 5-day clock.
-- **Settings**: a "Remembered speakers" section (count + `MAX_PROFILES`) and a "Wipe remembered
-  speakers" button (confirmation dialog, then unconditional immediate delete) — `dialog_settings.xml`.
-- **Privacy guarantee, rewritten not relaxed**: `CLAUDE.md`/§5 now say no *audio* is ever
-  persisted, full stop, and a speaker's voice embedding is persisted *only* through this one
-  explicit, consent-gated path — see `CLAUDE.md` for the exact current wording.
-  `PrivacyStorageAuditTest` is unchanged and still valid exactly as originally scoped: it only
-  exercises the ordinary VAD→embedding→clustering→aggregation pipeline, which never calls
-  `SpeakerProfileStore` on its own, so "no new files" still holds for every session that doesn't
-  explicitly remember someone. `SpeakerProfileStoreTest` (new, instrumented) is the positive-path
-  test for the one deliberate exception: saving writes exactly one file, under the right directory,
-  and the raw bytes don't contain the plaintext name; plus cap enforcement, retention sweeping, and
-  wipe.
-
-**Not verified this pass**: the actual on-device remember/forget tap-through with a live speaker
-row — same limitation §11.1 already noted (the emulator has no mic, so no live rows ever appear
-there to tap), not newly introduced by this feature. Worth checking in the next real live session
-alongside §11.1's own still-open manual check.
-
-**Real bug found via that exact on-device check, fixed same day**: the owner tried the physical-
-device build and reported that after "Wipe remembered speakers" (Settings), a previously-
-remembered speaker's *name* was still showing — "looks like wiping didn't work, which gives a bad
-impression." The wipe itself was working correctly (`profileStore.wipeAll()` really did delete the
-encrypted file); the bug was that `MainActivity`'s own bookkeeping never reflected it:
-`speakerProfileIdsBySlot` (which slot is remembered, drives the fingerprint button's Remember/
-Forget label) wasn't cleared by the Settings wipe, and neither the Settings wipe nor the
-per-speaker "Forget this speaker" action ever cleared the typed display name (`speakerNames`) that
-had been attached to that slot — so a forgotten/wiped speaker's name kept showing with nothing
-visibly different, exactly the "did this actually do anything?" impression the owner flagged.
-Fixed in both places: Settings' wipe handler now also clears `speakerNames` for every slot that
-was in `speakerProfileIdsBySlot` (then clears that map) and re-renders the visible list;
-`showRenameSpeakerDialog`'s Forget-confirm handler now also clears that one slot's name (map entry
-*and* the still-open dialog's text field, so its own "Save" button can't silently re-commit the
-just-cleared name) and re-renders. A forgotten/wiped speaker's card now reverts to the generic
-"Speaker N" label, matching what "forget"/"wipe" should visibly mean. Verified: `assembleDebug`,
-`testDebugUnitTest`, and all 14 instrumented tests still pass; the interactive remember → wipe →
-"name reverts" sequence itself still needs the live-mic on-device check noted above, same as the
-rest of §11.1/§11.2's interactive flows.
-
-## 12. AGP/Kotlin/Gradle version bump + APK size mitigation (done 2026-09-04)
-
-The Phase 0 deferral above is resolved. Versions confirmed against primary sources (Android
-Developers' own release notes, JetBrains' own GitHub releases, Gradle's own release notes) at the
-time of the bump, not copied blind from any secondary reference:
-
-| Component | Before | After |
-|---|---|---|
-| AGP | 8.3.0 | **9.3.0** |
-| Kotlin | 1.9.0 | **2.4.10** |
-| Gradle wrapper | 8.4 | **9.7.1** |
-| compileSdk | 34 | **37** |
-| targetSdk | 34 | **36** |
-| minSdk | 29 | **29 (unchanged — out of scope for this bump, a separate product decision)** |
-| Java/Kotlin target | 1.8 | **21** |
-
-### What broke, and what actually fixed it
-- **AGP 9 has built-in Kotlin support and no longer accepts the separate
-  `org.jetbrains.kotlin.android` plugin at all** — applying it now fails the build outright with
-  an explicit error naming the fix. Removed the plugin from `app/build.gradle.kts` and its
-  `settings.gradle.kts`/root `build.gradle.kts` counterpart entirely; pinned the Kotlin *version*
-  (still 2.4.10, since built-in Kotlin otherwise defaults to bundled KGP 2.2.10) via a
-  `buildscript { dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:...") } }`
-  block in the root `build.gradle.kts` instead — `gradle/libs.versions.toml`'s `kotlin` entry
-  stays the single source of truth for the version even though the plugin itself is gone.
-- The old `android { kotlinOptions { jvmTarget = "1.8" } }` block doesn't exist in the built-in-
-  Kotlin world either. Rather than chase the new (and, in two different official-doc fetches
-  during this work, inconsistently described) `kotlin { ... }` DSL, removed it entirely: with
-  built-in Kotlin, `jvmTarget` defaults from `android.compileOptions.targetCompatibility`, which
-  is already set to 21 — simpler and one fewer thing to keep in sync.
-- **This machine's `java-17-openjdk-amd64` and `java-21-openjdk-amd64` installations are
-  JRE-only** (no `javac` — confirmed via direct `ls`/`-version` checks), which newer Gradle
-  validates eagerly enough to fail task configuration outright (`does not provide the required
-  capabilities: [JAVA_COMPILER]`), where old Gradle 8.4 tolerated it. Built with
-  `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64` instead (confirmed a full JDK) — compiles cleanly
-  targeting bytecode level 21 as configured; running the build on a newer JDK than the app targets
-  is normal and expected.
-- Deleted an unused `import org.jetbrains.kotlin.gradle.internal.Kapt3GradleSubplugin.Companion.isKaptVerbose`
-  leftover from the original template (this project never uses kapt) — a stale reference into an
-  explicitly *internal* Kotlin Gradle Plugin API, exactly the kind of thing that silently breaks
-  across a major version bump; removing it preemptively rather than waiting to find out.
-- **Not touched**: the JitPack `android-vad` pin at v2.0.6 (not the newer v2.0.10) stays as-is.
-  The *original* reason for that pin — v2.0.10 was compiled with Kotlin 2.2.0, incompatible with
-  this project's then-Kotlin-1.9.0 compiler — no longer applies now that Kotlin is 2.4.10 (newer
-  than 2.2.0). Deliberately not revisited in the same pass as this already-risky tooling bump, to
-  avoid re-validating VAD behavior parity (`VadSileroParityTest`) against a different upstream
-  release at the same time as everything else changed. Upgrading it is now unblocked whenever
-  wanted, just not bundled into this change.
-- The vendored sherpa-onnx Kotlin source files (`Speaker.kt`, `SpeakerEmbeddingExtractorConfig.kt`,
-  `OnlineStream.kt`) compiled without any changes needed under Kotlin 2.4.10.
-
-### Verified
-`assembleDebug`, `assembleRelease`, `testDebugUnitTest`, `assembleDebugAndroidTest`, and
-`bundleRelease` all succeed. 14/14 unit tests pass. All 5 instrumented tests
-(`MainActivityUiTest`, `VadSileroParityTest`, `PrivacyStorageAuditTest`) pass on the emulator —
-this specifically exercises the real ONNX Runtime/sherpa-onnx native library loading path under
-the new toolchain, the area with the most bump-related risk. The icon and settings dialog were
-also re-confirmed on the physical Pixel 10 Pro on this same build (see §10.3's verification note).
-**Also confirmed the same day, once the phone was in hand again**: a full live capture session on
-the physical device itself — tapped Start, `dumpsys activity services` showed
-`startForegroundCount=1` (the foreground service actually started, not just bound), and logcat
-showed both `libonnxruntime4j_jni.so` and `libsherpa-onnx-jni.so` loading successfully with
-`SpeakerEmbeddingExtractor_newFromAsset` initializing the TitaNet model config — the real,
-complete native-library path exercised end-to-end, not just via the emulator's instrumented
-tests. No crash after running; tapped Stop and the service count went back to 0 cleanly.
-
-### APK size mitigation — the real numbers
-Two independent, concrete improvements, not just "should be smaller":
-1. **`packaging { jniLibs { useLegacyPackaging = false } }`** added (the HOW-TO-ANDROID-ONNX.md §2
-   item flagged in the old §10.4/now-renumbered backlog) — native libraries now stored uncompressed
-   and page-aligned in the APK so the OS can `mmap` them directly instead of extracting them to
-   disk on first install.
-2. **Debug APK dropped from ~207MB to 172MB** (`du -h app/build/outputs/apk/debug/app-debug.apk`)
-   from the packaging change plus AGP 9's own packaging improvements — before any deliberate
-   splitting.
-3. **The real fix for Play Store users specifically is the Android App Bundle**, which this app
-   can now produce (`./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`,
-   88MB). Inspecting the `.aab`'s actual internal per-ABI native-library entries directly
-   (`unzip -l`) rather than estimating: the four bundled ABIs' native libraries alone total
-   ~122MB (`arm64-v8a` 39.0MB + `armeabi-v7a` 26.8MB + `x86` 17.8MB + `x86_64` 44.6MB), but Google
-   Play's Dynamic Delivery serves only the one ABI slice a real device needs — an `arm64-v8a`
-   phone (the overwhelming majority of real Android hardware today) downloads roughly **39MB of
-   native libraries instead of ~122MB**, a ~3x reduction, without any manual `splits{}}` Gradle
-   config — App Bundles handle this automatically once uploaded to Play. (Side confirmation while
-   inspecting this: the `.aab`'s `x86` split genuinely has no `libsherpa-onnx-jni.so` entry,
-   matching the documented, deliberate exclusion of that one ABI from the sherpa-onnx vendoring —
-   see `app/THIRD_PARTY_PROVENANCE.md`.)
-4. **Not done**: an actual per-device split APK was not generated to measure a fully realistic
-   total download size (base + one ABI split + resources) — the standalone `bundletool` CLI jar
-   wasn't available in a runnable form in this environment (only AGP's internal, non-executable
-   Maven artifact copies were cached locally) and installing one wasn't worth the time for this
-   pass. The native-library math above is the dominant cost and a solid proxy, but not the exact
-   final number a Play Store listing would show.
-
-### New, unrelated finding surfaced while re-verifying on-device: 16KB page-size non-compliance
-While confirming the app icon on the physical Pixel 10 Pro (2026-09-04), a real system
-"Android App Compatibility" warning appeared naming exactly the vendored native libraries as
-**not compatible with 16KB memory page size devices**:
-```
-lib/arm64-v8a/libsherpa-onnx-jni.so : Unbekannter Fehler
-lib/arm64-v8a/libonnxruntime.so : LOAD-Segment stimmt nicht überein
-lib/arm64-v8a/libonnxruntime4j_jni.so : LOAD-Segment stimmt nicht überein
-```
-This is a real, current Google Play requirement (16KB page-size support became mandatory for new
-app submissions/updates targeting recent API levels in late 2025) and a genuinely serious risk
-for this app's stated goal of public Play Store distribution (§9 decision 4) — not a cosmetic
-warning. `useLegacyPackaging = false` (above) makes *this app's own* packaging 16KB-aligned, but
-does **not** fix the underlying problem: the vendored prebuilt `.so` files themselves
-(`onnxruntime-android`'s Java dependency, and the separately-vendored sherpa-onnx static-link
-release, see `app/THIRD_PARTY_PROVENANCE.md`) were compiled upstream with an older NDK that
-doesn't 16KB-align their ELF LOAD segments. Fixing this needs either: newer upstream releases of
-`onnxruntime-android` and sherpa-onnx's Android build that are themselves 16KB-aligned (check
-their release notes/issue trackers first — likely the lowest-effort real fix, if available), or a
-local rebuild of both from source with a current NDK (much higher effort, especially for
-sherpa-onnx's static-link variant this project already had to work around a packaging bug in
-once, see the "libonnxruntime.so native library collision" note in earlier project history).
-**Not fixed in this pass** — recorded here as a newly-discovered, concrete blocker for actual Play
-Store submission, separate from (and more urgent than) the general APK-size work above.
+**Surfaced a genuinely serious, separate finding while re-verifying on-device**: a real "Android
+App Compatibility" warning naming the vendored native libraries as **not 16KB-page-size
+compatible** — a real, current Play Store submission requirement. Not fixed in this section; see
+§13 for the fix (`onnxruntime-android` bumped to 1.28.0, chosen empirically).
 
 ## 13. 16KB page-size compatibility — fixed (2026-09-04)
 
@@ -824,91 +493,36 @@ session can or should do on someone's behalf), and everything inside Play Consol
 actual listing submission, the tester list for Closed testing, content-rating questionnaire,
 final data-safety-form submission).
 
-## 15. Pre-publication audit and licensing (2026-09-04)
+## 15. Pre-publication audit and licensing (2026-09-04, condensed 2026-09-05)
 
-Prompted by a concrete near-term goal, sharing the APK with friends via a public repository
-(easier than Play Console for a fast first cut) — which meant the repo audit and licensing
-questions §14.2 deferred to "before actually going public" needed answering now, not later.
+Full commit history audited for secrets (clean) before sharing the APK via a public repo.
+Vendored-binary licensing (TitaNet, AMI fixture, Silero VAD, sherpa-onnx, ONNX Runtime) already
+compatible with redistribution and documented (`app/THIRD_PARTY_PROVENANCE.md`,
+`research/models/PROVENANCE*.md`) — two real gaps found and fixed: CI never called
+`fetch_vendored_deps.sh` (a fresh checkout would silently build without embedding extraction), and
+the AMI fixture's CC BY 4.0 attribution wasn't next to the binary itself.
 
-**Repo audit**: full history (32 commits) scanned for secrets/credentials — clean. Licensing on
-every vendored binary (TitaNet, AMI corpus test fixture, Silero VAD model, sherpa-onnx, ONNX
-Runtime) already checked out compatible with public/commercial redistribution, with proper
-attribution already documented (`app/THIRD_PARTY_PROVENANCE.md`, `research/models/PROVENANCE*.md`,
-`research/data/ami/PROVENANCE.md`) — this project's existing "don't commit large binaries, commit
-provenance + checksums + fetch scripts instead" discipline (already in place before this pass)
-meant there was nothing risky sitting in git to begin with. Two real gaps found and fixed:
-`android-ci.yml` never called `app/scripts/fetch_vendored_deps.sh`, so a fresh CI checkout would
-silently produce a build lacking embedding extraction; and the AMI-derived test fixture's CC BY
-4.0 attribution only lived as an indirect doc pointer, not next to the binary itself — now has its
-own `diarization_accuracy_fixture_ATTRIBUTION.md` beside it.
-
-**License: MIT (owner's choice, 2026-09-04)**. `LICENSE` (repo root) covers Laberampel's own
-source; vendored third-party components keep their own original licenses (unchanged, already
-documented) — the MIT choice doesn't relicense anything not already owned by this project.
-
-**In-app "Open source licenses" screen (owner's choice, 2026-09-04)**: several of the vendored
-components' licenses (Apache-2.0 in particular) expect attribution notices to travel with
-*distributed copies* of the software, not just be discoverable in the source repo — a real gap for
-an app that's about to actually be handed to people, not just published as source. Added
-`OpenSourceLicensesActivity`, reached via Settings → "Open source licenses", displaying
-`app/src/main/assets/open_source_notices.txt` (per-component copyright/source lines grouped by
-license, followed by the verbatim full text of each license actually used — MIT and Apache-2.0 in
-full, CC BY 4.0 linked rather than reproduced, per that license's own convention). The Apache-2.0
-text was fetched directly from `www.apache.org/licenses/LICENSE-2.0.txt` rather than reproduced
-from memory, specifically to avoid subtle inaccuracies in a legal document. Deliberately excludes
-the AMI Corpus test fixture and Paparazzi: neither ships in this app's own APK (AMI audio is
-androidTest-only; Paparazzi is a JVM test-only dependency), so neither belongs on a notices screen
-shown to people running the actual app — a notices screen should list what's actually distributed,
-not everything the repository happens to touch.
-
-Found and fixed one on-device rendering bug while verifying this screen: without matching
-`MainActivity`'s `enableEdgeToEdge()` + window-insets-padding pattern, the new Activity's toolbar
-rendered underneath (not below) the status bar on targetSdk 36 (which forces edge-to-edge) — and
-separately, calling `setSupportActionBar()` silently overrode the toolbar's own XML title with the
-app's default label ("Laberampel" instead of "Open source licenses") until set explicitly in code
-after the call. Both confirmed fixed via real on-device screenshots (emulator, API 36), not just
-code review.
-
-**Verified**: `assembleDebug`, `testDebugUnitTest` (25/25, including `verifyPaparazziDebug`), and
-all 14 instrumented tests pass. Real on-device check: Settings → "Open source licenses" opens,
-renders correctly (correct title, no status-bar overlap), and the system back button returns
-cleanly to `MainActivity`.
-
-**Still not done**: actually making the repository public, or pushing anywhere — that's a real
-publish action, held for the owner's explicit go-ahead, separate from this audit/prep pass.
+**Owner's choices**: **MIT** license for Laberampel's own source (vendored components keep their
+own licenses, unchanged); an in-app **"Open source licenses" screen**
+(`OpenSourceLicensesActivity`, Settings → "Open source licenses", content from
+`app/src/main/assets/open_source_notices.txt`) since Apache-2.0 in particular expects attribution
+to travel with *distributed* copies, not just live in the source repo. Deliberately excludes
+androidTest-only/test-only dependencies (AMI fixture, Paparazzi) that never ship in the actual
+APK. Found and fixed a real edge-to-edge/toolbar-title rendering bug on this new screen while
+verifying it on-device.
 
 ## 16. Repository made public, first alpha release (2026-09-04)
 
-The owner created `https://github.com/konradvoelkel/laberampel` and gave the go-ahead to push.
-**Correction, same session**: initially assumed public because `git ls-remote` succeeded — that
-was misleading, since it used the locally-authenticated `gh`/git credentials transparently rather
-than proving anonymous access. Checked properly via `gh api repos/.../laberampel --jq '.private'`:
-the repo is actually **private**. Asked the owner explicitly whether to flip it public now that
-this was caught — owner chose to **keep it private for now**. So: pushed and released, but not
-actually visible to friends yet without the owner either adding them as collaborators or later
-choosing to make the repo public themselves (or asking this session to).
-Local history pushed to `origin main`; GitHub had already auto-created one commit (a template MIT
-`LICENSE`, from the repo-creation flow) — merged with `--allow-unrelated-histories` rather than
-force-pushed over, keeping our own `LICENSE` (correct name spelling, the third-party-notices
-paragraph) as the resolution rather than discarding either side blindly.
+Pushed to `https://github.com/konradvoelkel/laberampel` and released `v0.1.0-alpha` (debug-signed
+APK, no release keystore needed). **Correction worth remembering**: initially assumed the repo was
+public because `git ls-remote` succeeded — that's misleading, since it silently used
+locally-authenticated credentials. `gh api .../laberampel --jq '.private'` is the actual check;
+confirmed private, and the owner chose to keep it that way for now.
 
-**First real CI run ever (the workflow existed since Phase 0 but had no remote to trigger on until
-now) found two genuine, previously-latent bugs**, fixed same day:
-- `sdkmanager` isn't on `PATH` by default on the `ubuntu-latest` runner image on its own — needed
-  `android-actions/setup-android@v3` to set up `cmdline-tools`/`ANDROID_HOME` properly instead of
-  assuming a preinstalled path.
-- `platforms;android-37` isn't a real `sdkmanager` package name for compileSdk 37 — the actual
-  package is `platforms;android-37.0` (confirmed against a local SDK install listing). Easy to
-  miss locally since Android Studio/AGP resolve the platform directory by API level regardless of
-  this CLI naming quirk, so the wrong package name only surfaced once `sdkmanager` was actually
-  invoked directly, which nothing had done end-to-end before this pass.
-
-**First alpha release published**: `v0.1.0-alpha`, a debug-signed APK (Play Store signing/keystore
-work is unrelated and still not started — a debug build needs no release keystore), with release
-notes covering what's in the build, install steps, and known alpha-stage limits. Not signed for
-Play distribution; friends sideload it directly, matching the actual stated goal (fast sharing,
-not a Play Console submission) rather than blocking on the still-outstanding keystore/Play Console
-items in §14.2.
+This produced the project's first real CI run ever (the workflow existed since Phase 0 but had no
+remote to trigger on before), which found and fixed two genuine bugs in `android-ci.yml`:
+`sdkmanager` isn't on `PATH` by default on `ubuntu-latest` (needed `android-actions/setup-android@v3`),
+and the correct package name for compileSdk 37 is `platforms;android-37.0`, not `platforms;android-37`.
 
 ## 17. Real usage feedback: phantom speakers, and a disproven hypothesis (2026-09-04)
 
@@ -1217,7 +831,7 @@ live on-device check with the Android 13+ "themed icons" toggle actually enabled
 emulator or the physical Pixel 10 Pro -- worth doing together with the other still-open on-device
 checks (§19's knob/color picker, §11.2's remember/forget tap-through).
 
-## 22. Testing-data calibration plan -- prepared, not run (2026-09-05)
+## 22. Testing-data calibration plan -- prepared, then run (2026-09-05)
 
 Owner's observation: the project needs more/better test data to calibrate its "magic numbers"
 (`similarity_threshold=0.4`, `MIN_SEGMENT_S=0.3`) with real evidence rather than a single small
@@ -1258,9 +872,37 @@ for.
    clustering pipeline the existing instrumented tests already exercise, asserting the two voices
    land in *different* slots at whatever threshold the sweep above ends up recommending.
 
-Nothing above was executed. Running step 1 (network + disk cost) and step 3 (needs real people)
-both need the owner's own go-ahead; step 2 can be run any time against the current pilot without
-that, whenever picking this back up.
+Nothing above was executed at prep time. Running step 1 (network + disk cost) and step 3 (needs
+real people) both need the owner's own go-ahead; step 2 can be run any time against the current
+pilot without that.
+
+**Then actually run, same day, at the owner's explicit go-ahead**: step 1 pulled the 6 additional
+meetings (9 total, 674MB), and step 2's sweep ran against all of them (`similarity_threshold` from
+0.3 to 0.6, `MIN_SEGMENT_S` held at 0.3, `max_speakers=8` uncapped) -- 126 (threshold × meeting ×
+stream) runs total. Along the way, the Python `onnxruntime` pin was bumped from a stale 1.16.3 to
+the app's actual current 1.28.0 (owner's explicit preference: exact match with the app over an old
+pin chosen for unrelated reasons), with VAD parity re-confirmed exact (625/625 frames, 0
+mismatches) before trusting any result built on top of it.
+
+**Result — a genuinely useful negative finding, not the calibration curve originally hoped for**:
+every single one of the 126 runs found *exactly* 8 speakers (`avg found speakers` = 8.0 at every
+threshold, no variance at all) and *exactly* 4 excess clusters, with aggregate DER essentially flat
+across the whole 0.3–0.6 range (0.412–0.425, a spread of only 0.013 — noise, not a trend). See
+`research/results/clustering_threshold_sweep.csv`/`_summary.md` for the full table.
+
+**What this means**: on this dataset, the clustering threshold has essentially *no* measurable
+effect on aggregate DER or fragmentation across this whole range -- the speaker cap (8) is hit
+*every time*, at *every* threshold tested, confirming (now at 3x the meetings and across 7
+threshold values, not just anecdotally) the exact "`Found == max_speakers`" pattern §17's
+prior research and disproven MIN_SEGMENT_S hypothesis already pointed at. It also means this sweep
+cannot recommend a "better" `similarity_threshold` than 0.4 from this data -- the aggregate number
+is simply insensitive to it in this range, on this data. Two things follow: (1) this is independent
+validation, from a completely different empirical angle, that §25's same-day slot-eviction fix
+was the right lever -- a structural "the cap is always maxed out" problem that no threshold value
+in this range fixes, matching exactly what eviction targets; (2) the owner's own specific
+similar-voice conflation case still isn't something AMI's meetings are sensitive to in aggregate --
+confirms step 3's original reasoning that diagnosing *that* specific problem needs new fixture
+recordings of the actual kind of confusable voice pair involved, not more of this kind of data.
 
 ## 23. Open question, not a decision: a bespoke small speaker-embedding model (2026-09-05)
 
@@ -1336,3 +978,90 @@ Conclusion: coverage for what shipped in §19/§20 is now proportionate to what'
 practical to automate in this environment -- the remaining gaps are real-device/real-voice
 interaction checks already tracked in `STATUS.md`, not missing automated coverage that could
 reasonably have been added here.
+
+## 25. Noise no longer permanently occupies a speaker slot (2026-09-05)
+
+Owner's own on-device use surfaced a real bug: when a noise/echo blip gets mistaken for a new
+speaker, `OnlineClusterer` creates a new cluster for it -- and that cluster occupied its slot for
+the rest of the session, permanently, even though §17's fix already hides it from the UI once it's
+clear nothing real is happening there. In a session capped at 3 speakers, a noise blip claiming
+slot 2 meant a real fourth person's voice got silently folded into someone else's slot forever,
+because the noise got there first.
+
+**Fix**: `OnlineClusterer.assign(embedding, evictableSlot: Int? = null)` -- when every slot is
+full and nothing matches well enough (the exact overflow case that used to unconditionally fold
+into the nearest existing slot), an `evictableSlot`, if given, is reclaimed for the new voice
+instead: its centroid is replaced outright (not averaged in), same as if it were a fresh cluster.
+`OnlineClusterer` itself stays agnostic about *why* a slot is evictable -- it only needs to know
+*that* it may overwrite a given index. `AudioCaptureService.findEvictableSlot` (a pure function of
+its inputs, deliberately extracted for unit testing without a running service) makes that call:
+the slot with the least accumulated duration among `0 until maxSpeakers`, excluding any slot
+seeded from a remembered profile (DEVELOPMENT_PLAN.md §11.2 -- that person just hasn't spoken yet
+this session, not noise), and only if that duration is still below
+`EVICTABLE_SLOT_DURATION_MS` (2000ms).
+
+That threshold is deliberately the *same* value as `MainActivity.MIN_DISPLAYED_DURATION_MS` (which
+now references this constant directly rather than a separate literal), not a coincidence: a slot
+below this threshold was never shown as a row in the UI (§17), so it could never have been
+tapped/renamed either -- reclaiming it can't silently overwrite a name or color someone actually
+set. `SpeakerTimeAggregator.resetSlot` clears the evicted slot's tiny leftover duration so the new
+speaker's total doesn't start inflated by whatever the noise had already accumulated.
+
+**Verified**: `OnlineClustererTest` (2 new cases -- reclaiming actually replaces the centroid
+rather than folding/averaging, and `evictableSlot` is correctly ignored whenever there's room or a
+real match), `SpeakerTimeAggregatorTest` (2 new cases for `resetSlot`), and a new
+`AudioCaptureServiceFindEvictableSlotTest` (5 cases covering the pure slot-selection logic in
+isolation: picks the least-duration eligible slot, treats a never-touched slot as duration zero,
+returns null when nothing's evictable, and never picks a seeded/remembered slot even if it has no
+duration yet). 41/41 unit tests pass; `assembleDebug`/`assembleRelease` both succeed. **Not yet
+verified**: the actual fix in a real multi-person session where a genuine noise-then-real-speaker
+sequence occurs -- same "needs a real device and real distinct voices" limitation as §19's/§11's
+still-open interaction checks, not newly introduced here. The underlying mechanism is unit-tested
+thoroughly; the end-to-end "does this actually feel right in a real noisy room" question is still
+open.
+
+## 26. Reviewed two of the owner's own old student theses for relevant prior art (2026-09-05)
+
+At the owner's request, reviewed two HHU bachelor theses (the owner was a reviewer on both, not an
+author) for anything relevant to Laberampel. One had nothing worth recording (a 2023 offline
+Python GMM+MFCC+hierarchical-clustering speaker-recognition thesis, evaluated only by eyeballing
+plots against ground truth, no DER ever computed, no on-device angle -- essentially candidate B
+from this project's own §3.2, already independently confirmed worse than embeddings). The other,
+*"On-Device Speaker Diarization in Android"* (Khawam, 2025) -- a genuine sibling attempt at this
+exact problem (Android + ONNX Runtime + pyannote) that ultimately couldn't get the full pipeline
+running -- had three things worth keeping, per the owner's explicit picks:
+
+**Pyannote's `speaker-diarization-3.1` pipeline's own published benchmark averages ~15.9% DER**
+across AMI/DIHARD3/REPERE/VoxConverse/AISHELL-4 (Bredin, cited in that thesis; the thesis authors
+never got the pipeline running on Android themselves, so this is Bredin's number, not theirs).
+Meaningfully better than Laberampel's own measured best DER of 0.289 (28.9%, candidate C on the
+original 3-meeting pilot, §3.2) -- real headroom exists in principle, relevant context for §23's
+open discussion on whether a different/better model is worth pursuing. Not evidence that getting
+*there* on-device is easy, though: see the next point.
+
+**A concrete, documented dead end worth not re-discovering the hard way**: they tried exporting
+pyannote's underlying model via `torch.jit.script()` to PyTorch Mobile and hit `RuntimeError:
+PyanNet is not attached to a 'Trainer'` -- pyannote's model classes are tied to PyTorch Lightning's
+Trainer lifecycle in a way TorchScript's tracing can't resolve. They also note PyTorch Mobile
+itself is no longer actively maintained (ExecuTorch is the intended successor, still beta as of
+their writing). Takeaway: a PyTorch-Lightning-based model needs either its own from-scratch
+reimplementation of the inference path (which is what they did successfully for just the
+segmentation sub-model, exporting *that* specific `nn.Module` to ONNX directly rather than
+scripting the whole Lightning-wrapped pipeline) or a different export strategy entirely --
+`torch.jit.script()` on a Lightning-attached model is a known non-starter, not something to
+re-attempt naively if a future session considers pulling in a pyannote-family model.
+
+**Confirmed Laberampel's own `sherpa-onnx`-based model loading already sidesteps a real pain point
+this thesis hit.** They used the raw `ai.onnxruntime` Java API directly, which only accepts a file
+path (not an `InputStream`), forcing them to manually copy their ONNX model out of `assets/` into
+internal storage before loading it (`copyFile()`, their appendix .2) -- extra boilerplate and one
+more thing that can go wrong. `TitaNetEmbedder.kt` passes `context.assets` (the `AssetManager`
+itself) straight into sherpa-onnx's `SpeakerEmbeddingExtractor` constructor, which handles asset
+loading natively on sherpa-onnx's own side -- no copy-to-storage step needed here. Not new work,
+just confirms the choice of sherpa-onnx's higher-level Kotlin bindings over the raw ONNX Runtime
+Java API was already the right call for this specific pain point.
+
+A fourth item (their app persists recorded audio to a WAV file on disk before processing, the
+opposite of Laberampel's core privacy guarantee) was surfaced but the owner chose not to record it
+-- noted here only so a future session doesn't wonder why it's absent despite being mentioned in
+this session's own summary to the owner.

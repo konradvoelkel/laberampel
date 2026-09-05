@@ -1,10 +1,11 @@
-# Pinned to match what actually runs on-device (see models/PROVENANCE.md):
-# com.microsoft.onnxruntime:onnxruntime-android:1.16.3, pulled in transitively by
-# com.github.gkonovalov.android-vad:silero:2.0.6 (the version this project's app depends on).
-#
-# onnxruntime 1.16.3 has no Python 3.12 wheel; use Python 3.11 or 3.10 for this environment.
-onnxruntime==1.16.3
-numpy<2  # onnxruntime 1.16.3's wheel predates numpy 2.0's C-API break; numpy>=2 segfaults on session.run
+# Pinned to match what actually runs on-device: com.microsoft.onnxruntime:onnxruntime-android
+# is explicitly pinned to 1.28.0 in app/build.gradle.kts (DEVELOPMENT_PLAN.md §13 -- chosen
+# empirically for 16KB-page-size alignment and no bundled telemetry SDK), overriding whatever
+# android-vad:silero:2.0.6 would pull in transitively. Bumped here 2026-09-05 (owner's explicit
+# direction: exact match with the app preferred, fall back to a newer version only if the exact
+# one isn't available for this Python) from the older 1.16.3 this file used to pin, which matched
+# android-vad's own un-overridden transitive dependency, not what the app actually ships.
+onnxruntime==1.28.0
 soundfile
 pytest
 scipy==1.17.1     # DCT for MFCC (fftpack) and simpleder's Hungarian-algorithm speaker mapping

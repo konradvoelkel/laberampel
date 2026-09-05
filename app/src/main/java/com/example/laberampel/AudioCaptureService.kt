@@ -227,7 +227,11 @@ class AudioCaptureService : Service() {
                         if (segment != null) {
                             val embedding = embedder.embed(segment, SAMPLE_RATE_HZ)
                             if (embedding != null) {
-                                val speakerSlot = activeClusterer.assign(embedding)
+                                val evictableSlot = findEvictableSlot(maxSpeakers)
+                                val speakerSlot = activeClusterer.assign(embedding, evictableSlot)
+                                if (speakerSlot == evictableSlot) {
+                                    speakerTimeAggregator.resetSlot(speakerSlot)
+                                }
                                 val durationMs = segment.size * 1000L / SAMPLE_RATE_HZ
                                 speakerTimeAggregator.addSegment(speakerSlot, durationMs)
                                 _speakerCentroids.value = activeClusterer.currentCentroids()
@@ -244,6 +248,19 @@ class AudioCaptureService : Service() {
             }
         }
     }
+
+    /** Finds a slot eligible to be reclaimed from a noise/echo blip for a new voice (see
+     * OnlineClusterer.assign's own doc comment) -- the single slot within `0 until maxSpeakers`
+     * with the least accumulated duration, excluding any slot seeded from a remembered profile
+     * (DEVELOPMENT_PLAN.md §11.2: that person just hasn't spoken yet this session, not noise), and
+     * only if that duration is still below [EVICTABLE_SLOT_DURATION_MS]. Returns null if every
+     * slot already has a real amount of speech, or every low-duration slot is a protected seeded
+     * one -- [OnlineClusterer.assign] then falls back to its original fold-into-nearest behavior. */
+    private fun findEvictableSlot(maxSpeakers: Int): Int? = findEvictableSlot(
+        maxSpeakers,
+        speakerTimeAggregator.speakerDurationsMs.value,
+        seededProfileIdsBySlot.keys,
+    )
 
     /** Pushes a Settings threshold change into the running session immediately
      * (DEVELOPMENT_PLAN.md: live-adjustable clustering threshold), rather than only taking effect
@@ -328,6 +345,15 @@ class AudioCaptureService : Service() {
         const val EXTRA_CLUSTERING_THRESHOLD = "com.example.laberampel.extra.CLUSTERING_THRESHOLD"
         const val DEFAULT_MAX_SPEAKERS = 3
 
+        // A slot with less than this much accumulated speech is eligible to be reclaimed by a
+        // new, clearly-different voice once every slot is full (DEVELOPMENT_PLAN.md) -- the fix
+        // for a noise/echo blip permanently occupying a slot for the rest of the session.
+        // Deliberately the same value as MainActivity.MIN_DISPLAYED_DURATION_MS (which references
+        // this constant directly, not a separate literal): a slot below this threshold was never
+        // shown as a row in the UI, so it could never have been tapped/renamed by the user either
+        // -- reassigning it can't silently overwrite a name or color someone actually set.
+        const val EVICTABLE_SLOT_DURATION_MS = 2000L
+
         // Silero VAD requires 16kHz mono 16-bit PCM input (also what Phase 2's embedding models
         // are likely to want — see DEVELOPMENT_PLAN.md §3.1), not the 44.1kHz used previously.
         private const val SAMPLE_RATE_HZ = 16000
@@ -337,5 +363,22 @@ class AudioCaptureService : Service() {
         // README-recommended Silero VAD parameters.
         private const val SPEECH_DURATION_MS = 50
         private const val SILENCE_DURATION_MS = 300
+
+        /** The actual slot-selection logic behind the instance-level [findEvictableSlot] --
+         * pulled out as a pure function of its inputs (no [AudioCaptureService] state) so it's
+         * unit-testable on its own, without needing a running service. See [OnlineClusterer]'s
+         * `assign` doc comment and [EVICTABLE_SLOT_DURATION_MS] for what this is for. */
+        internal fun findEvictableSlot(
+            maxSpeakers: Int,
+            durations: Map<Int, Long>,
+            seededSlots: Set<Int>,
+            thresholdMs: Long = EVICTABLE_SLOT_DURATION_MS,
+        ): Int? {
+            val candidate = (0 until maxSpeakers)
+                .filter { it !in seededSlots }
+                .minByOrNull { durations[it] ?: 0L }
+                ?: return null
+            return candidate.takeIf { (durations[it] ?: 0L) < thresholdMs }
+        }
     }
 }

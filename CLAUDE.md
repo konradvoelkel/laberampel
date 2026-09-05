@@ -27,28 +27,34 @@ found and fixed two real bugs in `android-ci.yml`), and — from real mixed-use 
 release enabled — a root-caused (not guessed) fix for phantom near-empty speaker rows, plus a
 disproven hypothesis about segment length worth not silently re-trying (§17).
 
-**2026-09-05**: a scheduled cloud research task on stereo/multi-mic positional tracking for
-speaker disambiguation, concluded not worth pursuing (§18, the phone's own mics can't do useful
-direction-of-arrival estimation — same conclusion the two most relevant research groups already
-reached). Then a larger owner-requested pass, §19–§23: the clustering threshold is now
-live-adjustable during a running session via a new hand-drawn rotary-knob control, replacing the
-flat slider; per-speaker color is now configurable the same way names are, persisting forever once
-a speaker is remembered (via a new off-the-shelf Material color-picker dependency), and a stale
-doc comment plus a real gap were fixed alongside that (remembered speakers' names weren't actually
-being auto-restored on re-match, despite the feature that enables it having shipped in §11.2)
-(§19); a debug-build-only battery/thermal field-test logger was added with a structural
-(source-set, not just a flag) guarantee it can't ship in release (§20); a real launcher-icon
-tail/bubble seam bug was found, fixed, and visually re-verified, with dependent store-listing
-assets regenerated (§21); a test-data calibration plan (fetch + threshold-sweep scripts) was
-prepared but deliberately not run (§22); and an open, explicitly-unresolved discussion about a
-possible bespoke smaller speaker-embedding model was recorded as exactly that, not a decision
-(§23). **Later the same day**: an emulator was actually spun up in this environment (one already
-existed, see "known-current gaps" below) to verify §19/§20's new code against a real device rather
-than leave it checked in against only a read-through — found and fixed one real pre-existing
-break, added tests specifically for the new features, and confirmed 18 instrumented + 32 unit
-tests all pass (§24). Full detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§24 — read
-those, not just this paragraph, and check `git log`/`git remote -v` yourself for the exact current
-state rather than trusting any count or list hardcoded here.
+**2026-09-05**: a scheduled cloud research task concluded stereo/multi-mic positional tracking for
+speaker disambiguation isn't worth pursuing (§18 — the phone's own mics can't do useful
+direction-of-arrival estimation). Then a larger owner-requested pass: the clustering threshold is
+now live-adjustable during a running session via a hand-drawn rotary knob, replacing the flat
+slider; per-speaker color is now configurable and persists forever once a speaker is remembered
+(a related gap fixed alongside: remembered speakers' names weren't actually auto-restoring on
+re-match either, §19); a debug-build-only battery/thermal logger was added, structurally
+(source-set, not flag) excluded from release (§20); a real launcher-icon seam bug was found and
+fixed, with dependent store assets regenerated (§21); a test-data calibration plan was prepared
+(§22); and a bespoke-smaller-model discussion was recorded as an open question, not a decision
+(§23). An emulator was then spun up to actually verify §19/§20 rather than leave it unverified —
+found and fixed a real pre-existing test break, added targeted tests, 18 instrumented + 32 unit
+tests passing (§24). **Owner then confirmed on the physical device**: the rotary knob "feels
+good," the color picker "works," and the icon "looks good enough now." **A further real bug** the
+owner found: a noise/echo blip mistaken for a speaker used to permanently occupy a slot for the
+rest of the session — fixed (a near-empty slot can now be reclaimed by a genuinely new voice, never
+a remembered-but-not-yet-heard one), thoroughly unit-tested (41 unit tests total), §25. **The
+test-data calibration plan (§22) was then actually run** at the owner's explicit go-ahead: the AMI
+fetch pulled 6 more meetings (9 total, 674MB), and the threshold sweep ran against all of them —
+along the way the Python research harness's `onnxruntime` pin was bumped from a stale 1.16.3 to
+the app's actual current 1.28.0 (owner's explicit preference: exact match with the app, not the
+old pin), with VAD parity re-confirmed exact (625/625 frames) before trusting anything built on
+top of it — see §22 for the actual resulting numbers. **This file and `DEVELOPMENT_PLAN.md` were
+both substantially trimmed the same day** (owner's explicit request, to save tokens): historical,
+fully-superseded implementation narrative was cut from the earlier dated sections, while
+decisions, warnings, and anything still load-bearing were kept — if a past session's account of
+some already-done work reads as unusually terse now, that's why; check `git log`/actual code for
+color, not a missing detail. Full detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§25.
 
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
@@ -70,37 +76,38 @@ is the one being kept current — this is a compressed pointer, not the authorit
   exists, see `app/keystore.properties.example`, and a Play Store checklist + a draft
   `PRIVACY_POLICY.md` are ready for whenever this is picked up, see §14.2).
 - An emulator **is** available and usable in this environment — an AVD (`Pixel_9_Pro_XL`, API 36,
-  `google_apis_playstore/x86_64`) already exists under `~/.android/avd` from an earlier session;
+  `google_apis_playstore/x86_64`) already exists under `~/.android/avd`;
   `/home/konrad/Android/Sdk/emulator/emulator -avd Pixel_9_Pro_XL -no-window -no-audio
   -no-boot-anim -gpu swiftshader_indirect` boots it headlessly (`/dev/kvm` access works without
-  further setup despite the current user not visibly being in the `kvm` group — an ACL grants it;
-  `test -r/-w /dev/kvm` confirms), then `adb wait-for-device` plus polling
-  `adb shell getprop sys.boot_completed` for `1` confirms it's ready, typically well under a
-  minute. Used 2026-09-05 to run `connectedDebugAndroidTest` for real rather than leaving new code
-  unverified — don't assume "no device available" without actually trying this first. It has no
-  microphone, though, so the "several on-device interaction checks" below are still genuinely
-  open even with it running.
-- Several on-device *interaction* checks are still open — not missing automated test coverage
-  (§24 covers what's now automated and why the rest isn't), but things needing a real person's
-  finger, or a real microphone, or a real second human voice: the remember/forget tap-through for
-  §11.2, the rename-dialog interaction from §11.1, and the new rotary-knob drag feel and the
-  Material color-picker dialog's on-device interaction from §19 (2026-09-05) — worth checking all
-  of these together in one real live session rather than separately.
-- The launcher icon's monochrome/themed variant hasn't been checked with a live "themed icons"
-  toggle actually enabled on either device — the tail/bubble seam artwork bug both icon variants
-  had is fixed as of 2026-09-05 (§21), but that's a device-interaction gap the artwork fix can't
-  close on its own.
-- A friend/family test session beyond the owner's own test is still open (Phase 3's stated exit
-  criterion is technically met, but nobody besides the owner has tried it) — possible via the
-  published `v0.1.0-alpha` release once the repo is public or specific friends are added as
-  collaborators (see below).
-- The test-data calibration plan from §22 (2026-09-05) is prepared, not run: fetching a larger AMI
-  subset and re-sweeping `similarity_threshold` against it, to replace "one small pilot suggested
-  0.4" with an actually-calibrated default. Needs the owner's go-ahead (real network/disk cost).
+  further setup despite the current user not visibly being in the `kvm` group — an ACL grants it),
+  then `adb wait-for-device` plus polling `adb shell getprop sys.boot_completed` for `1` confirms
+  it's ready, typically well under a minute. Don't assume "no device available" without actually
+  trying this first. It has no microphone, though, so real-audio checks still need the owner's
+  physical device (connectable over wireless debugging — `adb connect <ip>:<port>` once the owner
+  gives you the address/port from Settings → Developer options → Wireless debugging).
+- On-device interaction checks still open: the noise-slot-eviction fix (§25) and the remembered-
+  speaker real-voice round-trip (§11.2) both genuinely need a real device and real distinct human
+  voices, not just automated tests. The knob/color-picker feel and the icon (§19/§21) were
+  confirmed good by the owner 2026-09-05 — don't re-ask about those.
+- A friend/family test session beyond the owner's own test is still open — needs the repo public
+  or specific friends added as collaborators first (see below).
+- §22's calibration sweep ran 2026-09-05 (126 runs, 9 meetings × 7 thresholds) — the result was a
+  negative finding, not a new recommended threshold: every run hit exactly 8 (the speaker cap)
+  regardless of threshold, aggregate DER flat across 0.3–0.6. Don't read this as "0.4 is now
+  confirmed optimal" — the aggregate metric is simply insensitive to threshold in this range, on
+  this data; independent confirmation that §25's slot-eviction fix, not a threshold retune, was
+  the right lever for the over-fragmentation pattern.
 - §23's open discussion (a possible bespoke, smaller speaker-embedding model, its training
   economics, and whether monetization would need to enter the picture) is recorded but genuinely
   unresolved — don't treat it as a task with a defined next action, and don't silently re-research
-  or re-litigate it without the owner.
+  or re-litigate it without the owner. §26 (a sibling Android+ONNX+pyannote thesis review) added
+  one relevant data point: that pipeline's own published benchmark averages ~15.9% DER, well above
+  Laberampel's own measured 28.9% — real headroom exists, but §26 also documents why porting a
+  PyTorch-Lightning-based model like pyannote's isn't a simple TorchScript export (a real
+  `RuntimeError: PyanNet is not attached to a 'Trainer'` dead end another team already hit).
+- A "cutesy default speaker names" idea (instead of "Speaker 1", "Speaker 2") was explicitly
+  deferred by the owner 2026-09-05 — recorded in `STATUS.md`'s next-steps list, not designed or
+  implemented. Don't build this unprompted.
 - The repo has a real remote: `origin` → `https://github.com/konradvoelkel/laberampel`, local
   `master` tracks `origin/main`. **It is private**, by the owner's explicit choice (confirmed via
   `gh api`, not just `git ls-remote` succeeding, which only proves locally-authenticated

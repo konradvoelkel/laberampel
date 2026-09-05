@@ -18,6 +18,14 @@ class SpeakerTimeAggregator {
         _speakerDurationsMs.value = current + (speakerSlot to (existing + durationMs))
     }
 
+    /** Clears one slot's accumulated duration back to zero without touching any other slot --
+     * used when [OnlineClusterer] reclaims a near-empty slot from a noise/echo blip for a new
+     * speaker (DEVELOPMENT_PLAN.md), so the new speaker's total doesn't start inflated by
+     * whatever sliver of duration the evicted slot had already accumulated. */
+    fun resetSlot(speakerSlot: Int) {
+        _speakerDurationsMs.value = _speakerDurationsMs.value - speakerSlot
+    }
+
     fun reset() {
         _speakerDurationsMs.value = emptyMap()
     }

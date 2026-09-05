@@ -789,8 +789,10 @@ class MainActivity : AppCompatActivity() {
         // hiding a genuinely brief real speaker for long. Not empirically swept the way the
         // clustering threshold/segment-length constants were (§17's sweep found segment length
         // *doesn't* fix over-fragmentation) -- this is a display-only UX judgment call, safe to
-        // retune without touching the clustering pipeline itself.
-        private const val MIN_DISPLAYED_DURATION_MS = 2000L
+        // retune without touching the clustering pipeline itself. Deliberately the *same* value
+        // as AudioCaptureService.EVICTABLE_SLOT_DURATION_MS, not just an equal literal -- see that
+        // constant's own doc comment for why the two must stay equal.
+        private val MIN_DISPLAYED_DURATION_MS = AudioCaptureService.EVICTABLE_SLOT_DURATION_MS
 
         private const val STATE_SPEAKER_COUNT = "speakerCount"
         private const val STATE_DURATION_SLOTS = "lastKnownDurations.slots"

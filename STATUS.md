@@ -65,10 +65,12 @@ knob/color/profiler features; all 18 instrumented and 32 unit tests pass (§24).
   `SegmentAccumulator` → `TitaNetEmbedder` → `OnlineClusterer` → `SpeakerTimeAggregator`, exposing
   both `isSpeechDetected` and `speakerDurationsMs` as `StateFlow`s.
 - **`SegmentAccumulator`**, **`OnlineClusterer`**, **`TitaNetEmbedder`**, **`SpeakerTimeAggregator`**
-  — the segmentation/embedding/clustering/aggregation pipeline, unchanged since Phase 2 except
-  `OnlineClusterer`, which gained `seed()`/`currentCentroids()` 2026-09-04 (`DEVELOPMENT_PLAN.md`
-  §11.2) so a session can start with pre-populated slots for remembered speakers instead of always
-  cold-starting — the core `assign()` clustering logic itself is unchanged.
+  — the segmentation/embedding/clustering/aggregation pipeline. `OnlineClusterer` gained
+  `seed()`/`currentCentroids()` 2026-09-04 (§11.2, pre-populated slots for remembered speakers) and
+  an `evictableSlot` parameter on `assign()` 2026-09-05 (§25) so a noise/echo blip that claimed a
+  slot can be reclaimed by a genuinely new speaker once every slot is full, instead of blocking
+  that speaker out for the rest of the session — `AudioCaptureService.findEvictableSlot` decides
+  which slot (if any) qualifies, `OnlineClusterer` itself stays agnostic about why.
 - **`SpeakerProfileStore`** (2026-09-04, §11.2) — the one deliberate, opt-in exception to
   "nothing survives closing the app": on-device, `EncryptedFile`-encrypted (Keystore-backed AES256-
   GCM), capped at 8 profiles, 5-day rolling retention swept once per launch. Nothing in the
@@ -228,92 +230,70 @@ physical Pixel 10 Pro (not re-run there this pass).
   classes — but no actual field-test session has been logged and analyzed yet. That's still the
   separately-tracked §14.1 item, now just actually possible to run when picked up.
 
-**Alpha-launch prep pass, 2026-09-04**: with the physical device unavailable until evening, most
-of the Play Store prep that doesn't need it got done — see `DEVELOPMENT_PLAN.md` §14.2 for the
-full writeup. New: `store_listing/LISTING.md` (listing text, draft content-rating/data-safety
-answers), `store_listing/screenshots/` (4 real emulator screenshots), `store_listing/assets/`
-(the 512×512 hi-res icon — composited from the actual launcher icon layers, closing the §10.3 gap
-below — and a first-pass feature graphic), and `PRIVACY_POLICY.md`'s text published as a designed
-page (link in §14.2 — currently private, needs sharing or a permanent host). **Blocked, not
-skipped**: the release keystore (an attempt to generate it was refused by the harness's own
-permission classifier, not a choice made here — needs the owner to run the documented `keytool`
-command or explicitly authorize it), and creating the Google Play Developer account itself (a real
-account + fee, squarely the owner's own action).
-
-**Pre-publication audit + licensing, 2026-09-04**: prompted by the nearer-term goal of sharing the
-APK with friends via a public repository. Full audit (all 32 commits scanned for secrets, vendored-
-model licensing re-checked) came back clean — see `DEVELOPMENT_PLAN.md` §15 for the two real gaps
-found and fixed (CI missing a fetch-deps step; the AMI test fixture's attribution not living next
-to the binary). Owner chose **MIT** for the project's own license (`LICENSE`, repo root) and asked
-for an in-app **"Open source licenses" screen** — both done: Settings → "Open source licenses" now
-shows every vendored component's notice and full license text, verified rendering correctly
-on-device (a real edge-to-edge/toolbar-title bug was found and fixed while checking this).
-
-**Repository has a real remote now, first alpha release published, 2026-09-04**: pushed to
-`https://github.com/konradvoelkel/laberampel` (`main` branch) and released as `v0.1.0-alpha` (debug
-APK attached, no release keystore needed for sideloading). **Still private, by the owner's explicit
-choice** — an initial assumption that it was public turned out to be wrong (`git ls-remote`
-succeeding used locally-authenticated credentials, not proof of anonymous access; `gh api` confirmed
-private) — so nothing here is actually reachable by friends yet without the owner adding them as
-collaborators or later making it public. See `DEVELOPMENT_PLAN.md` §16. This push also produced
-**First real mixed-use feedback, 2026-09-04**: worked well with the owner's wife (2 people), but
-two voices got conflated with an office colleague, and a noise/echo got tracked as a phantom
-"speaker" that then just sat in the list unused. Root-caused (not guessed) via a real re-run of the
-AMI benchmark — see `DEVELOPMENT_PLAN.md` §17, including a hypothesis (raise the minimum segment
-length) that was tested and disproven before being ruled out, not just assumed wrong. Fixed:
-`MainActivity` now hides any speaker slot with under 2 seconds of accumulated speech from the
-display, which directly addresses the "still showed up" complaint. The conflation issue has an
-existing lever (Settings → "Speaker clustering threshold") pointed out to the owner, not a code
-fix — real trade-off, not a free one.
-
-this project's actual first CI run ever (the workflow existed since Phase 0 but had no remote to
-trigger on until now), which found and fixed two real, previously-latent bugs in `android-ci.yml`
-(`sdkmanager` not on `PATH`; the wrong package name for compileSdk 37).
+**2026-09-04, condensed** (full detail in `DEVELOPMENT_PLAN.md` §14.2/§15/§16/§17): Play Store prep
+that didn't need the physical device got done (`store_listing/` listing text, screenshots, hi-res
+icon, feature graphic, a published privacy-policy page) — the release keystore and the Play
+Developer account itself are still real, owner-only actions, not done. A pre-publication audit
+came back clean (two small real gaps fixed: a CI missing-deps step, a fixture's attribution not
+living next to the binary); owner chose MIT + an in-app licenses screen. Repo pushed to
+`https://github.com/konradvoelkel/laberampel`, released as `v0.1.0-alpha` — **still private**
+(confirmed via `gh api`, not just `git ls-remote` succeeding, which only proves local credentials
+work). That push also produced this project's first real CI run ever, which found and fixed two
+real bugs in `android-ci.yml` (`sdkmanager` not on `PATH`; wrong package name for compileSdk 37).
+First real mixed-use feedback the same day: worked with 2 people, but two voices got conflated and
+a noise blip got tracked as a phantom speaker — root-caused and partly fixed, §17.
 
 ## Suggested next steps
 
-1. **Re-check the phantom-speaker display fix and the clustering-threshold trade-off** live with
-   the same colleague/wife setup that surfaced them (§17) — fixed and unit/instrumented-tested, not
-   yet re-confirmed in the exact real situation that found the bug. Now installed on the owner's
-   physical device.
+1. ~~Re-check the phantom-speaker display fix and the clustering-threshold trade-off live~~ —
+   **partly done, 2026-09-05**: owner confirmed the new rotary knob "feels good" and the color
+   picker "works" on the physical device. The specific colleague/wife re-conflation scenario
+   itself (§17) still hasn't been deliberately re-tried.
 2. **Make the repo public, or add specific friends as collaborators** — it's still private (owner's
    explicit choice, 2026-09-04); either move actually gets `v0.1.0-alpha` in front of anyone besides
-   the owner. Neither was done as part of this pass.
+   the owner.
 3. **Generate the release keystore** — either the owner runs the command in
    `app/keystore.properties.example`, or explicitly authorizes it being run on their behalf
-   (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK (already done, §16),
-   only for Play Store distribution.
+   (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK, only Play Store.
 4. The live multi-speaker screenshot for the store listing, the on-device remember/forget flow +
-   rename-dialog interaction check (§11.1/§11.2) — now also including the new rotary knob and
-   color-picker interaction from §19, since they're the same rename/settings dialogs and the same
-   underlying device-interaction gap — the physical device is available now, just not done yet —
-   and, separately, a Google Play Developer account, sharing/hosting `PRIVACY_POLICY.md` properly,
-   and the actual Play Console submission (tester list for Closed testing, content rating, data
-   safety form).
-5. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
-   technically met, and a real 3-person mixed session already happened, §17 — but nobody's
-   independently installed it themselves yet, which still needs #2 above).
-6. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1 has the
-   procedure ready) — the one remaining Phase 4 exit-criterion gap, held back this pass at the
-   owner's request.
-7. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
-   toggle on either device (the 512×512 Play Store PNG itself is now done, see above; the
-   tail/bubble seam bug both icon variants had is fixed as of 2026-09-05, §21).
-8. Run the actually-prepared-but-not-executed test-data calibration plan (`DEVELOPMENT_PLAN.md`
-   §22): `research/scripts/fetch_ami_extended.sh` (network + disk cost, needs the owner's
-   go-ahead), then `research/scripts/sweep_clustering_threshold.py` against the larger dataset, to
-   turn the shipped `similarity_threshold=0.4` default from "one small pilot suggested this" into
-   an actually-calibrated choice. Recording new fixture audio for the specific similar-voice
-   conflation case would need real people's consent and is explicitly the owner's call, not
-   something to do unprompted.
-9. ~~Re-run instrumented tests on a real device/emulator~~ **done later the same day**: an
-   emulator (`Pixel_9_Pro_XL`, API 36) was spun up in this environment specifically for this;
-   found and fixed one real pre-existing break (`MainActivityUiTest` still referenced the removed
-   `Slider`'s id), added 3 more instrumented tests plus 6 more JVM tests for §19/§20's new code
-   (`DEVELOPMENT_PLAN.md` §24), and all 18 instrumented + 32 unit tests now pass. What's genuinely
-   still open is real-*person* interaction (§19's knob-drag feel, the color-picker dialog, the
+   rename-dialog interaction check (§11.1/§11.2) — physical device is available, just not done yet
+   — and, separately, a Google Play Developer account, hosting `PRIVACY_POLICY.md` properly, and
+   the actual Play Console submission.
+5. A friend/family test session beyond the owner's own test — still needs #2 above.
+6. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1) — the
+   logging mechanism itself now works and is verified (§20); the actual field-test pass is still
+   the owner's to run.
+7. ~~Launcher icon's monochrome/themed-icon variant~~ — **owner confirmed 2026-09-05 "the icon
+   looks good enough now."** The specific Android 13+ "themed icons" toggle wasn't separately
+   called out as tested, but treated as closed unless it comes up again.
+8. ~~Run the test-data calibration plan~~ — **done 2026-09-05**, per the owner's explicit
+   go-ahead: `fetch_ami_extended.sh` ran (9 meetings, 674MB total, up from 3), and
+   `sweep_clustering_threshold.py` ran across all of them (126 runs). **Result: a genuinely useful
+   negative finding, not a new recommended threshold** — every single run found exactly 8 speakers
+   (the cap) regardless of threshold (0.3–0.6), and aggregate DER was flat (0.412–0.425, noise not
+   a trend) — see `DEVELOPMENT_PLAN.md` §22. Independently confirms, at 3x the data, that the
+   `similarity_threshold` isn't the real lever for over-fragmentation — which is exactly what §25's
+   same-day slot-eviction fix targets instead. Along the way, also bumped the Python research
+   harness's `onnxruntime` pin from a stale 1.16.3 to the app's actual current 1.28.0 (owner's
+   explicit preference), re-confirming VAD parity exact (625/625 frames) first.
+9. ~~Re-run instrumented tests on a real device/emulator~~ **done**: an emulator (`Pixel_9_Pro_XL`,
+   API 36) was spun up in this environment; found and fixed one real pre-existing break
+   (`MainActivityUiTest` referenced the removed `Slider`'s id), added tests for §19/§20's new code
+   (`DEVELOPMENT_PLAN.md` §24). What's genuinely still open is real-*person* interaction (knob-drag
+   feel — now partly addressed by #1's owner confirmation — the color-picker dialog, the
    remembered-speaker real-voice round-trip) — not missing automated coverage.
-10. Pick up the open, unresolved discussion in `DEVELOPMENT_PLAN.md` §23 (a possible bespoke,
+10. ~~Noise permanently occupying a speaker slot~~ — **fixed 2026-09-05** (`DEVELOPMENT_PLAN.md`
+    §25): a slot with under 2s of speech can now be reclaimed by a genuinely new voice once every
+    slot is full, instead of blocking that new speaker into someone else's slot forever. Thoroughly
+    unit-tested; not yet confirmed in a real noisy-room session (needs a real device + real people).
+11. **Default speaker names as a curated cutesy list instead of "Speaker 1", "Speaker 2"** — owner's
+    idea, explicitly deferred ("a todo for later, not now"). Not designed or implemented; open
+    questions for whenever this is picked up: where the name list lives, how names are assigned to
+    slots (fixed order vs. random per session), whether they should be able to repeat across
+    sessions or feel fresh each time, and whether this interacts at all with the already-existing
+    "editable speaker labels" (§11.1) — presumably just changes the *default* shown before a real
+    name is typed, nothing else about that feature.
+12. Pick up the open, unresolved discussion in `DEVELOPMENT_PLAN.md` §23 (a possible bespoke,
     smaller speaker-embedding model distilled from TitaNet, its training economics, and whether
     monetization would need to enter the picture) whenever the owner wants to think it through —
     recorded as a discussion starting point, not a task with a defined next action yet.

@@ -54,11 +54,22 @@ class OnlineClusterer(
     /**
      * Returns a 0-based speaker slot index for this segment's embedding, updating that slot's
      * running-mean centroid. Creates a new slot if nothing existing matches closely enough and
-     * the speaker cap hasn't been reached; otherwise assigns to the nearest existing slot
-     * regardless of similarity (fold overflow into an existing slot rather than crash or
-     * silently misattribute, DEVELOPMENT_PLAN.md §2).
+     * the speaker cap hasn't been reached.
+     *
+     * At capacity with no good match, the fallback used to unconditionally fold the segment into
+     * the nearest existing slot -- which meant a single noise/echo blip misidentified as a new
+     * speaker permanently occupied a slot for the rest of the session (real usage feedback,
+     * DEVELOPMENT_PLAN.md): once every slot is full, a real fourth speaker in a 3-speaker session
+     * would get silently folded into someone else's slot forever, because the noise got there
+     * first. [evictableSlot], when given and only used in exactly this situation, reclaims that
+     * slot for the new voice instead -- the caller (AudioCaptureService) decides which slot (if
+     * any) is evictable, based on information this class deliberately doesn't have (accumulated
+     * speaking duration, whether a slot was seeded from a remembered profile); this class only
+     * needs to know *that* it may overwrite a given index, not *why*. Still folds into the
+     * nearest match when no slot is evictable, same as before (DEVELOPMENT_PLAN.md §2's original
+     * overflow policy, unchanged for the case this doesn't apply to).
      */
-    fun assign(embedding: FloatArray): Int {
+    fun assign(embedding: FloatArray, evictableSlot: Int? = null): Int {
         if (centroids.isEmpty()) return newCluster(embedding)
 
         var bestIdx = 0
@@ -77,6 +88,11 @@ class OnlineClusterer(
         }
         if (centroids.size < maxSpeakers) {
             return newCluster(embedding)
+        }
+        if (evictableSlot != null) {
+            centroids[evictableSlot] = embedding.copyOf()
+            counts[evictableSlot] = 1
+            return evictableSlot
         }
         update(bestIdx, embedding)
         return bestIdx

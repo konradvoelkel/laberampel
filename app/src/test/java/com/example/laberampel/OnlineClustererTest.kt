@@ -45,6 +45,41 @@ class OnlineClustererTest {
     }
 
     @Test
+    fun overflowReclaimsTheGivenEvictableSlotInsteadOfFoldingIntoNearest() {
+        // DEVELOPMENT_PLAN.md: a noise/echo blip claiming a slot must not block a real speaker
+        // out forever once every slot is full -- the caller (AudioCaptureService) identifies which
+        // slot is evictable; this class just has to actually reclaim it rather than ignore it.
+        val clusterer = OnlineClusterer(maxSpeakers = 2, similarityThreshold = 0.99f)
+        clusterer.assign(floatArrayOf(1f, 0f, 0f)) // slot 0, "real" speaker
+        clusterer.assign(floatArrayOf(0f, 1f, 0f)) // slot 1, the "noise" blip
+
+        val idx = clusterer.assign(floatArrayOf(0f, 0f, 1f), evictableSlot = 1)
+
+        assertEquals(1, idx)
+        assertEquals(2, clusterer.numSpeakersFound)
+        // Slot 1 must now genuinely be the new speaker's centroid, not folded/averaged with the
+        // evicted one -- a later segment close to (0,0,1) should match it directly.
+        val nextIdx = clusterer.assign(floatArrayOf(0f, 0f, 0.95f))
+        assertEquals(1, nextIdx)
+    }
+
+    @Test
+    fun evictableSlotIsIgnoredWhenThereIsRoomOrAGoodMatch() {
+        // evictableSlot must only ever matter in the exact overflow case -- passing one when it
+        // isn't needed must not change ordinary behavior.
+        val roomy = OnlineClusterer(maxSpeakers = 3, similarityThreshold = 0.9f)
+        roomy.assign(floatArrayOf(1f, 0f, 0f))
+        val newIdx = roomy.assign(floatArrayOf(0f, 1f, 0f), evictableSlot = 0)
+        assertEquals(1, newIdx) // still got its own new slot, slot 0 was not touched
+        assertEquals(2, roomy.numSpeakersFound)
+
+        val matching = OnlineClusterer(maxSpeakers = 1, similarityThreshold = 0.5f)
+        matching.assign(floatArrayOf(1f, 0f))
+        val matchedIdx = matching.assign(floatArrayOf(0.9f, 0.1f), evictableSlot = 0)
+        assertEquals(0, matchedIdx) // matched normally, not "reclaimed"
+    }
+
+    @Test
     fun centroidUpdatesAsRunningMean() {
         val clusterer = OnlineClusterer(maxSpeakers = 6, similarityThreshold = 0.5f)
         clusterer.assign(floatArrayOf(1f, 0f))
