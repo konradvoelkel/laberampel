@@ -49,7 +49,11 @@ speech-bubble tail was found, fixed, and visually re-verified, with the dependen
 PNGs regenerated (§21), a test-data calibration plan was prepared (fetch script + threshold-sweep
 script) but deliberately **not run** (§22), and an open, unresolved discussion about a possible
 bespoke small speaker-embedding model was recorded as exactly that — an open question, not a
-decision (§23).
+decision (§23). **Later the same day**: an emulator was actually spun up in this environment to
+verify §19/§20's new code rather than leave it checked in against only a read-through — found and
+fixed one real pre-existing break in the process (`MainActivityUiTest` still referenced the
+removed `Slider`'s id) and added 3 new instrumented + 6 new unit tests specifically for the
+knob/color/profiler features; all 18 instrumented and 32 unit tests pass (§24).
 
 ## What exists in the app
 
@@ -157,21 +161,27 @@ entirely. sherpa-onnx's own `libsherpa-onnx-jni.so` (still v1.13.7) was directly
 clear`-fresh install: all three native libraries 16KB-aligned in the actually-installed APK, a
 real live session starts and stops cleanly with zero new files anywhere in app data.
 
-Unit tests (JVM, no device): 26 tests — `SegmentAccumulator`/`SpeakerTimeAggregator` (8, unchanged),
-`OnlineClusterer` (11, up from 10 — 2026-09-05 added coverage for live-mutable
-`similarityThreshold`, §19), and `ScreenshotLightTest`/`ScreenshotDarkTest` (6, Paparazzi screenshot
-matrix, §10.1; goldens re-recorded 2026-09-05 for the new `RotaryKnobView` and "Speaker color"
-button) — all passing, including `verifyPaparazziDebug` (re-verified against the re-recorded
-goldens 2026-09-05). Instrumented tests (on-device): 16 total, **up from 14 but not yet re-run
-against a device in this pass** — no emulator or physical device was available in the environment
-this 2026-09-05 work was done in, so the 2 new `SpeakerProfileStoreTest` cases
-(`preferredColorRoundTripsAndDefaultsToNullForOlderProfiles`, `updateColorPersistsAndIsANoOpFor
-AnUnknownId`) are written and reviewed but genuinely unverified on-device — flagged here rather
-than assumed passing. The other 14 (`VadSileroParityTest`, `PrivacyStorageAuditTest`,
-`MainActivityUiTest` (3), `MainActivitySessionTest` (2), `DiarizationAccuracyTest`, and the
-original `SpeakerProfileStoreTest` cases (6)) last confirmed passing on the emulator (API 36)
-2026-09-04; `VadSileroParityTest`/`PrivacyStorageAuditTest` were also confirmed on the owner's
-physical Pixel 10 Pro before that.
+Unit tests (JVM, no device): **32 tests**, up from 25 at the start of 2026-09-05's work —
+`SegmentAccumulator`/`SpeakerTimeAggregator` (8, unchanged), `OnlineClusterer` (11, up from 10 —
+live-mutable `similarityThreshold` coverage, §19), `ScreenshotLightTest`/`ScreenshotDarkTest` (6,
+Paparazzi screenshot matrix, §10.1; goldens re-recorded 2026-09-05 for the new `RotaryKnobView`
+and "Speaker color" button), and new `RotaryKnobViewTest` (6 — value clamping, change-notification
+firing/de-duplication, and both accessibility scroll actions actually stepping/clamping the value,
+via Paparazzi's real `Context`, no device needed) — all passing, including `verifyPaparazziDebug`.
+
+Instrumented tests (on-device): **18 total, up from 14, and actually re-run this pass** — an
+emulator (`Pixel_9_Pro_XL`, API 36, already existed from an earlier session) was spun up in this
+environment specifically to verify 2026-09-05's new code rather than leave it checked in
+unverified; see `DEVELOPMENT_PLAN.md` §24 for the full test-coverage writeup. Doing so caught one
+real pre-existing break: `MainActivityUiTest` still referenced the removed `Slider`'s
+`R.id.sliderThreshold` — fixed to `R.id.knobThreshold`. New: 2 `SpeakerProfileStoreTest` color
+cases (§19), `BatteryThermalProfilerTest` (§20, confirms the CSV file and header actually get
+written under `noBackupFilesDir`), and
+`MainActivitySessionTest.settingsIsReachableWhileRunningAndTheThresholdKnobAppliesImmediately`
+(§19's single most load-bearing behavior — Settings openable while running, threshold applied live
+— confirmed against the real service binding). All 18 pass on the emulator.
+`VadSileroParityTest`/`PrivacyStorageAuditTest` were also previously confirmed on the owner's
+physical Pixel 10 Pro (not re-run there this pass).
 
 ## What's NOT yet verified
 
@@ -204,17 +214,19 @@ physical Pixel 10 Pro before that.
   device-interaction gap the fix itself can't close. (The 512×512 Play Store PNG this bullet used
   to also flag as missing was actually produced in the 2026-09-04 alpha-launch prep pass below;
   this bullet just hadn't been updated to say so until now.)
-- **The knob/color-picker interaction from §19 (2026-09-05)** — `RotaryKnobView`'s drag feel and
-  the Material color-picker dialog's on-device behavior during a real running (microphone) session
-  haven't been tried on a device at all yet; built and Paparazzi-screenshotted only. Same
-  "emulator has no mic" limitation as the item above and §11.1/§11.2's own still-open interaction
-  checks — worth doing all of these together in one real session.
-- **The 2 new `SpeakerProfileStoreTest` color cases (§19, 2026-09-05)** — written, reviewed, not
-  run on any device or emulator (none was available in the environment this work was done in).
-- **The debug-only battery/thermal logger itself (§20, 2026-09-05)** — the logging *mechanism* was
-  built and its release-exclusion verified by inspecting compiled classes, but no actual field-test
-  session has been logged and analyzed yet. That's still the separately-tracked §14.1 item, now
-  just actually possible to run when picked up.
+- **The knob/color-picker's on-device *feel* from §19 (2026-09-05)** — narrowed, not closed: an
+  emulator run (`Pixel_9_Pro_XL`, API 36) confirmed the actual mechanism works on real Android
+  (Settings opens while a session runs, the threshold change applies immediately, all 18
+  instrumented tests pass, `DEVELOPMENT_PLAN.md` §24) — but `RotaryKnobView`'s real finger-drag
+  feel and the Material color-picker dialog's own on-device rendering/interaction still haven't
+  been tried by an actual person, since the instrumented test sets the knob's value directly
+  rather than simulating a drag gesture, and doesn't open the third-party color-picker dialog at
+  all. Worth doing together with §11.1/§11.2's still-open interaction checks in one real session.
+- **The debug-only battery/thermal logger's own field-test run (§20, 2026-09-05)** — the logging
+  *mechanism* itself is now verified on-device (`BatteryThermalProfilerTest`, confirms the CSV file
+  and header actually get written), and its release-exclusion was verified by inspecting compiled
+  classes — but no actual field-test session has been logged and analyzed yet. That's still the
+  separately-tracked §14.1 item, now just actually possible to run when picked up.
 
 **Alpha-launch prep pass, 2026-09-04**: with the physical device unavailable until evening, most
 of the Play Store prep that doesn't need it got done — see `DEVELOPMENT_PLAN.md` §14.2 for the
@@ -294,9 +306,13 @@ trigger on until now), which found and fixed two real, previously-latent bugs in
    an actually-calibrated choice. Recording new fixture audio for the specific similar-voice
    conflation case would need real people's consent and is explicitly the owner's call, not
    something to do unprompted.
-9. Re-run instrumented tests on a real device/emulator (none was available for this 2026-09-05
-   pass) — specifically the 2 new `SpeakerProfileStoreTest` color cases from §19, genuinely
-   unverified on-device so far.
+9. ~~Re-run instrumented tests on a real device/emulator~~ **done later the same day**: an
+   emulator (`Pixel_9_Pro_XL`, API 36) was spun up in this environment specifically for this;
+   found and fixed one real pre-existing break (`MainActivityUiTest` still referenced the removed
+   `Slider`'s id), added 3 more instrumented tests plus 6 more JVM tests for §19/§20's new code
+   (`DEVELOPMENT_PLAN.md` §24), and all 18 instrumented + 32 unit tests now pass. What's genuinely
+   still open is real-*person* interaction (§19's knob-drag feel, the color-picker dialog, the
+   remembered-speaker real-voice round-trip) — not missing automated coverage.
 10. Pick up the open, unresolved discussion in `DEVELOPMENT_PLAN.md` §23 (a possible bespoke,
     smaller speaker-embedding model distilled from TitaNet, its training economics, and whether
     monetization would need to enter the picture) whenever the owner wants to think it through —

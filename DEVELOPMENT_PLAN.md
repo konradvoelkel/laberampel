@@ -1097,11 +1097,26 @@ exposes the full seeded `SpeakerProfile` list (not just ids) via `seededProfiles
 `MainActivity.onServiceConnected` restores both name and color from it. The owner confirmed fixing
 this alongside the color feature, since it's the identical seeding code path.
 
-**Verified**: `assembleDebug`/`assembleRelease` both succeed; the icon fix (§21) and this section
-were built and tested together. **Not yet verified**: the knob's actual feel and the color
-picker's on-device interaction during a real running (microphone) session -- same "emulator has no
-mic" limitation this file's other interactive-feature entries (§11.1, §11.2) already note. Worth a
-real check next live session, alongside those still-open items.
+**Verified, on a real emulator (Pixel_9_Pro_XL, API 36, `google_apis_playstore/x86_64`) — not just
+built**: `assembleDebug`/`assembleRelease` both succeed. New JVM tests: `RotaryKnobViewTest` (6 --
+value clamping, change-notification firing/de-duplication, and the accessibility scroll actions
+actually stepping the value by 0.05, exercised via `View.performAccessibilityAction` the same way
+TalkBack would trigger it, not just checked for scanner violations). New instrumented test,
+`MainActivitySessionTest.settingsIsReachableWhileRunningAndTheThresholdKnobAppliesImmediately`:
+starts a real session, confirms the Settings menu item is actually enabled and openable while
+running (the regression this whole feature depends on), confirms `rgVadMode` is disabled while
+`knobThreshold` stays enabled, sets the knob's value via a custom Espresso `ViewAction`, cancels
+the dialog, and asserts `AppSettings.clusteringThreshold` updated immediately anyway -- proving the
+live-apply code path actually ran on a real device, not just reading correctly in review. All 18
+instrumented tests pass (up from 14 at the start of this pass, 16 after §19's `SpeakerProfileStore`
+color-persistence tests were added, 18 with this one and §20's `BatteryThermalProfilerTest`).
+
+**Still not verified, and can't be from this environment**: the knob's actual drag *feel* (the
+instrumented test sets its value directly rather than simulating a real finger drag, which Espresso
+doesn't have a built-in gesture for against a custom View) and the third-party Material
+color-picker dialog's own on-device rendering/interaction -- neither needs a microphone the way
+§11.1/§11.2's still-open items do, but both genuinely need a person's finger on a screen, not
+automatable here. Worth a real check next live session, alongside those.
 
 ## 20. Debug-only battery/thermal field-test logging (2026-09-05)
 
@@ -1147,10 +1162,23 @@ build is debuggable by definition, so `adb pull
 documented extraction path. Revisit only if a field tester without `adb` access ever actually needs
 this, not preemptively.
 
-**Not yet run**: this is the logging mechanism only -- the actual "run a full ~45 minute session
-and analyze the log" battery/thermal profiling pass itself is still the separately-held-back item
-from §14.1, deliberately not done this pass either. This section makes that eventual pass able to
-produce real data when it happens; it doesn't do the pass itself.
+**Verified on a real emulator** (Pixel_9_Pro_XL, API 36): new instrumented test
+`BatteryThermalProfilerTest.startThenStopWritesACsvFileWithAHeaderUnderNoBackupFilesDir` starts and
+immediately stops a profiler, confirms a new CSV file appears under `noBackupFilesDir/profiling/`,
+and asserts its exact header row -- deliberately doesn't wait out a real 5-second poll interval to
+keep the test fast, since `start()` writes the header synchronously and `stop()`'s
+`handler.removeCallbacks` cancels the pending poll before it can run in that same tight
+start/stop window; the poll loop itself is a plain `Handler.postDelayed` around ordinary
+`BatteryManager`/`PowerManager` calls, not judged to need its own dedicated timing test on top of
+that. Also re-confirmed `assembleDebug`'s compiled classes still contain the real implementation
+(`BatteryThermalProfiler`, its `$Companion`, and its `$pollRunnable$1`) while `assembleRelease`'s
+contain only the two-line stub, exactly as before.
+
+**Not yet run**: this is the logging *mechanism* only, now verified to actually write a file with
+the right shape -- the actual "run a full ~45 minute session and analyze the log" battery/thermal
+profiling pass itself is still the separately-held-back item from §14.1, deliberately not done this
+pass either. This section makes that eventual pass able to produce real data when it happens; it
+doesn't do the pass itself.
 
 ## 21. Launcher icon speech-bubble seam, fixed (2026-09-05)
 
@@ -1263,3 +1291,48 @@ The owner's questions, as asked:
 
 No answers, estimates, or recommendations are given here on purpose -- this is the discussion
 starting point, not a conclusion.
+
+## 24. Test-coverage assessment for §19/§20 (2026-09-05)
+
+After building §19/§20, an emulator was actually spun up in this environment (`Pixel_9_Pro_XL`,
+API 36, `google_apis_playstore/x86_64` -- an AVD already created in an earlier session, per
+`~/.android/avd`, not created fresh here; `/dev/kvm` access worked without further setup) to run
+the real instrumented suite rather than leaving new code checked in against only a screenshot and
+a read-through. One real gap surfaced immediately: `MainActivityUiTest.settingsDialogOpensAnd
+CancelDismissesIt` still referenced `R.id.sliderThreshold`, the id the removed `Slider` used --
+fixed to `R.id.knobThreshold`. Everything else compiled and passed on the first real run.
+
+**Added this pass, once the emulator made it possible to check rather than just assert**:
+- `RotaryKnobViewTest` (6 tests, JVM-only via Paparazzi's real `Context`, no device needed) --
+  value clamping, change-notification firing exactly once per real change, and both accessibility
+  scroll actions actually stepping and clamping the value, not just passing Espresso's scanner.
+- `BatteryThermalProfilerTest` (1 instrumented test) -- the CSV file and its header actually get
+  written under the right directory on a real device.
+- `MainActivitySessionTest.settingsIsReachableWhileRunningAndTheThresholdKnobAppliesImmediately`
+  (1 instrumented test) -- the single most load-bearing behavior from §19 (Settings openable while
+  running, threshold change applied live rather than gated behind Save) confirmed against the real
+  `MainActivity`/`AudioCaptureService` binding, not just read through in review.
+
+Total: unit tests 25 -> 32, instrumented tests 14 -> 18, all passing.
+
+**Judged sufficient, not pursued further, and why**:
+- `BatteryThermalProfiler.poll()`'s actual `BatteryManager`/`PowerManager` reads aren't exercised
+  by waiting out a real 5-second interval -- both are simple, well-documented platform calls with
+  no branching logic worth a dedicated timing test, and since `poll()` runs on the main thread via
+  `Handler`, any real bug in it would crash visibly on first real use rather than fail silently,
+  unlike a bug that could hide behind a mock.
+- `AudioCaptureService.updateClusteringThreshold` itself (`clusterer?.similarityThreshold =
+  threshold.coerceIn(0f, 1f)`) has no dedicated test beyond what `OnlineClustererTest`'s mutable-
+  threshold coverage and the `MainActivitySessionTest` addition above already establish -- it's a
+  one-line delegation with nothing else to get wrong.
+- Genuinely **not** testable in this environment, not just skipped: a full round-trip of a
+  remembered speaker's name *and* color across two distinct real sessions with two actually
+  different human voices (the emulator has no microphone, and even a physical device test would
+  need a second real person). Same limitation this file has flagged for §11.1/§11.2 since before
+  this pass -- recorded here again rather than quietly assumed fine because the unit-level pieces
+  (`SpeakerProfileStore` persistence, `OnlineClusterer.seed`) are each tested in isolation.
+
+Conclusion: coverage for what shipped in §19/§20 is now proportionate to what's actually
+practical to automate in this environment -- the remaining gaps are real-device/real-voice
+interaction checks already tracked in `STATUS.md`, not missing automated coverage that could
+reasonably have been added here.

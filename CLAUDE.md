@@ -42,9 +42,13 @@ tail/bubble seam bug was found, fixed, and visually re-verified, with dependent 
 assets regenerated (§21); a test-data calibration plan (fetch + threshold-sweep scripts) was
 prepared but deliberately not run (§22); and an open, explicitly-unresolved discussion about a
 possible bespoke smaller speaker-embedding model was recorded as exactly that, not a decision
-(§23). Full detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§23 — read those, not just this
-paragraph, and check `git log`/`git remote -v` yourself for the exact current state rather than
-trusting any count or list hardcoded here.
+(§23). **Later the same day**: an emulator was actually spun up in this environment (one already
+existed, see "known-current gaps" below) to verify §19/§20's new code against a real device rather
+than leave it checked in against only a read-through — found and fixed one real pre-existing
+break, added tests specifically for the new features, and confirmed 18 instrumented + 32 unit
+tests all pass (§24). Full detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§24 — read
+those, not just this paragraph, and check `git log`/`git remote -v` yourself for the exact current
+state rather than trusting any count or list hardcoded here.
 
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
@@ -59,16 +63,29 @@ done/pending changed enough to make this orientation paragraph wrong, update thi
 **Known-current gaps** (cross-check against `STATUS.md`'s own list before acting, since that file
 is the one being kept current — this is a compressed pointer, not the authoritative list):
 - Battery/thermal profiling across a full real session hasn't been run — the logging mechanism
-  itself now exists and is release-excluded (§20, 2026-09-05), but no field-test session has
+  itself now exists, is release-excluded, and is verified to actually write its CSV file/header on
+  a real emulator (§20, `BatteryThermalProfilerTest`, 2026-09-05) — but no field-test session has
   actually been logged and analyzed yet; procedure is in `DEVELOPMENT_PLAN.md` §14.1.
 - No release keystore generated yet (deliberately deferred, owner's explicit choice — a scaffold
   exists, see `app/keystore.properties.example`, and a Play Store checklist + a draft
   `PRIVACY_POLICY.md` are ready for whenever this is picked up, see §14.2).
-- Several on-device interaction checks are all still open for the same reason (no microphone in
-  the emulator): the remember/forget tap-through for §11.2, the rename-dialog interaction from
-  §11.1, and now also the new rotary-knob threshold control and the Material color-picker from
-  §19 (2026-09-05) — worth checking all of these together in one real live session rather than
-  separately.
+- An emulator **is** available and usable in this environment — an AVD (`Pixel_9_Pro_XL`, API 36,
+  `google_apis_playstore/x86_64`) already exists under `~/.android/avd` from an earlier session;
+  `/home/konrad/Android/Sdk/emulator/emulator -avd Pixel_9_Pro_XL -no-window -no-audio
+  -no-boot-anim -gpu swiftshader_indirect` boots it headlessly (`/dev/kvm` access works without
+  further setup despite the current user not visibly being in the `kvm` group — an ACL grants it;
+  `test -r/-w /dev/kvm` confirms), then `adb wait-for-device` plus polling
+  `adb shell getprop sys.boot_completed` for `1` confirms it's ready, typically well under a
+  minute. Used 2026-09-05 to run `connectedDebugAndroidTest` for real rather than leaving new code
+  unverified — don't assume "no device available" without actually trying this first. It has no
+  microphone, though, so the "several on-device interaction checks" below are still genuinely
+  open even with it running.
+- Several on-device *interaction* checks are still open — not missing automated test coverage
+  (§24 covers what's now automated and why the rest isn't), but things needing a real person's
+  finger, or a real microphone, or a real second human voice: the remember/forget tap-through for
+  §11.2, the rename-dialog interaction from §11.1, and the new rotary-knob drag feel and the
+  Material color-picker dialog's on-device interaction from §19 (2026-09-05) — worth checking all
+  of these together in one real live session rather than separately.
 - The launcher icon's monochrome/themed variant hasn't been checked with a live "themed icons"
   toggle actually enabled on either device — the tail/bubble seam artwork bug both icon variants
   had is fixed as of 2026-09-05 (§21), but that's a device-interaction gap the artwork fix can't

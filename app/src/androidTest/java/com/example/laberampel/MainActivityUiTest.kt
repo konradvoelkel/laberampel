@@ -57,7 +57,7 @@ class MainActivityUiTest {
         onView(withId(R.id.action_settings)).perform(click())
 
         onView(withId(R.id.rgVadMode)).check(matches(isDisplayed()))
-        onView(withId(R.id.sliderThreshold)).check(matches(isDisplayed()))
+        onView(withId(R.id.knobThreshold)).check(matches(isDisplayed()))
 
         onView(withText(R.string.settings_cancel)).perform(click())
         onView(withText(R.string.settings_threshold_label)).check(doesNotExist())
