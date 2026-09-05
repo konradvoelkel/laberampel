@@ -9,13 +9,18 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** One remembered speaker (DEVELOPMENT_PLAN.md §11.2): a name plus a voice-embedding centroid. */
+/** One remembered speaker (DEVELOPMENT_PLAN.md §11.2): a name plus a voice-embedding centroid.
+ * [preferredColor] (ARGB, added 2026-09-05) is the "attach my favourite color to this speaker
+ * forever" feature -- null for profiles saved before that existed, or for a speaker who was
+ * remembered without ever picking a color, in which case display falls back to the ordinary
+ * per-slot palette cycle (MainActivity.SPEAKER_COLORS) same as any non-remembered speaker. */
 data class SpeakerProfile(
     val id: String,
     val name: String,
     val embedding: FloatArray,
     val createdAtMs: Long,
     val lastSeenAtMs: Long,
+    val preferredColor: Int? = null,
 )
 
 /**
@@ -81,7 +86,12 @@ class SpeakerProfileStore(context: Context) {
 
     /** Returns the new profile's id, or null without writing anything if [MAX_PROFILES] is
      * already reached. */
-    fun save(name: String, embedding: FloatArray, now: Long = System.currentTimeMillis()): String? {
+    fun save(
+        name: String,
+        embedding: FloatArray,
+        now: Long = System.currentTimeMillis(),
+        preferredColor: Int? = null,
+    ): String? {
         val profiles = loadAll()
         if (profiles.size >= MAX_PROFILES) return null
         val profile = SpeakerProfile(
@@ -90,6 +100,7 @@ class SpeakerProfileStore(context: Context) {
             embedding = embedding,
             createdAtMs = now,
             lastSeenAtMs = now,
+            preferredColor = preferredColor,
         )
         writeAll(profiles + profile)
         return profile.id
@@ -97,6 +108,12 @@ class SpeakerProfileStore(context: Context) {
 
     fun delete(id: String) {
         writeAll(loadAll().filterNot { it.id == id })
+    }
+
+    /** The "attach my favourite color to this speaker forever" action -- a no-op if [id] isn't a
+     * currently-stored profile (e.g. it expired or was deleted between load and this call). */
+    fun updateColor(id: String, color: Int) {
+        writeAll(loadAll().map { if (it.id == id) it.copy(preferredColor = color) else it })
     }
 
     /** The Settings "wipe remembered speakers" control -- immediate, unconditional. */
@@ -145,6 +162,10 @@ class SpeakerProfileStore(context: Context) {
         put("embedding", JSONArray(embedding.map { it.toDouble() }))
         put("createdAtMs", createdAtMs)
         put("lastSeenAtMs", lastSeenAtMs)
+        // JSONObject.put silently omits a null value entirely (rather than storing JSON null),
+        // so a profile with no chosen color round-trips back to preferredColor = null via
+        // optInt's own default below, not a stored sentinel.
+        preferredColor?.let { put("preferredColor", it) }
     }
 
     private fun profileFromJson(obj: JSONObject): SpeakerProfile {
@@ -155,6 +176,9 @@ class SpeakerProfileStore(context: Context) {
             embedding = FloatArray(embeddingJson.length()) { embeddingJson.getDouble(it).toFloat() },
             createdAtMs = obj.getLong("createdAtMs"),
             lastSeenAtMs = obj.getLong("lastSeenAtMs"),
+            // Absent for any profile saved before this field existed, or one saved without a
+            // color choice.
+            preferredColor = if (obj.has("preferredColor")) obj.getInt("preferredColor") else null,
         )
     }
 

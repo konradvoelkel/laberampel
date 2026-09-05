@@ -15,8 +15,13 @@ import kotlin.math.sqrt
  */
 class OnlineClusterer(
     private val maxSpeakers: Int,
-    private val similarityThreshold: Float = DEFAULT_SIMILARITY_THRESHOLD,
+    @Volatile var similarityThreshold: Float = DEFAULT_SIMILARITY_THRESHOLD,
 ) {
+    // Mutable (not the constructor-only val it used to be) so a running session's threshold can
+    // be adjusted live from Settings (AudioCaptureService.updateClusteringThreshold) -- @Volatile
+    // is sufficient rather than a lock: it's a single primitive field read once per assign() call,
+    // no compound read-modify-write, and there's exactly one writer (the UI thread) and one reader
+    // (the capture coroutine).
     private val centroids = mutableListOf<FloatArray>()
     private val counts = mutableListOf<Int>()
 

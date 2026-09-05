@@ -22,6 +22,20 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
+    <!-- Per-speaker color choice: same submenu as the name field, persisted forever once the
+         speaker is also remembered (see MainActivity.showRenameSpeakerDialog / SpeakerProfile
+         .preferredColor). The icon itself is tinted to the current color as a live swatch. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSpeakerColor"
+        style="@style/Widget.Material3.Button.TextButton.Icon"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="4dp"
+        android:minHeight="48dp"
+        android:text="@string/speaker_color_action"
+        app:icon="@drawable/ic_palette_24" />
+
     <!-- Cross-session remember/forget toggle, DEVELOPMENT_PLAN.md §11.2. Icon + label text
          (never icon-only) so its purpose and current state are legible without relying on the
          fingerprint glyph alone, both to real users and to TalkBack. -->

@@ -1,6 +1,6 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-04. This file documents where the project actually stands, based on the
+_Last reviewed: 2026-09-05. This file documents where the project actually stands, based on the
 code in this repository — not on what's planned or discussed elsewhere. See `DEVELOPMENT_PLAN.md`
 for the full roadmap, architecture, and decisions log; this file is the current-state snapshot._
 
@@ -34,6 +34,23 @@ work were deliberately held back at the owner's request; ready-to-run prep for b
 `DEVELOPMENT_PLAN.md` §14. See that file's §10.1/§11.2/§14 for full detail — this section is a
 summary, not the record.
 
+**2026-09-05**: a research task (scheduled, cloud-run) on whether stereo/multi-mic positional
+tracking could improve speaker disambiguation — answer was no, not with a phone's own mics,
+recorded in `DEVELOPMENT_PLAN.md` §18. Then a larger owner-requested pass, all in
+`DEVELOPMENT_PLAN.md` §19–§23: the clustering threshold is now adjustable **live** during a
+running session via a new hand-drawn rotary-knob control (§19), per-speaker **color** is now
+configurable the same way names already are and persists forever once a speaker is remembered
+(§19, via a new off-the-shelf Material color-picker dependency), a genuinely stale doc comment and
+a real gap were fixed alongside that (a remembered speaker's name wasn't actually being restored
+automatically on re-match, despite §11.2 having shipped the feature that made it possible), a
+debug-build-only battery/thermal field-test logger was added with a structural (source-set, not
+just flag) guarantee it can't ship in release (§20), a real alignment bug in the launcher icon's
+speech-bubble tail was found, fixed, and visually re-verified, with the dependent store-listing
+PNGs regenerated (§21), a test-data calibration plan was prepared (fetch script + threshold-sweep
+script) but deliberately **not run** (§22), and an open, unresolved discussion about a possible
+bespoke small speaker-embedding model was recorded as exactly that — an open question, not a
+decision (§23).
+
 ## What exists in the app
 
 `app/src/main/java/com/example/laberampel/`:
@@ -48,11 +65,13 @@ summary, not the record.
   `OnlineClusterer`, which gained `seed()`/`currentCentroids()` 2026-09-04 (`DEVELOPMENT_PLAN.md`
   §11.2) so a session can start with pre-populated slots for remembered speakers instead of always
   cold-starting — the core `assign()` clustering logic itself is unchanged.
-- **`SpeakerProfileStore`** (new, 2026-09-04, §11.2) — the one deliberate, opt-in exception to
+- **`SpeakerProfileStore`** (2026-09-04, §11.2) — the one deliberate, opt-in exception to
   "nothing survives closing the app": on-device, `EncryptedFile`-encrypted (Keystore-backed AES256-
   GCM), capped at 8 profiles, 5-day rolling retention swept once per launch. Nothing in the
   ordinary pipeline calls it; it's only ever written to via `MainActivity`'s explicit "Remember
-  this speaker" + consent-dialog flow.
+  this speaker" + consent-dialog flow. `SpeakerProfile` gained an optional `preferredColor` field
+  and the store a `updateColor()` method 2026-09-05 (§19) — the "attach my favourite color to this
+  speaker forever" feature; null-safe for any profile saved before this field existed.
 - **`MainActivity`** — speaker-count stepper (default 3), start/stop, live speech/silence status,
   proportional per-speaker cards with duration + percentage, an empty-state placeholder when
   nobody's spoken yet, a "speaker cap reached" hint once the found-speaker count hits what the
@@ -75,9 +94,29 @@ summary, not the record.
   "Remembered speakers" count and a "Wipe remembered speakers" control. `onSaveInstanceState`/
   `restoreInstanceState` also added 2026-09-04 (§10.1) — fixes a real bug rotation testing found:
   the speaker count, speaker names, and frozen session summary all used to silently reset on any
-  config-change recreation.
-- **`AppSettings`** (new, Phase 5) — SharedPreferences-backed VAD mode + clustering threshold,
-  read once at session start and passed to `AudioCaptureService` via intent extras.
+  config-change recreation (now also covers `speakerColors`, added 2026-09-05).
+  **2026-09-05 (§19)**: Settings is reachable at any time now, not disabled while a session runs —
+  the clustering threshold is `RotaryKnobView`-driven and applies live to a running session, while
+  VAD sensitivity's `RadioGroup` is disabled inside the dialog while running (unchanged behavior,
+  just relocated from the outer menu-item-disable). The rename-speaker dialog gained a "Speaker
+  color" button opening an off-the-shelf Material color-picker dialog
+  (`com.github.Dhaval2404:ColorPicker`); a remembered speaker's name is now also actually restored
+  automatically on re-match in a new session, fixing a real gap a stale doc comment had
+  incorrectly described as still blocked on a feature that had, in fact, already shipped.
+- **`AppSettings`** (Phase 5) — SharedPreferences-backed VAD mode, clustering threshold, and (new
+  2026-09-05) a debug-build-only `profilingEnabled` flag. VAD mode is still read once at session
+  start; the clustering threshold is read at session start **and** can now be pushed live into a
+  running session (see `AudioCaptureService.updateClusteringThreshold` below).
+- **`RotaryKnobView`** (new, 2026-09-05) — a hand-drawn (`onDraw`/`onTouchEvent`) rotary
+  potentiometer-style dial, the first custom-drawn View in this codebase, replacing the flat
+  `Slider` for the clustering-threshold control per the owner's explicit ask. 270-degree sweep,
+  absolute-angle touch mapping with a dead-zone snap, and a custom `AccessibilityDelegateCompat`
+  exposing range info + scroll actions for TalkBack.
+- **`BatteryThermalProfiler`** (new, 2026-09-05) — debug-build-only battery/thermal CSV logger for
+  field testing, opt-in via a debug-only Settings checkbox (default off). Structurally excluded
+  from release: the real implementation lives only under `app/src/debug/java/...`, a no-op stub
+  only under `app/src/release/java/...` — verified by inspecting each variant's own compiled
+  classes, not just asserted.
 - **Editable speaker labels** (new, 2026-09-04, §11.1; fixed same day per owner feedback) — tap
   any speaker card to rename it via a `MaterialAlertDialogBuilder` + `TextInputLayout` dialog,
   with a "Clear name" option to revert to the default "Speaker N". Works in both the live view and
@@ -89,11 +128,16 @@ summary, not the record.
   the speaking order changes between restarts; true cross-session re-identification is the
   separate, deliberately-deferred §11.2.
 
-**App launcher icon** (new, 2026-09-04, §10.3) — a real design replacing the unedited Android
-Studio template (green grid background, robot silhouette): a white speech bubble holding three
-stacked dots in the app's own `speaker_1`/`speaker_2`/`speaker_3` colors, tapering
-largest-to-smallest. A proper adaptive icon (background/foreground/monochrome layers), with the
-legacy raster fallback icons deleted as genuinely dead weight given `minSdk 29`.
+**App launcher icon** (2026-09-04, §10.3; tail-seam fix 2026-09-05, §21) — a real design replacing
+the unedited Android Studio template (green grid background, robot silhouette): a white speech
+bubble holding three stacked dots in the app's own `speaker_1`/`speaker_2`/`speaker_3` colors,
+tapering largest-to-smallest. A proper adaptive icon (background/foreground/monochrome layers),
+with the legacy raster fallback icons deleted as genuinely dead weight given `minSdk 29`. The
+bubble's tail was redrawn 2026-09-05 as a single continuous polygon (a V-notch in the bottom edge)
+instead of a separately-overlapping triangle, fixing a real visible seam the owner spotted; the
+dependent `store_listing/assets/ic_launcher_hires_512.png` and `feature_graphic_1024x500.png` were
+regenerated/patched to match. Still open: a live on-device check with Android 13+ "themed icons"
+actually toggled on (STATUS.md's own "not yet verified" list below).
 
 **Build tooling** (bumped 2026-09-04, §12) — AGP 9.3.0, Kotlin 2.4.10 (built-in-Kotlin, no
 separate Kotlin Gradle plugin), Gradle 9.7.1, compileSdk 37/targetSdk 36, Java/Kotlin target 21.
@@ -113,18 +157,21 @@ entirely. sherpa-onnx's own `libsherpa-onnx-jni.so` (still v1.13.7) was directly
 clear`-fresh install: all three native libraries 16KB-aligned in the actually-installed APK, a
 real live session starts and stops cleanly with zero new files anywhere in app data.
 
-Unit tests (JVM, no device): 25 tests — `SegmentAccumulator`/`SpeakerTimeAggregator` (8, unchanged),
-`OnlineClusterer` (10, up from 6 — 2026-09-04 added coverage for `seed()`/`currentCentroids()`,
-§11.2), and new 2026-09-04 `ScreenshotLightTest`/`ScreenshotDarkTest` (6, Paparazzi screenshot
-matrix, §10.1) — all passing, including `verifyPaparazziDebug`. Instrumented tests (on-device): 14
-total — `VadSileroParityTest` (VAD output parity), `PrivacyStorageAuditTest` (full pipeline vs. a
-bundled fixture, asserts zero new/growing files), `MainActivityUiTest` (3, static-screen Espresso
-coverage + accessibility scanner), and new 2026-09-04: `MainActivitySessionTest` (2 — a real-session
-start/stop test and the rotation-survival regression test, §10.1), `DiarizationAccuracyTest` (1 —
-scores the real pipeline's output against real AMI meeting audio, §6), and `SpeakerProfileStoreTest`
-(6 — encryption/cap/retention/wipe coverage for §11.2). All 14 pass on the emulator (API 36);
-`VadSileroParityTest`/`PrivacyStorageAuditTest` were previously confirmed on the owner's physical
-Pixel 10 Pro too (not re-run there this pass, nor were the new ones).
+Unit tests (JVM, no device): 26 tests — `SegmentAccumulator`/`SpeakerTimeAggregator` (8, unchanged),
+`OnlineClusterer` (11, up from 10 — 2026-09-05 added coverage for live-mutable
+`similarityThreshold`, §19), and `ScreenshotLightTest`/`ScreenshotDarkTest` (6, Paparazzi screenshot
+matrix, §10.1; goldens re-recorded 2026-09-05 for the new `RotaryKnobView` and "Speaker color"
+button) — all passing, including `verifyPaparazziDebug` (re-verified against the re-recorded
+goldens 2026-09-05). Instrumented tests (on-device): 16 total, **up from 14 but not yet re-run
+against a device in this pass** — no emulator or physical device was available in the environment
+this 2026-09-05 work was done in, so the 2 new `SpeakerProfileStoreTest` cases
+(`preferredColorRoundTripsAndDefaultsToNullForOlderProfiles`, `updateColorPersistsAndIsANoOpFor
+AnUnknownId`) are written and reviewed but genuinely unverified on-device — flagged here rather
+than assumed passing. The other 14 (`VadSileroParityTest`, `PrivacyStorageAuditTest`,
+`MainActivityUiTest` (3), `MainActivitySessionTest` (2), `DiarizationAccuracyTest`, and the
+original `SpeakerProfileStoreTest` cases (6)) last confirmed passing on the emulator (API 36)
+2026-09-04; `VadSileroParityTest`/`PrivacyStorageAuditTest` were also confirmed on the owner's
+physical Pixel 10 Pro before that.
 
 ## What's NOT yet verified
 
@@ -151,9 +198,23 @@ Pixel 10 Pro too (not re-run there this pass, nor were the new ones).
   Same "emulator has no mic" limitation §11.1's own rename-dialog interaction already had.
 - **Launcher icon's monochrome/themed variant** — the regular icon is confirmed on both the
   emulator and the physical Pixel 10 Pro (rounded-square mask there, showing even more of the
-  bubble than the emulator's circular mask), but the monochrome variant wasn't checked with a
-  live "themed icons" toggle on either device. See `DEVELOPMENT_PLAN.md` §10.3. A 512×512 PNG for
-  the Play Store listing itself also isn't produced yet.
+  bubble than the emulator's circular mask). The tail/bubble seam bug both variants shared is
+  fixed (`DEVELOPMENT_PLAN.md` §21, 2026-09-05), but the monochrome variant still hasn't been
+  checked with a live "themed icons" toggle actually enabled on either device — that's a
+  device-interaction gap the fix itself can't close. (The 512×512 Play Store PNG this bullet used
+  to also flag as missing was actually produced in the 2026-09-04 alpha-launch prep pass below;
+  this bullet just hadn't been updated to say so until now.)
+- **The knob/color-picker interaction from §19 (2026-09-05)** — `RotaryKnobView`'s drag feel and
+  the Material color-picker dialog's on-device behavior during a real running (microphone) session
+  haven't been tried on a device at all yet; built and Paparazzi-screenshotted only. Same
+  "emulator has no mic" limitation as the item above and §11.1/§11.2's own still-open interaction
+  checks — worth doing all of these together in one real session.
+- **The 2 new `SpeakerProfileStoreTest` color cases (§19, 2026-09-05)** — written, reviewed, not
+  run on any device or emulator (none was available in the environment this work was done in).
+- **The debug-only battery/thermal logger itself (§20, 2026-09-05)** — the logging *mechanism* was
+  built and its release-exclusion verified by inspecting compiled classes, but no actual field-test
+  session has been logged and analyzed yet. That's still the separately-tracked §14.1 item, now
+  just actually possible to run when picked up.
 
 **Alpha-launch prep pass, 2026-09-04**: with the physical device unavailable until evening, most
 of the Play Store prep that doesn't need it got done — see `DEVELOPMENT_PLAN.md` §14.2 for the
@@ -211,10 +272,12 @@ trigger on until now), which found and fixed two real, previously-latent bugs in
    (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK (already done, §16),
    only for Play Store distribution.
 4. The live multi-speaker screenshot for the store listing, the on-device remember/forget flow +
-   rename-dialog interaction check (§11.1/§11.2) — the physical device is available now, just not
-   done yet — and, separately, a Google Play Developer account, sharing/hosting
-   `PRIVACY_POLICY.md` properly, and the actual Play Console submission (tester list for Closed
-   testing, content rating, data safety form).
+   rename-dialog interaction check (§11.1/§11.2) — now also including the new rotary knob and
+   color-picker interaction from §19, since they're the same rename/settings dialogs and the same
+   underlying device-interaction gap — the physical device is available now, just not done yet —
+   and, separately, a Google Play Developer account, sharing/hosting `PRIVACY_POLICY.md` properly,
+   and the actual Play Console submission (tester list for Closed testing, content rating, data
+   safety form).
 5. A friend/family test session beyond the owner's own test (Phase 3's exit criterion is
    technically met, and a real 3-person mixed session already happened, §17 — but nobody's
    independently installed it themselves yet, which still needs #2 above).
@@ -222,4 +285,19 @@ trigger on until now), which found and fixed two real, previously-latent bugs in
    procedure ready) — the one remaining Phase 4 exit-criterion gap, held back this pass at the
    owner's request.
 7. Launcher icon's monochrome/themed-icon variant hasn't been checked with a live "themed icons"
-   toggle on either device (the 512×512 Play Store PNG itself is now done, see above).
+   toggle on either device (the 512×512 Play Store PNG itself is now done, see above; the
+   tail/bubble seam bug both icon variants had is fixed as of 2026-09-05, §21).
+8. Run the actually-prepared-but-not-executed test-data calibration plan (`DEVELOPMENT_PLAN.md`
+   §22): `research/scripts/fetch_ami_extended.sh` (network + disk cost, needs the owner's
+   go-ahead), then `research/scripts/sweep_clustering_threshold.py` against the larger dataset, to
+   turn the shipped `similarity_threshold=0.4` default from "one small pilot suggested this" into
+   an actually-calibrated choice. Recording new fixture audio for the specific similar-voice
+   conflation case would need real people's consent and is explicitly the owner's call, not
+   something to do unprompted.
+9. Re-run instrumented tests on a real device/emulator (none was available for this 2026-09-05
+   pass) — specifically the 2 new `SpeakerProfileStoreTest` color cases from §19, genuinely
+   unverified on-device so far.
+10. Pick up the open, unresolved discussion in `DEVELOPMENT_PLAN.md` §23 (a possible bespoke,
+    smaller speaker-embedding model distilled from TitaNet, its training economics, and whether
+    monetization would need to enter the picture) whenever the owner wants to think it through —
+    recorded as a discussion starting point, not a task with a defined next action yet.

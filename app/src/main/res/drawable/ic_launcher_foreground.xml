@@ -5,7 +5,13 @@
      this app tracks relative speaking-time proportions among several people, not a single-value
      signal (see DEVELOPMENT_PLAN.md §9 decision 5). Dot colors are the app's own first three
      speaker colors (colors.xml speaker_1/2/3), tying the icon to the actual in-app palette; the
-     top-to-bottom size taper is a small wink at "who talks most." -->
+     top-to-bottom size taper is a small wink at "who talks most."
+
+     The bubble outline is one continuous polygon rather than a rounded rect plus a separately
+     overlapping tail triangle: the tail is a V-notch cut directly into the bottom edge. An
+     earlier version drew the tail as its own closed subpath whose top vertices sat just inside
+     the bubble's rounded corner instead of flush on the flat bottom edge, leaving a visible seam
+     between the two shapes at small sizes (found 2026-09-05, see DEVELOPMENT_PLAN.md). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -13,7 +19,7 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M38,20 L70,20 A16,16 0 0 1 86,36 L86,56 A16,16 0 0 1 70,72 L38,72 A16,16 0 0 1 22,56 L22,36 A16,16 0 0 1 38,20 Z M34,70 L29,80 L44,70 Z" />
+        android:pathData="M38,20 L70,20 A16,16 0 0 1 86,36 L86,56 A16,16 0 0 1 70,72 L46,72 L32,84 L34,72 L38,72 A16,16 0 0 1 22,56 L22,36 A16,16 0 0 1 38,20 Z" />
     <path
         android:fillColor="#E53935"
         android:pathData="M47,33 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 z" />

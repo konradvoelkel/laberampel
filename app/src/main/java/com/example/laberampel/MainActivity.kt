@@ -35,8 +35,9 @@ import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.github.dhaval2404.colorpicker.MaterialColorPickerDialog
+import com.github.dhaval2404.colorpicker.model.ColorShape
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.TextInputEditText
 import com.konovalov.vad.silero.config.Mode
 import kotlinx.coroutines.Job
@@ -89,9 +90,19 @@ class MainActivity : AppCompatActivity() {
     // match: OnlineClusterer cold-starts its centroids every session, so "slot 0" in a new
     // session is whichever voice happens to speak first, not necessarily the same person who was
     // slot 0 last time -- a name can end up attached to the wrong person if the speaking order
-    // changes between restarts. True cross-session re-identification would need persisted
-    // embeddings, which is the much bigger, deliberately-deferred §11.2 decision, not this.
+    // changes between restarts, UNLESS that speaker was explicitly remembered (§11.2), in which
+    // case AudioCaptureService seeds their slot from their saved voice embedding and
+    // onServiceConnected below restores their name (and color, see speakerColors) from that same
+    // seeded profile -- fixed 2026-09-05, this comment used to (incorrectly, by the time §11.2
+    // shipped) describe that restoration as not yet possible.
     private val speakerNames = mutableMapOf<Int, String>()
+
+    // Per-speaker display color override (DEVELOPMENT_PLAN.md), mirroring speakerNames: in-memory
+    // only unless the speaker is also remembered (§11.2), in which case it's persisted forever in
+    // their SpeakerProfile via profileStore.updateColor and restored the same way as the name
+    // above. speakerColor(slot) falls back to the fixed SPEAKER_COLORS palette cycle for any slot
+    // with no override here.
+    private val speakerColors = mutableMapOf<Int, Int>()
 
     // Cross-session remember/forget (DEVELOPMENT_PLAN.md §11.2). lastKnownCentroids mirrors
     // lastKnownDurations -- frozen at stop so "remember this speaker" still has something to
@@ -117,6 +128,13 @@ class MainActivity : AppCompatActivity() {
             isSessionRunning = true
             speakerProfileIdsBySlot.clear()
             speakerProfileIdsBySlot.putAll(binder.getService().seededProfileIds)
+            // Restore each remembered speaker's name and color from their seeded profile, so a
+            // recognized voice looks like the same speaker again instead of "Speaker N" until
+            // manually renamed every session.
+            binder.getService().seededProfiles.forEach { (slot, profile) ->
+                speakerNames[slot] = profile.name
+                profile.preferredColor?.let { speakerColors[slot] = it }
+            }
             updateUiForRunningState()
             observeSpeechState()
             observeSpeakerDurations()
@@ -196,7 +214,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_main, menu)
-        settingsMenuItem = menu.findItem(R.id.action_settings).apply { isEnabled = !isSessionRunning }
+        // Settings is reachable at any time now -- the clustering threshold applies live to a
+        // running session (DEVELOPMENT_PLAN.md), unlike VAD sensitivity, which still only takes
+        // effect at the next session start and is disabled inside the dialog itself while running.
+        settingsMenuItem = menu.findItem(R.id.action_settings)
         return true
     }
 
@@ -239,6 +260,8 @@ class MainActivity : AppCompatActivity() {
         outState.putLongArray(STATE_DURATION_VALUES, lastKnownDurations.values.toLongArray())
         outState.putIntArray(STATE_NAME_SLOTS, speakerNames.keys.toIntArray())
         outState.putStringArray(STATE_NAME_VALUES, speakerNames.values.toTypedArray())
+        outState.putIntArray(STATE_COLOR_SLOTS, speakerColors.keys.toIntArray())
+        outState.putIntArray(STATE_COLOR_VALUES, speakerColors.values.toIntArray())
     }
 
     private fun restoreInstanceState(savedInstanceState: Bundle?) {
@@ -253,6 +276,11 @@ class MainActivity : AppCompatActivity() {
         val nameValues = savedInstanceState.getStringArray(STATE_NAME_VALUES) ?: emptyArray()
         speakerNames.clear()
         nameSlots.indices.forEach { speakerNames[nameSlots[it]] = nameValues[it] }
+
+        val colorSlots = savedInstanceState.getIntArray(STATE_COLOR_SLOTS) ?: IntArray(0)
+        val colorValues = savedInstanceState.getIntArray(STATE_COLOR_VALUES) ?: IntArray(0)
+        speakerColors.clear()
+        colorSlots.indices.forEach { speakerColors[colorSlots[it]] = colorValues[it] }
     }
 
     override fun onStop() {
@@ -480,7 +508,7 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun speakerColor(slot: Int): Int =
-        ContextCompat.getColor(this, SPEAKER_COLORS[slot % SPEAKER_COLORS.size])
+        speakerColors[slot] ?: ContextCompat.getColor(this, SPEAKER_COLORS[slot % SPEAKER_COLORS.size])
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
@@ -504,9 +532,6 @@ class MainActivity : AppCompatActivity() {
         btnRecord.setIconResource(if (isSessionRunning) R.drawable.ic_stop_24 else R.drawable.ic_mic_24)
         btnSpeakerCountMinus.isEnabled = !isSessionRunning
         btnSpeakerCountPlus.isEnabled = !isSessionRunning
-        // Settings (VAD sensitivity, clustering threshold) only take effect at session start --
-        // disabled while running so it's clear a mid-session change wouldn't do anything yet.
-        settingsMenuItem?.isEnabled = !isSessionRunning
         if (!isSessionRunning) {
             tvStatus.text = getString(R.string.status_stopped)
         }
@@ -516,7 +541,8 @@ class MainActivity : AppCompatActivity() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_settings, null)
         val rgVadMode = dialogView.findViewById<RadioGroup>(R.id.rgVadMode)
         val tvThresholdValue = dialogView.findViewById<TextView>(R.id.tvThresholdValue)
-        val sliderThreshold = dialogView.findViewById<Slider>(R.id.sliderThreshold)
+        val knobThreshold = dialogView.findViewById<RotaryKnobView>(R.id.knobThreshold)
+        val tvThresholdHint = dialogView.findViewById<TextView>(R.id.tvThresholdHint)
         val tvRememberedSpeakersCount = dialogView.findViewById<TextView>(R.id.tvRememberedSpeakersCount)
         val btnWipeRememberedSpeakers = dialogView.findViewById<MaterialButton>(R.id.btnWipeRememberedSpeakers)
         val btnOpenSourceLicenses = dialogView.findViewById<MaterialButton>(R.id.btnOpenSourceLicenses)
@@ -538,13 +564,16 @@ class MainActivity : AppCompatActivity() {
                 .setMessage(R.string.settings_wipe_remembered_speakers_confirm_body)
                 .setPositiveButton(R.string.settings_wipe_confirm_action) { _, _ ->
                     profileStore.wipeAll()
-                    // Also revert any slot's display name back to "Speaker N" if it came from a
-                    // now-wiped remembered profile -- otherwise the name stays on screen with
-                    // nothing that looks wiped, which reads as "the wipe didn't work" (real
-                    // feedback from testing this on-device). A name typed for a speaker who was
-                    // never remembered is untouched, same as speakerProfileIdsBySlot itself only
-                    // ever tracked remembered slots.
-                    speakerProfileIdsBySlot.keys.forEach { slot -> speakerNames.remove(slot) }
+                    // Also revert any slot's display name and color back to the defaults if they
+                    // came from a now-wiped remembered profile -- otherwise they stay on screen
+                    // with nothing that looks wiped, which reads as "the wipe didn't work" (real
+                    // feedback from testing this on-device). A name/color set for a speaker who
+                    // was never remembered is untouched, same as speakerProfileIdsBySlot itself
+                    // only ever tracked remembered slots.
+                    speakerProfileIdsBySlot.keys.forEach { slot ->
+                        speakerNames.remove(slot)
+                        speakerColors.remove(slot)
+                    }
                     speakerProfileIdsBySlot.clear()
                     renderRememberedSpeakersCount()
                     renderInto(lastKnownDurations)
@@ -565,22 +594,50 @@ class MainActivity : AppCompatActivity() {
             else -> Mode.NORMAL
         }
 
-        fun renderThreshold(value: Int) {
-            tvThresholdValue.text = "%.2f".format(value / 100f)
-        }
+        // VAD sensitivity is still read only at AudioCaptureService.onStartCommand -- a
+        // mid-session change to it wouldn't do anything, so the control stays disabled while
+        // running, unlike the threshold knob below.
+        rgVadMode.isEnabled = !isSessionRunning
+        for (i in 0 until rgVadMode.childCount) rgVadMode.getChildAt(i).isEnabled = !isSessionRunning
 
         rgVadMode.check(modeToRadioId(settings.vadMode))
-        val initialValue = (settings.clusteringThreshold * 100).roundToInt()
-        sliderThreshold.value = initialValue.toFloat()
-        renderThreshold(initialValue)
-        sliderThreshold.addOnChangeListener { _, value, _ -> renderThreshold(value.roundToInt()) }
+        knobThreshold.value = settings.clusteringThreshold
+        tvThresholdValue.text = "%.2f".format(knobThreshold.value)
+        tvThresholdHint.setText(
+            if (isSessionRunning) R.string.settings_threshold_applies_live else R.string.settings_applies_next_session,
+        )
+        knobThreshold.onValueChanged = { value ->
+            tvThresholdValue.text = "%.2f".format(value)
+            // Threshold is live: applies to a running session immediately, not gated behind the
+            // dialog's own Save button the way VAD mode still is (DEVELOPMENT_PLAN.md).
+            if (isSessionRunning) {
+                settings.clusteringThreshold = value
+                boundService?.updateClusteringThreshold(value)
+            }
+        }
+
+        // Debug-build-only field-test toggle (DEVELOPMENT_PLAN.md) -- BuildConfig.DEBUG, not the
+        // separate ENABLE_PROFILING flag AudioCaptureService checks, since this is purely about
+        // whether the *control* is shown at all, not whether logging is structurally possible
+        // (which BatteryThermalProfiler's per-build-type source sets already guarantee). Appended
+        // programmatically rather than duplicating dialog_settings.xml into a debug-only layout
+        // variant, since it's the one row that differs.
+        if (BuildConfig.DEBUG) {
+            (dialogView as LinearLayout).addView(
+                MaterialCheckBox(this).apply {
+                    text = getString(R.string.settings_profiling_toggle)
+                    isChecked = settings.profilingEnabled
+                    setOnCheckedChangeListener { _, checked -> settings.profilingEnabled = checked }
+                },
+            )
+        }
 
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.settings)
             .setView(dialogView)
             .setPositiveButton(R.string.settings_save) { _, _ ->
                 settings.vadMode = radioIdToMode(rgVadMode.checkedRadioButtonId)
-                settings.clusteringThreshold = sliderThreshold.value / 100f
+                settings.clusteringThreshold = knobThreshold.value
             }
             .setNegativeButton(R.string.settings_cancel, null)
             .setNeutralButton(R.string.settings_reset) { _, _ -> settings.resetToDefaults() }
@@ -593,6 +650,7 @@ class MainActivity : AppCompatActivity() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_rename_speaker, null)
         val etName = dialogView.findViewById<TextInputEditText>(R.id.etSpeakerName)
         val btnRemember = dialogView.findViewById<MaterialButton>(R.id.btnRememberSpeaker)
+        val btnSpeakerColor = dialogView.findViewById<MaterialButton>(R.id.btnSpeakerColor)
         etName.setText(speakerNames[slot])
         etName.setSelection(etName.text?.length ?: 0)
 
@@ -607,18 +665,42 @@ class MainActivity : AppCompatActivity() {
         }
         renderRememberButton()
 
+        // Color swatch shown as the button's own icon tint -- see it before you tap it, same as
+        // any color-picker entry point.
+        fun renderSpeakerColorButton() {
+            btnSpeakerColor.iconTint = ColorStateList.valueOf(speakerColor(slot))
+        }
+        renderSpeakerColorButton()
+
+        btnSpeakerColor.setOnClickListener {
+            MaterialColorPickerDialog.Builder(this)
+                .setTitle(getString(R.string.speaker_color_picker_title, currentDisplayName()))
+                .setColorShape(ColorShape.CIRCLE)
+                .setDefaultColor(speakerColor(slot))
+                .setColorListener { color, _ ->
+                    speakerColors[slot] = color
+                    renderSpeakerColorButton()
+                    // Already remembered -- persist the new color as the "forever" one right
+                    // away, same as picking a color after remembering would.
+                    speakerProfileIdsBySlot[slot]?.let { profileId -> profileStore.updateColor(profileId, color) }
+                    renderInto(lastKnownDurations)
+                }
+                .show()
+        }
+
         btnRemember.setOnClickListener {
             val existingProfileId = speakerProfileIdsBySlot[slot]
             if (existingProfileId != null) {
                 showForgetSpeakerDialog(currentDisplayName()) {
                     profileStore.delete(existingProfileId)
                     speakerProfileIdsBySlot.remove(slot)
-                    // Revert the display name too, not just the remembered-profile bookkeeping --
-                    // otherwise the card still shows the old name with nothing that looks
-                    // forgotten. Clear the text field as well as the backing map, so the outer
-                    // dialog's own "Save" button (which re-reads etName's current text) can't
-                    // silently re-commit the name we just cleared.
+                    // Revert the display name and color too, not just the remembered-profile
+                    // bookkeeping -- otherwise the card still shows the old name/color with
+                    // nothing that looks forgotten. Clear the text field as well as the backing
+                    // map, so the outer dialog's own "Save" button (which re-reads etName's
+                    // current text) can't silently re-commit the name we just cleared.
                     speakerNames.remove(slot)
+                    speakerColors.remove(slot)
                     etName.setText("")
                     renderRememberButton()
                     renderInto(lastKnownDurations)
@@ -632,7 +714,10 @@ class MainActivity : AppCompatActivity() {
                         // than save nothing under a name.
                         return@showRememberSpeakerConsentDialog
                     }
-                    val savedId = profileStore.save(currentDisplayName(), embedding)
+                    // Carry over an already-chosen session-only color so it becomes the
+                    // "forever" one from the moment of remembering, instead of requiring a
+                    // second color pick right after this one.
+                    val savedId = profileStore.save(currentDisplayName(), embedding, preferredColor = speakerColors[slot])
                     if (savedId != null) {
                         speakerProfileIdsBySlot[slot] = savedId
                         renderRememberButton()
@@ -712,6 +797,8 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_DURATION_VALUES = "lastKnownDurations.values"
         private const val STATE_NAME_SLOTS = "speakerNames.slots"
         private const val STATE_NAME_VALUES = "speakerNames.values"
+        private const val STATE_COLOR_SLOTS = "speakerColors.slots"
+        private const val STATE_COLOR_VALUES = "speakerColors.values"
 
         private val SPEAKER_COLORS = intArrayOf(
             R.color.speaker_1,

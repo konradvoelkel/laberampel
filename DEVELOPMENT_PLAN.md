@@ -1026,3 +1026,240 @@ data would need the same "never persisted, session-only" treatment as the rest o
 **Decision**: not implemented, not planned. The existing VAD -> embedding -> clustering ->
 aggregation pipeline stays the approach; positional tracking would require external hardware
 (extra mics + MCU) that's out of scope for a single-app, no-accessory product.
+
+## 19. Live-adjustable clustering threshold (rotary knob) and per-speaker color (2026-09-05)
+
+Two owner-requested features, shipped together since they touch the same Settings/rename-dialog
+UI and the same "attach to a remembered speaker forever" mechanism.
+
+**Live threshold, old-school knob UI.** The clustering-similarity threshold used to only take
+effect at the *next* session start (`AppSettings.clusteringThreshold` read once by
+`AudioCaptureService.onStartCommand`); the Settings menu item was disabled outright while a
+session ran, specifically because a mid-session change wouldn't have done anything. Both are now
+untrue: `OnlineClusterer.similarityThreshold` is `@Volatile var` instead of a constructor-only
+`val` (a single primitive field, read once per `assign()` call, so `@Volatile` is enough --
+no lock needed, exactly one writer (the UI thread) and one reader (the capture coroutine));
+`AudioCaptureService` holds the running session's clusterer instance and exposes
+`updateClusteringThreshold(Float)` through the existing `LocalBinder`; `MainActivity` calls it
+immediately whenever the knob moves *while a session is running*, and still only persists via
+`AppSettings` for next-session use when nothing is running (VAD sensitivity keeps the old
+next-session-only behavior and its `RadioGroup` is disabled while running -- that part of Settings
+genuinely can't take effect mid-session, since `VadSilero` is constructed once at capture start).
+
+The flat Material `Slider` is gone, replaced by a new custom `RotaryKnobView`
+(`app/src/main/java/com/example/laberampel/RotaryKnobView.kt`) -- the owner's explicit ask for
+"a manual potentiometer knob dial" rather than a slider. It's the first hand-drawn (`onDraw`/
+`onTouchEvent`) custom View in this codebase (everything else, including the per-speaker fairness
+bars, is programmatic composition of stock Material components) -- a real gap, not a style
+deviation, since nothing like a drag-to-rotate dial exists off the shelf in Material Components.
+Sweeps 270 degrees (7-o'clock to 5-o'clock, like a physical potentiometer, not a full circle with
+no visual zero/full anchor); touch mapping is absolute angle-from-center, not relative drag delta,
+with a dead-zone snap so touching the uncovered bottom 90 degrees clamps to whichever end is
+angularly closer rather than jumping unpredictably. Accessible via a custom
+`AccessibilityDelegateCompat` exposing `RangeInfoCompat` and handling
+`ACTION_SCROLL_FORWARD`/`BACKWARD`, plus a live `contentDescription` announcing the current
+percentage -- the standard pattern for a custom range widget, verified by reasoning through the
+API, not yet confirmed with a real screen reader on-device.
+
+**Per-speaker color, persisted forever via the existing remember mechanism.** Mirrors how names
+already work: `speakerColors: MutableMap<Int, Int>` in `MainActivity` alongside the existing
+`speakerNames`, `speakerColor(slot)` checks it before falling back to the fixed `SPEAKER_COLORS`
+palette cycle, and it round-trips through rotation via `onSaveInstanceState`/`restoreInstanceState`
+the same way names do. "Attach forever" is `SpeakerProfile.preferredColor: Int?` (nullable, so
+profiles saved before this field existed still load fine) plus a new
+`SpeakerProfileStore.updateColor(id, color)` -- the color is genuinely permanent only once the
+speaker is also remembered/fingerprinted (§11.2), exactly as asked; picking a color for a
+not-yet-remembered speaker is session-only, same relationship the name already had, until they
+tap "Remember this speaker" -- at which point `profileStore.save(...)` now also carries over
+whatever color was already chosen, so it becomes permanent from that moment rather than requiring
+a second pick.
+
+The color picker itself is an **off-the-shelf** Material color-picker dialog
+(`com.github.Dhaval2404:ColorPicker:2.3`, Apache-2.0, via JitPack -- already a repository in this
+project for `android-vad`), per the owner's explicit preference over hand-rolling a swatch grid.
+Worth flagging honestly: its last release is 2021-12-03, and it depends on the long-removed Kotlin
+`kotlin-android-extensions` Gradle plugin -- for building the *library itself*, which JitPack still
+does successfully on demand (verified: `./gradlew :app:dependencies` resolves it cleanly against
+this project's AGP 9.3.0/Kotlin 2.4.10, and `assembleDebug`/`assembleRelease` both build with it).
+Nothing about *consuming* a pre-built AAR requires that plugin at this project's end. If JitPack
+ever stops being able to build this old a commit, the owner's own stated fallback (a plain curated
+palette grid, no library) is the documented plan B, not a new decision to make from scratch.
+`app/src/main/assets/open_source_notices.txt` and `gradle/libs.versions.toml` /
+`app/build.gradle.kts` were updated for the new dependency, per this project's existing
+per-dependency-license-check habit (§15).
+
+**Fixed alongside, found while wiring color restoration**: a remembered speaker's *name* wasn't
+actually being restored automatically when their voice was re-matched in a new session either --
+a stale doc comment above `MainActivity.speakerNames` described this as still blocked on
+cross-session re-identification, which had in fact already shipped (§11.2) by the time that
+comment was written; the restoration code itself was simply never added. `AudioCaptureService` now
+exposes the full seeded `SpeakerProfile` list (not just ids) via `seededProfiles`, and
+`MainActivity.onServiceConnected` restores both name and color from it. The owner confirmed fixing
+this alongside the color feature, since it's the identical seeding code path.
+
+**Verified**: `assembleDebug`/`assembleRelease` both succeed; the icon fix (§21) and this section
+were built and tested together. **Not yet verified**: the knob's actual feel and the color
+picker's on-device interaction during a real running (microphone) session -- same "emulator has no
+mic" limitation this file's other interactive-feature entries (§11.1, §11.2) already note. Worth a
+real check next live session, alongside those still-open items.
+
+## 20. Debug-only battery/thermal field-test logging (2026-09-05)
+
+Owner wants battery/thermal data logged during real field-test sessions for later offline
+analysis, but explicitly only in debug builds, with a structural (not just runtime) guarantee it
+can't end up in the distributed app, and opt-in per session so it never logs more than a
+deliberate choice to profile a specific test run.
+
+**The off-switch is a source-set boundary, not a flag.** `app/build.gradle.kts` has
+`isMinifyEnabled = false` for release and, until now, no `buildFeatures { buildConfig }` at all --
+R8 never runs, so a bare `if (BuildConfig.DEBUG)` guard would **not** have been stripped from a
+release APK's compiled classes, which would have failed the owner's actual requirement even though
+it looks like it satisfies it. Real mechanism: `BatteryThermalProfiler` (same class name/package)
+exists as a real, polling implementation only under `app/src/debug/java/...`, and as a no-op stub
+only under `app/src/release/java/...` -- **not** `app/src/main`, since a build-type source set
+(debug or release) is compiled *together with* main but the two build types are never compiled
+together with each other; putting the class in `main` as well caused an immediate
+"Redeclaration"/duplicate-class compile error, corrected during this pass. Verified concretely, not
+just asserted: `assembleDebug`'s compiled classes include `BatteryThermalProfiler` plus its
+`$Companion` and `$pollRunnable$1` inner classes; `assembleRelease`'s compiled classes contain only
+the two-line stub, nothing else -- the polling/file-writing code is physically absent from a
+release APK, not merely dead code a flag happens to skip.
+
+Layered on top, purely for human-visible clarity (not the actual mechanism): `buildConfigField
+("boolean", "ENABLE_PROFILING", ...)`, `"true"` in `debug`, `"false"` in `release`.
+`AudioCaptureService.startCapture` only constructs/starts a profiler when both that field is true
+*and* the new `AppSettings.profilingEnabled` (default `false`, a debug-build-only checkbox
+appended programmatically to the Settings dialog, `if (BuildConfig.DEBUG)`) is on -- so even a
+debug build never logs unless a person doing a field test deliberately opts in for that session.
+
+**What it logs**: every 5 seconds while a session runs, one CSV row (`timestampMs,batteryPct,
+tempC,thermalStatus`) to `File(context.noBackupFilesDir, "profiling/session-<startTimeMs>.csv")`
+-- same `noBackupFilesDir` precedent as `SpeakerProfileStore`, so it doesn't ride along in a
+backup/sync path either, though unencrypted (battery percentage and thermal status aren't a voice
+biometric, so `SpeakerProfileStore`'s encryption-at-rest requirement doesn't apply here). Battery
+from a one-shot `ACTION_BATTERY_CHANGED` sticky-broadcast read (`EXTRA_LEVEL`/`EXTRA_SCALE`/
+`EXTRA_TEMPERATURE`); thermal from `PowerManager.currentThermalStatus` (API 29+, matches this
+project's `minSdk` with no version gate needed).
+
+**Extraction**: no `FileProvider` exists in the manifest, and none was added for this -- a debug
+build is debuggable by definition, so `adb pull
+/data/data/com.example.laberampel/no_backup/profiling/` on the device used for a field test is the
+documented extraction path. Revisit only if a field tester without `adb` access ever actually needs
+this, not preemptively.
+
+**Not yet run**: this is the logging mechanism only -- the actual "run a full ~45 minute session
+and analyze the log" battery/thermal profiling pass itself is still the separately-held-back item
+from §14.1, deliberately not done this pass either. This section makes that eventual pass able to
+produce real data when it happens; it doesn't do the pass itself.
+
+## 21. Launcher icon speech-bubble seam, fixed (2026-09-05)
+
+Owner reported the speech-bubble logo's tail looked "slightly wrong... not perfectly aligned, at
+least in some versions." Confirmed and root-caused, not just patched on a hunch: rendered the
+exact `pathData` from `ic_launcher_foreground.xml` as an equivalent standalone SVG (Android vector
+`pathData` is SVG-path-syntax-compatible) and viewed it -- a real, visible white gap/notch where
+the tail met the bubble's bottom-left corner. Cause: the tail was drawn as its own closed subpath
+(`M34,70 L29,80 L44,70 Z`) whose top vertices sat *inside* the bubble's rounded bottom-left corner
+(the actual corner boundary at x=34 is y ~71.5, not the tail's y=70) rather than flush against the
+bubble's flat bottom edge (x in [38,70], y=72) -- an overlapping, not-quite-attached second shape,
+not a single continuous outline.
+
+**Fix**: redrew the outline as one continuous simple polygon -- the tail is now a V-notch cut
+directly into the bottom edge (`...L70,72 L46,72 L32,84 L34,72 L38,72 A16,16...`) instead of a
+separately-overlapping triangle, so there's no seam by construction, not by careful coordinate
+tuning that could regress again later. Applied identically to `ic_launcher_foreground.xml` and
+`ic_launcher_monochrome.xml` (which had the exact same bug, plus a real risk of an actual
+punched-through hole given its `evenOdd` fill rule for the dot cutouts). Verified visually
+before/after via the same SVG-render technique, at both full-canvas and cropped-tail-region zoom,
+for both variants and the adaptive-icon circle-mask crop -- confirmed the seam is gone, not just
+that the path compiles.
+
+**Regenerated the dependent store-listing assets** that were composited from these same vector
+layers (§14.2): `store_listing/assets/ic_launcher_hires_512.png` (fully regenerated from the
+corrected background+foreground vectors via Inkscape, pixel-matched against the original's
+scale/padding) and `feature_graphic_1024x500.png` (surgically patched: found the old icon's exact
+pixel bounding box, rendered only the corrected foreground at the matching scale with a
+transparent background, and alpha-composited it over the existing image at that position --
+leaving the marketing text and background, which needed no change, byte-identical outside that
+region).
+
+**Closes STATUS.md's open item 7 partially**: the monochrome variant's *artwork* bug is fixed here
+(same silhouette fix as the regular icon). What's still open, and can't be resolved remotely: a
+live on-device check with the Android 13+ "themed icons" toggle actually enabled, on either the
+emulator or the physical Pixel 10 Pro -- worth doing together with the other still-open on-device
+checks (§19's knob/color picker, §11.2's remember/forget tap-through).
+
+## 22. Testing-data calibration plan -- prepared, not run (2026-09-05)
+
+Owner's observation: the project needs more/better test data to calibrate its "magic numbers"
+(`similarity_threshold=0.4`, `MIN_SEGMENT_S=0.3`) with real evidence rather than a single small
+pilot and one anecdote (§17's real conflation/phantom-speaker report). Asked for a plan plus
+ready-to-run scaffolding for both the Python research harness and the Android side -- explicitly
+**not** to actually run it yet.
+
+**What's missing from current coverage**: the existing AMI pilot (3 meetings, `research/data/ami/
+PROVENANCE.md`) is enough to catch a gross regression but too thin to confidently retune a default
+that was itself set from that same pilot (§9 decision 1's own honest framing: "a wash, not a fix",
+"small gains on some files, small regressions on others"). It also contains no similar-sounding-
+voice conflation case matching what the owner actually hit with a real colleague, since that's a
+property of *which* two people happen to speak, not something AMI's existing labels can select
+for.
+
+**Prepared, in order of what unblocks what**:
+1. `research/scripts/fetch_ami_extended.sh` -- pulls 6 more AMI meetings (2 more per ES/IS/TS
+   category, alongside the original pilot's one each), roughly tripling the file count for the
+   same two streams already used. Not run: real network fetch (~800MB-1GB estimated), and its own
+   comment says so plainly plus what to do about `SHA256SUMS.txt` after an actual run.
+2. `research/scripts/sweep_clustering_threshold.py` -- the counterpart to §17's
+   `sweep_min_segment_s.py`, but sweeping `similarity_threshold` (0.3 through 0.6) instead, at the
+   already-established-safe `MIN_SEGMENT_S=0.3`. Written to run against the *current* small pilot
+   today (so it's not blocked on step 1), with an explicit note that a sweep from only 3 meetings
+   is a sanity check, not a confident retune -- swap in the larger `MEETINGS` list from step 1
+   once that's actually been fetched before treating results as authoritative.
+3. **Deliberately not attempted**: fixture recordings of genuinely similar-sounding voices, or of
+   controlled noise/phantom-cluster scenarios -- AMI's real-meeting audio doesn't happen to
+   contain a labeled version of the owner's specific colleague-conflation case, and recording new
+   ones needs actual people's actual voices with actual consent, the same "everyone in the room
+   should know" posture §7 already requires for the live app itself. This is squarely something
+   the owner would need to do themselves (or explicitly direct), not something to record on
+   anyone's behalf without asking first.
+4. **Android side**: no new instrumented test fixtures were added, because there's nothing to add
+   yet without step 3's real recordings -- once those exist, the plan is short labeled WAV clips
+   (a few seconds each, two similar voices back-to-back) checked into `app/src/androidTest/assets`
+   alongside whatever fixtures already exist there, run through the same VAD -> embedding ->
+   clustering pipeline the existing instrumented tests already exercise, asserting the two voices
+   land in *different* slots at whatever threshold the sweep above ends up recommending.
+
+Nothing above was executed. Running step 1 (network + disk cost) and step 3 (needs real people)
+both need the owner's own go-ahead; step 2 can be run any time against the current pilot without
+that, whenever picking this back up.
+
+## 23. Open question, not a decision: a bespoke small speaker-embedding model (2026-09-05)
+
+Recorded verbatim per the owner's own framing -- an open train of thought to discuss, explicitly
+**not** researched, answered, or scheduled as work in this pass. Do not treat any of the following
+as resolved just because it's written down; the point of writing it here is so it doesn't get lost
+and doesn't get silently re-litigated from scratch either, next time it comes up.
+
+The owner's questions, as asked:
+- Could a much smaller model be **distilled** from the current TitaNet-small model's logits/
+  embeddings, specifically for this app's narrower need (relative speaker-*similarity* within one
+  session, not open-set speaker identification against a large enrolled population) -- rather than
+  needing TitaNet's full generality?
+- What was TitaNet-small actually **trained on**, and **how much compute** went into training it?
+  Needed to judge whether a much smaller distilled (or from-scratch) model could plausibly
+  approach its quality for this narrower task, versus needing comparably serious data/compute
+  itself.
+- If distillation alone doesn't get there, what would the **training economics** of a bespoke
+  small model look like -- is this within reach for a hobby/side project, or does it require real
+  budget?
+- If it turns out non-trivial in cost, **monetization** needs to be discussed -- but the owner was
+  explicit that this only makes sense at all if the resulting model is genuinely *better* at
+  distinguishing speakers than what ships today; spending money to end up with a same-or-worse
+  model isn't the goal.
+- The owner's own instinct: the actual goal (better disambiguation for a live, casual, few-speaker
+  conversation setting) is probably reachable with a much smaller model than TitaNet, but the
+  training economics aren't known well enough yet to judge whether that's realistic for a free app.
+
+No answers, estimates, or recommendations are given here on purpose -- this is the discussion
+starting point, not a conclusion.

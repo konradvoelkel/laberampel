@@ -69,6 +69,13 @@ class AudioCaptureService : Service() {
     // mark a profile as seen (resetting its 5-day retention clock) when its slot gets real speech.
     private var seededProfileIdsBySlot: Map<Int, String> = emptyMap()
     val seededProfileIds: Map<Int, String> get() = seededProfileIdsBySlot
+
+    // Same seeding as seededProfileIdsBySlot, but the full profile -- so MainActivity can restore
+    // a remembered speaker's name and preferred color automatically when their voice is re-matched
+    // in a new session, not just know that slot corresponds to *some* remembered profile.
+    private var seededProfilesBySlot: Map<Int, SpeakerProfile> = emptyMap()
+    val seededProfiles: Map<Int, SpeakerProfile> get() = seededProfilesBySlot
+
     private val seenProfileIdsThisSession = mutableSetOf<String>()
 
     private var captureJob: Job? = null
@@ -78,6 +85,15 @@ class AudioCaptureService : Service() {
     private var ringBuffer: AudioRingBuffer? = null
     private var titaNetEmbedder: TitaNetEmbedder? = null
     private lateinit var profileStore: SpeakerProfileStore
+
+    // Held for the running session's lifetime so a live Settings change can reach it (see
+    // updateClusteringThreshold below) -- null whenever no session is running.
+    private var clusterer: OnlineClusterer? = null
+
+    // Debug-build-only field-test logging (DEVELOPMENT_PLAN.md) -- BatteryThermalProfiler is a
+    // no-op stub outside debug builds regardless of ENABLE_PROFILING/profilingEnabled below, so
+    // this is never non-null in a release build.
+    private var batteryThermalProfiler: BatteryThermalProfiler? = null
 
     // A stable instance (not recreated per session) so any StateFlow collector bound to
     // [speakerDurationsMs] keeps working across a stop/restart cycle -- see reset() calls below.
@@ -165,7 +181,8 @@ class AudioCaptureService : Service() {
         )
 
         val segmentAccumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
-        val clusterer = OnlineClusterer(maxSpeakers = maxSpeakers, similarityThreshold = clusteringThreshold)
+        val activeClusterer = OnlineClusterer(maxSpeakers = maxSpeakers, similarityThreshold = clusteringThreshold)
+        clusterer = activeClusterer
         speakerTimeAggregator.reset()
         val embedder = TitaNetEmbedder(applicationContext)
         titaNetEmbedder = embedder
@@ -177,12 +194,19 @@ class AudioCaptureService : Service() {
         // given, before any real audio arrives.
         profileStore = SpeakerProfileStore(applicationContext)
         val rememberedProfiles = profileStore.loadAll().sortedByDescending { it.lastSeenAtMs }
-        val seededCount = clusterer.seed(rememberedProfiles.map { it.embedding })
+        val seededCount = activeClusterer.seed(rememberedProfiles.map { it.embedding })
         seededProfileIdsBySlot = rememberedProfiles.take(seededCount)
             .mapIndexed { slot, profile -> slot to profile.id }
             .toMap()
+        seededProfilesBySlot = rememberedProfiles.take(seededCount)
+            .mapIndexed { slot, profile -> slot to profile }
+            .toMap()
         seenProfileIdsThisSession.clear()
-        _speakerCentroids.value = clusterer.currentCentroids()
+        _speakerCentroids.value = activeClusterer.currentCentroids()
+
+        if (BuildConfig.ENABLE_PROFILING && AppSettings(applicationContext).profilingEnabled) {
+            batteryThermalProfiler = BatteryThermalProfiler(applicationContext).also { it.start() }
+        }
 
         record.startRecording()
 
@@ -203,10 +227,10 @@ class AudioCaptureService : Service() {
                         if (segment != null) {
                             val embedding = embedder.embed(segment, SAMPLE_RATE_HZ)
                             if (embedding != null) {
-                                val speakerSlot = clusterer.assign(embedding)
+                                val speakerSlot = activeClusterer.assign(embedding)
                                 val durationMs = segment.size * 1000L / SAMPLE_RATE_HZ
                                 speakerTimeAggregator.addSegment(speakerSlot, durationMs)
-                                _speakerCentroids.value = clusterer.currentCentroids()
+                                _speakerCentroids.value = activeClusterer.currentCentroids()
                                 seededProfileIdsBySlot[speakerSlot]?.let { seenProfileIdsThisSession.add(it) }
                             }
                         }
@@ -219,6 +243,13 @@ class AudioCaptureService : Service() {
                 embedder.release()
             }
         }
+    }
+
+    /** Pushes a Settings threshold change into the running session immediately
+     * (DEVELOPMENT_PLAN.md: live-adjustable clustering threshold), rather than only taking effect
+     * on the next session start. A no-op if no session is currently running. */
+    fun updateClusteringThreshold(threshold: Float) {
+        clusterer?.similarityThreshold = threshold.coerceIn(0f, 1f)
     }
 
     private fun createAudioRecord(source: Int, bufferSize: Int): AudioRecord? = try {
@@ -240,6 +271,9 @@ class AudioCaptureService : Service() {
     private fun stopCapture() {
         captureJob?.cancel()
         captureJob = null
+        clusterer = null
+        batteryThermalProfiler?.stop()
+        batteryThermalProfiler = null
         audioRecord = null
         ringBuffer = null
         titaNetEmbedder = null
@@ -251,6 +285,7 @@ class AudioCaptureService : Service() {
             profileStore.markSeen(seenProfileIdsThisSession)
         }
         seededProfileIdsBySlot = emptyMap()
+        seededProfilesBySlot = emptyMap()
         seenProfileIdsThisSession.clear()
         _speakerCentroids.value = emptyMap()
     }

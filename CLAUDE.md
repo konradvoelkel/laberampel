@@ -11,62 +11,86 @@ was drafted. Don't re-ask about anything already resolved in §9's decisions log
 subsection below — check there first, including whether something already marked "done" has an
 open verification caveat attached (several do; that's not the same as "not done").
 
-## Where things actually stand (last updated 2026-09-04)
+## Where things actually stand (last updated 2026-09-05)
 
 Phases 0–5 each have a first pass done and verified with real on-device testing (both an
-emulator and the owner's physical Pixel 10 Pro), plus two substantial waves of work beyond the
-original 5-phase plan, both done 2026-09-04. The first wave: a full Material 3 UI redesign, a
-bare-minimum automated test suite, a real app icon, editable speaker labels, and the long-deferred
-AGP/Kotlin/Gradle version bump, which surfaced a genuinely serious new finding (16KB page-size
-incompatibility) fixed the same day (§13) by pinning `onnxruntime-android` to a version chosen
-empirically, not just bumped blindly. The second wave, later the same day, worked through the
-resulting "suggested next steps" list end to end: the rest of automated UI testing (§10.1 — a
-real-session test, a rotation/config-change survival test that found and fixed a real bug, and a
-Paparazzi screenshot matrix), a labeled diarization-accuracy regression test against real AMI
-meeting audio (§6), the `strings.xml` locale-mix fix (§10.2), and — the big one, after an explicit
-design conversation with the owner rather than being silently built — cross-session speaker
-re-identification (§11.2), which narrowed the core privacy guarantee in one deliberate, documented
-way (see below) rather than relaxing it wholesale. Battery/thermal profiling and the release
-keystore/Play Console work were explicitly held back this pass at the owner's request, with
-ready-to-run prep left in place (§14) rather than either being done or left as a bare TODO. A third
-wave, still the same day: a pre-publication audit (clean — see §15), MIT licensing plus an in-app
-"Open source licenses" screen (owner's explicit choices), and then the repo actually going public
-at `https://github.com/konradvoelkel/laberampel` with a first alpha release, `v0.1.0-alpha`
-(debug APK, no keystore needed for that) — see §16. That also produced this project's first real
-CI run ever (the workflow existed since Phase 0 but had nothing to push to before now), which found
-and fixed two genuine, previously-latent bugs in `android-ci.yml` — worth knowing about before
-assuming CI has ever meaningfully validated anything before this pass. Full detail is in
-`STATUS.md` and `DEVELOPMENT_PLAN.md` §10–§16 — read those, not just this paragraph, and check
-`git log`/`git remote -v` yourself for the exact current state rather than trusting any count or
-list hardcoded here.
+emulator and the owner's physical Pixel 10 Pro), plus several substantial waves of work beyond the
+original 5-phase plan. 2026-09-04's waves: a full Material 3 UI redesign, a bare-minimum automated
+test suite, a real app icon, editable speaker labels, the AGP/Kotlin/Gradle version bump (which
+surfaced and same-day-fixed a 16KB page-size incompatibility, §13), the rest of automated UI
+testing (§10.1), a labeled diarization-accuracy regression test (§6), a `strings.xml` fix (§10.2),
+cross-session speaker re-identification after an explicit design conversation with the owner
+(§11.2, which narrowed the core privacy guarantee in one deliberate way, see below), a
+pre-publication audit (§15), MIT licensing + an in-app licenses screen, the repo getting a real
+remote and a first alpha release `v0.1.0-alpha` (§16), this project's actual first CI run (which
+found and fixed two real bugs in `android-ci.yml`), and — from real mixed-use feedback the alpha
+release enabled — a root-caused (not guessed) fix for phantom near-empty speaker rows, plus a
+disproven hypothesis about segment length worth not silently re-trying (§17).
+
+**2026-09-05**: a scheduled cloud research task on stereo/multi-mic positional tracking for
+speaker disambiguation, concluded not worth pursuing (§18, the phone's own mics can't do useful
+direction-of-arrival estimation — same conclusion the two most relevant research groups already
+reached). Then a larger owner-requested pass, §19–§23: the clustering threshold is now
+live-adjustable during a running session via a new hand-drawn rotary-knob control, replacing the
+flat slider; per-speaker color is now configurable the same way names are, persisting forever once
+a speaker is remembered (via a new off-the-shelf Material color-picker dependency), and a stale
+doc comment plus a real gap were fixed alongside that (remembered speakers' names weren't actually
+being auto-restored on re-match, despite the feature that enables it having shipped in §11.2)
+(§19); a debug-build-only battery/thermal field-test logger was added with a structural
+(source-set, not just a flag) guarantee it can't ship in release (§20); a real launcher-icon
+tail/bubble seam bug was found, fixed, and visually re-verified, with dependent store-listing
+assets regenerated (§21); a test-data calibration plan (fetch + threshold-sweep scripts) was
+prepared but deliberately not run (§22); and an open, explicitly-unresolved discussion about a
+possible bespoke smaller speaker-embedding model was recorded as exactly that, not a decision
+(§23). Full detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§23 — read those, not just this
+paragraph, and check `git log`/`git remote -v` yourself for the exact current state rather than
+trusting any count or list hardcoded here.
 
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
-updated after real progress was made. This file was substantially rewritten on 2026-09-04
-specifically to fix that — if you do substantial work in a future session, update `STATUS.md` (the
-detailed record) and, if the *shape* of what's done/pending changed enough to make this
-orientation paragraph wrong, update this file too, in the same commit as the work.
+updated after real progress was made. A later revision separately claimed the repo had gone public
+when `gh api` later showed it was actually still private (a `git ls-remote` success had been
+mistaken for proof of public access — it just meant locally-authenticated credentials worked) —
+that's fixed below, but stands as a second concrete example of why this file needs updating in the
+same commit as the work, not from memory of what a past session intended. If you do substantial
+work in a future session, update `STATUS.md` (the detailed record) and, if the *shape* of what's
+done/pending changed enough to make this orientation paragraph wrong, update this file too.
 
 **Known-current gaps** (cross-check against `STATUS.md`'s own list before acting, since that file
 is the one being kept current — this is a compressed pointer, not the authoritative list):
-- Battery/thermal profiling across a full real session hasn't been run — deliberately held back
-  this pass; procedure is ready to go, see `DEVELOPMENT_PLAN.md` §14.1.
+- Battery/thermal profiling across a full real session hasn't been run — the logging mechanism
+  itself now exists and is release-excluded (§20, 2026-09-05), but no field-test session has
+  actually been logged and analyzed yet; procedure is in `DEVELOPMENT_PLAN.md` §14.1.
 - No release keystore generated yet (deliberately deferred, owner's explicit choice — a scaffold
   exists, see `app/keystore.properties.example`, and a Play Store checklist + a draft
   `PRIVACY_POLICY.md` are ready for whenever this is picked up, see §14.2).
-- The on-device remember/forget tap-through for §11.2 (fingerprint icon → consent dialog → saved
-  profile) hasn't been manually verified on a live session yet — same "emulator has no mic"
-  limitation §11.1's own rename-dialog interaction already had, not new. Worth checking together
-  next real live test session.
+- Several on-device interaction checks are all still open for the same reason (no microphone in
+  the emulator): the remember/forget tap-through for §11.2, the rename-dialog interaction from
+  §11.1, and now also the new rotary-knob threshold control and the Material color-picker from
+  §19 (2026-09-05) — worth checking all of these together in one real live session rather than
+  separately.
+- The launcher icon's monochrome/themed variant hasn't been checked with a live "themed icons"
+  toggle actually enabled on either device — the tail/bubble seam artwork bug both icon variants
+  had is fixed as of 2026-09-05 (§21), but that's a device-interaction gap the artwork fix can't
+  close on its own.
 - A friend/family test session beyond the owner's own test is still open (Phase 3's stated exit
-  criterion is technically met, but nobody besides the owner has tried it) — now actually possible
-  via the published `v0.1.0-alpha` release, not just hypothetical.
-- The repo has a real remote now: `origin` → `https://github.com/konradvoelkel/laberampel`
-  (public), local `master` tracks `origin/main`. `gh` is authenticated as the owner. Don't assume
-  a fresh session starts with no remote the way earlier sessions did — check `git remote -v`
-  first, since pushing is a real publish action requiring the owner's explicit go-ahead per
-  session, not something a general "the repo is public now" fact from a past session authorizes
-  on its own.
+  criterion is technically met, but nobody besides the owner has tried it) — possible via the
+  published `v0.1.0-alpha` release once the repo is public or specific friends are added as
+  collaborators (see below).
+- The test-data calibration plan from §22 (2026-09-05) is prepared, not run: fetching a larger AMI
+  subset and re-sweeping `similarity_threshold` against it, to replace "one small pilot suggested
+  0.4" with an actually-calibrated default. Needs the owner's go-ahead (real network/disk cost).
+- §23's open discussion (a possible bespoke, smaller speaker-embedding model, its training
+  economics, and whether monetization would need to enter the picture) is recorded but genuinely
+  unresolved — don't treat it as a task with a defined next action, and don't silently re-research
+  or re-litigate it without the owner.
+- The repo has a real remote: `origin` → `https://github.com/konradvoelkel/laberampel`, local
+  `master` tracks `origin/main`. **It is private**, by the owner's explicit choice (confirmed via
+  `gh api`, not just `git ls-remote` succeeding, which only proves locally-authenticated
+  credentials work, not public access) — an earlier revision of this file wrongly said "public";
+  don't repeat that mistake, and don't assume a fresh session starts with no remote at all the way
+  much earlier sessions did. `gh` is authenticated as the owner. Pushing (and any visibility
+  change) is a real publish action requiring the owner's explicit go-ahead per session.
 
 ## Constraints that still apply regardless of environment
 
@@ -89,7 +113,10 @@ is the one being kept current — this is a compressed pointer, not the authorit
   at session start (not an auto-discovered cap); minimum device tier 2023+ mid-range; strict
   no-export, nothing survives closing the app; public distribution (e.g. Play Store) is a real
   goal; fairness indicator uses per-speaker distinguishing colors, not a literal red/yellow/green
-  traffic light (§9 decision 5) — this also shaped the app icon design (§10.3).
+  traffic light (§9 decision 5) — this also shaped the app icon design (§10.3). Since 2026-09-05
+  (§19), a speaker's color is also user-configurable (not just the fixed `SPEAKER_COLORS` palette
+  cycle) via the rename dialog, and persists forever once that speaker is remembered (§11.2) —
+  `MainActivity.speakerColor(slot)` is the one place that resolves the actual color to show.
 - Build tooling is current as of 2026-09-04: AGP 9.3.0, Kotlin 2.4.10 (AGP's built-in Kotlin
   support — there's no separate `org.jetbrains.kotlin.android` plugin applied anymore, don't
   re-add it), Gradle 9.7.1, compileSdk 37/targetSdk 36, Java/Kotlin target 21. Building locally

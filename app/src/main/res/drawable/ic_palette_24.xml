@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artist's-palette glyph for the "speaker color" action. Tinted to the speaker's current color
+     at runtime (MainActivity.renderSpeakerColorButton), so the icon doubles as a live swatch of
+     the chosen color: the thumb-hole and three small dots are knocked out (evenOdd) so the
+     palette shape stays recognizable as a shape even when fully tinted one flat color, the same
+     technique ic_launcher_monochrome.xml uses for its dots. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12,3 C7,3 3,6.58 3,11 C3,14.31 5.69,16.5 8.5,16.5 L9.7,16.5 C10.36,16.5 10.9,17.04 10.9,17.7 C10.9,18 10.78,18.27 10.6,18.5 C10.34,18.83 10.2,19.24 10.2,19.67 C10.2,20.7 11.02,21.5 12.03,21.5 C17.05,21.5 21,17.3 21,12 C21,7.03 17.03,3 12,3 Z
+                           M7,11.5 a1.5,1.5 0 1,1 0,-3.01 a1.5,1.5 0 0,1 0,3.01 Z
+                           M11.5,8 a1.5,1.5 0 1,1 0,-3.01 a1.5,1.5 0 0,1 0,3.01 Z
+                           M16.5,9.5 a1.5,1.5 0 1,1 0,-3.01 a1.5,1.5 0 0,1 0,3.01 Z" />
+</vector>

@@ -47,13 +47,25 @@ android {
     }
 
     buildTypes {
+        debug {
+            // The real off-switch is structural, not this flag: BatteryThermalProfiler.kt has a
+            // no-op stub under src/main and a real implementation under src/debug -- AGP's own
+            // source-set selection means the polling code is physically absent from a release
+            // build's compiled classes, not just skipped at runtime. This field is an explicit,
+            // greppable marker of that intent, layered on top (DEVELOPMENT_PLAN.md).
+            buildConfigField("boolean", "ENABLE_PROFILING", "true")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasReleaseSigningConfig) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            buildConfigField("boolean", "ENABLE_PROFILING", "false")
         }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -101,6 +113,10 @@ dependencies {
     // Remembered-speaker profiles (DEVELOPMENT_PLAN.md §11.2): Keystore-backed AES256-GCM
     // encryption for the one on-device file that's allowed to outlive a session.
     implementation(libs.androidx.security.crypto)
+    // Off-the-shelf Material color-picker dialog for per-speaker color choice -- last released
+    // 2021-12-03 (JitPack), so verified it actually resolves/builds under this project's current
+    // AGP/Kotlin before relying on it (DEVELOPMENT_PLAN.md).
+    implementation(libs.dhaval2404.colorpicker)
     testImplementation(libs.junit)
     testImplementation(libs.paparazzi)
     androidTestImplementation(libs.androidx.junit)

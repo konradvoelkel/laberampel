@@ -139,6 +139,29 @@ class SpeakerProfileStoreTest {
     }
 
     @Test
+    fun preferredColorRoundTripsAndDefaultsToNullForOlderProfiles() {
+        // DEVELOPMENT_PLAN.md: "attach my favourite color to this speaker forever" -- a profile
+        // saved without a color must load back as null (not some sentinel), same shape an
+        // already-stored pre-this-feature profile would have.
+        val idWithoutColor = store.save("NoColor", floatArrayOf(1f, 0f))
+        assertNull(store.loadAll().first { it.id == idWithoutColor }.preferredColor)
+
+        val idWithColor = store.save("WithColor", floatArrayOf(0f, 1f), preferredColor = 0xFF112233.toInt())
+        assertEquals(0xFF112233.toInt(), store.loadAll().first { it.id == idWithColor }.preferredColor)
+    }
+
+    @Test
+    fun updateColorPersistsAndIsANoOpForAnUnknownId() {
+        val id = store.save("Speaker", floatArrayOf(1f, 0f))!!
+        store.updateColor(id, 0xFFAABBCC.toInt())
+        assertEquals(0xFFAABBCC.toInt(), store.loadAll().first { it.id == id }.preferredColor)
+
+        // Doesn't throw, doesn't write anything for an id that isn't (or no longer is) stored.
+        store.updateColor("not-a-real-id", 0xFF000000.toInt())
+        assertEquals(1, store.count)
+    }
+
+    @Test
     fun wipeAllRemovesEverythingImmediately() {
         store.save("A", floatArrayOf(1f, 0f))
         store.save("B", floatArrayOf(0f, 1f))

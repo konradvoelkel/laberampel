@@ -107,6 +107,29 @@ class OnlineClustererTest {
     }
 
     @Test
+    fun similarityThresholdIsMutableAndTakesEffectImmediately() {
+        // DEVELOPMENT_PLAN.md: live-adjustable clustering threshold -- similarityThreshold used
+        // to be a constructor-only val; this is now a var, checked live on every assign() call,
+        // not just at construction (AudioCaptureService.updateClusteringThreshold pushes exactly
+        // this kind of live change into a running session's clusterer).
+        val clusterer = OnlineClusterer(maxSpeakers = 6, similarityThreshold = 0.99f)
+        clusterer.assign(floatArrayOf(1f, 0f)) // cluster 0, centroid (1, 0)
+        // cosine((0.6, 0.8), (1, 0)) = 0.6, below the strict 0.99 threshold -> a new cluster.
+        val strictIdx = clusterer.assign(floatArrayOf(0.6f, 0.8f))
+        assertEquals(1, strictIdx)
+        assertEquals(2, clusterer.numSpeakersFound)
+
+        // Loosen the threshold live, then assign a third, previously-unseen vector whose best
+        // match is cluster 0 at the same 0.6 similarity (cosine((0.6, -0.8), (1, 0)) = 0.6, and
+        // it's dissimilar to cluster 1's (0.6, 0.8) centroid) -- was below 0.99 a moment ago, now
+        // above the loosened 0.5, so it must reuse cluster 0 instead of spawning a third cluster.
+        clusterer.similarityThreshold = 0.5f
+        val looseIdx = clusterer.assign(floatArrayOf(0.6f, -0.8f))
+        assertEquals(0, looseIdx)
+        assertEquals(2, clusterer.numSpeakersFound)
+    }
+
+    @Test
     fun cosineSimilarityMatchesExpectedValues() {
         assertEquals(1f, OnlineClusterer.cosineSimilarity(floatArrayOf(1f, 0f), floatArrayOf(1f, 0f)), 1e-6f)
         assertEquals(0f, OnlineClusterer.cosineSimilarity(floatArrayOf(1f, 0f), floatArrayOf(0f, 1f)), 1e-6f)

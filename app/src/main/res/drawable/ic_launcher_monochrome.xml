@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Themed/monochrome variant (Android 13+ "Material You" icon theming, single system-chosen
-     tint). Same silhouette as ic_launcher_foreground.xml, but the three dots are cut out as holes
-     (evenOdd fill) rather than drawn as separate colored circles on top: under one flat tint,
-     same-color filled circles on a same-color bubble would simply disappear, so they need to be
-     negative space instead to stay visible as a "bubble with three dots" shape. -->
+     tint). Same silhouette as ic_launcher_foreground.xml (see that file's comment for the
+     2026-09-05 tail/bubble seam fix), but the three dots are cut out as holes (evenOdd fill)
+     rather than drawn as separate colored circles on top: under one flat tint, same-color filled
+     circles on a same-color bubble would simply disappear, so they need to be negative space
+     instead to stay visible as a "bubble with three dots" shape. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -12,7 +13,7 @@
     <path
         android:fillColor="#FF000000"
         android:fillType="evenOdd"
-        android:pathData="M38,20 L70,20 A16,16 0 0 1 86,36 L86,56 A16,16 0 0 1 70,72 L38,72 A16,16 0 0 1 22,56 L22,36 A16,16 0 0 1 38,20 Z M34,70 L29,80 L44,70 Z
+        android:pathData="M38,20 L70,20 A16,16 0 0 1 86,36 L86,56 A16,16 0 0 1 70,72 L46,72 L32,84 L34,72 L38,72 A16,16 0 0 1 22,56 L22,36 A16,16 0 0 1 38,20 Z
                            M47,33 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 z
                            M48,48 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 z
                            M49,61 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 z" />

@@ -27,6 +27,14 @@ class AppSettings(context: Context) {
         get() = prefs.getFloat(KEY_CLUSTERING_THRESHOLD, DEFAULT_CLUSTERING_THRESHOLD)
         set(value) = prefs.edit().putFloat(KEY_CLUSTERING_THRESHOLD, value.coerceIn(0f, 1f)).apply()
 
+    // Debug-build-only battery/thermal field-test logging (DEVELOPMENT_PLAN.md): opt-in, defaults
+    // OFF even in a debug build, so a log file is only ever written for a session someone
+    // deliberately chose to profile, not automatically. BatteryThermalProfiler itself is a no-op
+    // stub outside debug builds regardless of this value -- see that class.
+    var profilingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PROFILING_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_PROFILING_ENABLED, value).apply()
+
     fun resetToDefaults() {
         prefs.edit().clear().apply()
     }
@@ -35,6 +43,7 @@ class AppSettings(context: Context) {
         private const val PREFS_NAME = "laberampel_settings"
         private const val KEY_VAD_MODE = "vad_mode"
         private const val KEY_CLUSTERING_THRESHOLD = "clustering_threshold"
+        private const val KEY_PROFILING_ENABLED = "profiling_enabled"
 
         val DEFAULT_VAD_MODE: Mode = Mode.NORMAL
         const val DEFAULT_CLUSTERING_THRESHOLD: Float = OnlineClusterer.DEFAULT_SIMILARITY_THRESHOLD
