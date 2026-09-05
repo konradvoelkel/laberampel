@@ -1065,3 +1065,217 @@ A fourth item (their app persists recorded audio to a WAV file on disk before pr
 opposite of Laberampel's core privacy guarantee) was surfaced but the owner chose not to record it
 -- noted here only so a future session doesn't wonder why it's absent despite being mentioned in
 this session's own summary to the owner.
+
+## 27. Implementation plan: pyannote-informed diarization improvements (2026-09-05) -- PLANNING ONLY, no code written yet
+
+Follow-up to §26: a chat discussion (not yet written up anywhere else) dug into *why* pyannote's
+`speaker-diarization-3.1` pipeline scores ~15.9% DER against Laberampel's own measured 28.9%, and
+what's actually learnable from that gap. This section is the resulting **thorough, ordered
+implementation plan** the owner asked for -- written so a fresh session tomorrow can start
+executing it without needing this conversation's context. **Nothing below has been implemented.**
+Each phase has an explicit stop/go gate; do not skip ahead of a gate that hasn't been passed.
+
+### Why the gap exists (the analysis this plan is built on)
+
+Pyannote's pipeline is three stages, like Laberampel's, but qualitatively different in two of them:
+
+- **Segmentation**: not just VAD. `pyannote/segmentation-3.0` is a small (~1.5M param) joint model
+  (SincNet frontend -> 4-layer BiLSTM -> a 7-class "powerset" head) that does speech/silence,
+  speaker-change detection, *and* overlap detection (up to 3 concurrent speakers) in one pass over
+  a 10-second window. Laberampel currently does this as two cruder, separate steps: Silero VAD
+  (speech/silence only, via `VadSilero`) -> fixed-length/silence-gap chunking
+  (`SegmentAccumulator`, no speaker-change or overlap awareness at all).
+- **Embedding**: ECAPA-TDNN, not TitaNet -- but published EER numbers put these in the same tier
+  (roughly 0.7-2% EER on VoxCeleb each; one comparison found TitaNet's own EER slightly *lower*).
+  **Almost certainly not the main source of the gap.**
+- **Clustering**: offline agglomerative hierarchical clustering over the *entire* recording, able
+  to revisit every assignment using the whole file's pairwise similarities. Laberampel's online
+  leader-follower `OnlineClusterer` commits to a slot the instant a segment arrives, with zero
+  lookahead, because the product shows live updates while people are still talking (§9, a
+  deliberate choice). **This is very likely the single biggest driver of the gap, and it is not
+  adoptable without giving up the live/streaming product itself** -- don't expect any of the work
+  below to close the full 28.9% -> 15.9% gap; a real chunk of it is a trade-off already knowingly
+  accepted, not a bug.
+
+Three threads follow from this, ordered below by cost/certainty (cheapest and most certain first):
+**Thread A** (embedding model swap), **Thread B** (joint local segmentation model, the biggest
+architectural change but the most likely to actually move the needle within the streaming
+constraint), **Thread C** (logit-based distillation, the most speculative, explicitly gated behind
+A and B). A **Phase 0** (licensing) and a **Phase 1** (check whether `sherpa-onnx` -- already a
+dependency -- has already solved part of this) come first and block nothing but must happen before
+any model is actually downloaded/integrated.
+
+### Phase 0 -- Licensing/provenance gate (do this first; ~30-60 min; no code)
+
+Same bar §15's pre-publication audit already applied to every other vendored model: compatible
+with public/commercial redistribution, proper attribution documented in a new `PROVENANCE_*.md`
+following `research/models/PROVENANCE_titanet.md`'s exact format (source URL, checksum, license,
+I/O contract read directly from the ONNX graph, not assumed).
+
+- **`pyannote/segmentation-3.0`**: confirmed **MIT-licensed**; the official HuggingFace page is
+  gated behind a click-through/token (same pattern TitaNet's own HF page already had, per the
+  existing TitaNet provenance doc) but an **un-gated ONNX mirror exists**:
+  `onnx-community/pyannote-segmentation-3.0`. Before using that mirror: independently verify it's
+  a faithful conversion of the official weights (compare output on a known test input against the
+  official model if feasible, or at minimum check the mirror repo's own stated provenance) --
+  mirrors aren't automatically trustworthy just because they're convenient, same skepticism this
+  project already applies elsewhere (§13's "don't trust a version number, verify empirically").
+- **ECAPA-TDNN**: a pre-converted ONNX candidate exists at
+  `Wespeaker/wespeaker-ecapa-tdnn512-LM` on HuggingFace (~24.9MB, trained on VoxCeleb2, 5994
+  speakers) via the WeSpeaker project. Confirm WeSpeaker's actual license directly from its own
+  repository/model card (expected Apache-2.0 given the broader ecosystem, but verify, don't
+  assume) before use. Prefer a model already known to work with `sherpa-onnx`'s Kotlin/Python
+  bindings (see Phase 1/2) over this HF mirror if one turns up, for the same "avoid hand-rolling
+  feature extraction" reason `PROVENANCE_titanet.md` gives for using sherpa-onnx's own conversion
+  of TitaNet.
+- Output of this phase: two short provenance write-ups (or a documented reason not to proceed with
+  a given model, e.g. an incompatible license) -- no model file needs to be integrated into the
+  app yet, just confirmed usable.
+
+### Phase 1 -- Check whether `sherpa-onnx` already solves part of this (do this before any custom integration)
+
+`sherpa-onnx` (already a Laberampel dependency, via `TitaNetEmbedder`) advertises **"speaker
+diarization"** as a first-class feature in its own project description, separate from plain
+VAD/embedding extraction -- this was noticed during this session's research but not yet
+investigated. Before building any custom segmentation-model integration (Phase 3 below), spend an
+hour or two reading `sherpa-onnx`'s own documentation/examples for an `OfflineSpeakerDiarization`-
+style API (exact class/API name to be confirmed by reading their docs/GitHub, not assumed here):
+what segmentation and embedding models does it expect, is its clustering online-capable or
+offline-only (matching or conflicting with Laberampel's core streaming requirement), and does it
+already expose Kotlin bindings the way `SpeakerEmbeddingExtractor` does today.
+
+**This is pure reading, no code.** If `sherpa-onnx` already provides a Kotlin-accessible,
+segmentation-aware diarization primitive that's a genuine architectural fit (even if it turns out
+to be offline-only, which would still usefully inform Phase 3's design), **stop and re-plan Phase
+3 around it** before writing any custom ONNX-loading code -- it would very likely be lower-risk
+than a from-scratch integration, for exactly the reason `sherpa-onnx` was chosen for TitaNet in the
+first place (avoids hand-rolling model-specific preprocessing).
+
+### Phase 2 -- Thread A: embedding model swap (Python-only; cheapest and most certain)
+
+1. Confirm whether `sherpa-onnx`'s `SpeakerEmbeddingExtractorConfig` (Python or Kotlin bindings)
+   directly supports loading a WeSpeaker/ECAPA-TDNN ONNX file the same way it already loads
+   TitaNet (check for a `model_type` parameter or auto-detection; sherpa-onnx is known to support
+   multiple embedding-model families, but the exact WeSpeaker/ECAPA support needs confirming by
+   reading its own docs, not assumed from this write-up). If `sherpa-onnx`'s own model zoo has an
+   already-hosted, guaranteed-compatible ECAPA-TDNN conversion, prefer that over the HF mirror from
+   Phase 0.
+2. Write `research/models/PROVENANCE_ecapa.md` (same rigor as `PROVENANCE_titanet.md`).
+3. Add `research/src/laberampel_research/ecapa_embedding.py` mirroring `titanet_embedding.py`'s
+   existing shape -- consider extracting a small shared interface both embedders implement, so the
+   sweep-script glue code (below) doesn't need to duplicate itself per embedding model.
+4. Add `research/scripts/sweep_embedding_model.py` (new, follows `sweep_clustering_threshold.py`'s
+   exact pattern): re-run the diarization pipeline across all 9 AMI meetings for TitaNet-small
+   (existing baseline) vs. ECAPA-TDNN (new), at the *current* default `similarity_threshold=0.4`
+   first -- an apples-to-apples baseline comparison. Don't do a full threshold-sweep-per-embedding-
+   model cross product up front (that's ~2x today's ~15-20-minute sweep cost per model); only add
+   that if the first cheap comparison looks promising enough to justify it.
+5. Compare: DER (both collars, same metric §22 already tracks), avg found speakers/excess
+   clusters, embedding file size, and rough per-segment Python-side wall-clock inference time (a
+   coarse proxy for on-device cost, not a real benchmark -- real on-device timing is step 8).
+6. **Stop/go gate**: given §22 just demonstrated how flat/noisy this metric can be across a
+   parameter sweep, require a *clear*, non-noise DER improvement (and a size/latency profile that
+   isn't worse) before proceeding. If it doesn't clear that bar, **stop here and record the
+   negative result** (matching this project's own habit of recording disproven hypotheses, §17) --
+   do not port to Android on a marginal or ambiguous result.
+7. **If it wins**: port to Android. New `EcapaTdnnEmbedder.kt` (or generalize `TitaNetEmbedder.kt`
+   to take a model asset name + embedding dimension as parameters, reusing the exact same
+   `context.assets`-based sherpa-onnx loading pattern already confirmed to avoid the
+   copy-to-internal-storage workaround, §26). Swap `AudioCaptureService`'s embedder instantiation
+   (owner's call on whether this replaces TitaNet outright or is a Settings-level choice). Re-run
+   the full Kotlin unit + instrumented suite. Add the new model's provenance/license to
+   `app/THIRD_PARTY_PROVENANCE.md` and `app/src/main/assets/open_source_notices.txt` (Settings ->
+   "Open source licenses"), matching exactly how every other vendored model was integrated (§15).
+8. **On-device validation**: use the already-built debug battery/thermal logger (§20) during a
+   real test session to sanity-check the new model doesn't regress battery/CPU -- natural synergy
+   with the still-held-back §14.1 profiling pass; consider doing both together.
+
+### Phase 3 -- Thread B: joint local segmentation model (Python-only investigation first; Android only after major validation)
+
+A genuinely bigger architectural change than Phase 2 -- broken into sub-phases deliberately, each
+with its own checkpoint, because this is the thread most likely to actually move the needle but
+also the one most likely to run into a real streaming-vs-offline wall (see the analysis above).
+
+**3a. Model acquisition & I/O understanding** (Python-only, no training): load the Phase-0-cleared
+ONNX segmentation model in the Python harness and read its exact input/output contract directly
+from the ONNX graph -- same "don't assume, read the graph" discipline `PROVENANCE_titanet.md`
+already models. Confirm the 10-second-window / 7-class-powerset output shape in practice, not just
+from documentation.
+
+**3b. The real open design question -- window stitching.** Pyannote's own pipeline has real
+machinery for aligning locally-consistent speaker labels *across* successive overlapping 10s
+windows into one consistent local segmentation, before handing off to embedding + clustering --
+this is not just "run the model once." Research exactly how that stitching works (pyannote's own
+pipeline source/paper; the appendix of the thesis reviewed in §26 already partially describes the
+`SlidingWindowFeature` machinery involved) and design a **streaming-compatible equivalent** --
+Laberampel cannot do pyannote's own whole-file, potentially-two-pass approach; it needs a genuinely
+online/causal stitching strategy (e.g. only reconciling with the immediately-preceding window, no
+global refinement). **Write this design down and get the owner's explicit sign-off before writing
+any code**, given its architectural weight -- matching how §11.2's design was worked out with the
+owner before any code existed, not assumed unilaterally.
+
+**3c. Window-size feasibility check** (Python-only, cheap): the model is trained/calibrated for
+10-second windows; Laberampel's live-update responsiveness needs much shorter effective latency.
+Empirically test how much quality degrades feeding the *same* model shorter windows than it was
+trained on (e.g. 3s, 5s) -- a real, testable question, not an assumption in either direction.
+
+**3d. Python-side accuracy validation**: once 3b/3c are resolved on paper, prototype the new
+segmentation -> embedding -> (existing) `OnlineClusterer` pipeline in the Python harness (new
+`research/scripts/evaluate_joint_segmentation.py`, following the existing evaluation-script
+pattern) and measure DER across the same 9-meeting set -- against both the current Silero-VAD
+baseline and whichever embedding model Phase 2 concluded was best.
+
+**3e. Stop/go gate**: proceed to Android only if this shows a *clear*, real DER improvement over
+the current baseline **and** 3b's design genuinely works causally/online (not an offline Python
+prototype that secretly used future context it won't have on-device). If the streaming constraint
+can't be satisfied without a lookahead the live product doesn't want, **stop here and record it as
+researched-and-rejected** (matching §18's pattern for the stereo-mic idea) -- not silently dropped
+without a record.
+
+**3f. If it survives**: Android integration is a bigger lift than Phase 2 -- partially or fully
+replaces `VadSilero` + `SegmentAccumulator`'s role, needs a careful redesign of
+`AudioCaptureService`'s capture loop, its own new test coverage at the same rigor as
+`OnlineClustererTest`/`SegmentAccumulatorTest`, on-device latency/battery validation (again tying
+into §14.1/§20), and re-confirmation that `PrivacyStorageAuditTest` still passes (confirm the new
+model introduces no persistent state of its own).
+
+### Phase 4 -- Thread C: logit-based distillation feasibility (research/literature only; no training without a further explicit go-ahead)
+
+Explicitly the lowest priority of the three threads -- gated behind Phases 2/3's results, since if
+either already closes a meaningful chunk of the DER gap, the motivation for a bespoke distilled
+model may simply evaporate. **This phase produces a cost estimate and a recommendation, not a
+trained model.**
+
+1. **Literature research** (no compute cost): does response-based knowledge distillation for
+   speaker-embedding models require the original training data distribution (VoxCeleb + Fisher +
+   Switchboard, per `PROVENANCE_titanet.md`) or can it work against any representative unlabeled
+   speech (much cheaper/more available)? This directly drives the cost estimate below.
+2. **Already confirmed, no further work needed**: `research/models/PROVENANCE_titanet.md` already
+   shows the ONNX graph contains TitaNet-small's full 16,681-class logits head (`logits:
+   (batch, 16681)`) -- the "teacher" signal needed for logit-based distillation is already present
+   in a file already vendored, nothing further to acquire for this specific piece.
+3. **Rough compute/cost estimate**: given whatever distillation approach step 1 suggests is
+   viable, and a genuinely smaller target size/architecture, estimate real-world cost (order-of-
+   magnitude cloud GPU-hours, not a precise quote) for training a student model via distillation.
+4. **Do not start any actual training run without a separate, explicit go-ahead from the owner**
+   given the cost/complexity involved -- if the owner decides to proceed after seeing the cost
+   estimate, that needs its *own* new plan (training infrastructure choice, dataset acquisition,
+   an evaluation harness for the resulting student model), deliberately out of scope here.
+
+### Concrete starting checklist for whoever picks this up next
+
+1. Read §23, §26, and this section (§27) in full before doing anything.
+2. Do Phase 0 (licensing) -- under an hour, produces two provenance write-ups or a documented
+   reason not to proceed with a given model.
+3. Do Phase 1 (check `sherpa-onnx`'s own diarization offering) -- pure reading; could redirect
+   this whole plan, so do it before any custom integration work.
+4. If Phases 0-1 don't redirect things, start Phase 2 (Thread A, embedding swap) -- cheapest and
+   most certain, likely a session or two on its own.
+5. Move to Phase 3 (Thread B) only after Phase 2 concludes, win or lose.
+6. Phase 4 (Thread C) stays a literature/cost-estimate exercise until the owner explicitly decides
+   otherwise, informed by what Phases 2-3 actually found.
+7. Update this section's own status in place as work progresses (mark phases done/in-progress/
+   blocked, record actual results under the relevant sub-heading) rather than always appending a
+   new dated section for incremental progress on this same effort -- append a new section only once
+   this effort as a whole concludes (either shipping something, or being fully researched-and-
+   rejected like §18).

@@ -54,7 +54,12 @@ both substantially trimmed the same day** (owner's explicit request, to save tok
 fully-superseded implementation narrative was cut from the earlier dated sections, while
 decisions, warnings, and anything still load-bearing were kept — if a past session's account of
 some already-done work reads as unusually terse now, that's why; check `git log`/actual code for
-color, not a missing detail. Full detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§25.
+color, not a missing detail. Two of the owner's own old student theses were reviewed for prior art
+(§26), surfacing pyannote's own ~15.9% DER benchmark against Laberampel's measured 28.9% and a
+documented TorchScript/PyTorch-Lightning export dead end. A follow-up chat dug into *why* that gap
+exists and produced a full ordered implementation plan for closing part of it (§27, nothing
+implemented yet — see "known-current gaps" below, this is the actual next thing to work on). Full
+detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§27.
 
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
@@ -97,14 +102,23 @@ is the one being kept current — this is a compressed pointer, not the authorit
   confirmed optimal" — the aggregate metric is simply insensitive to threshold in this range, on
   this data; independent confirmation that §25's slot-eviction fix, not a threshold retune, was
   the right lever for the over-fragmentation pattern.
-- §23's open discussion (a possible bespoke, smaller speaker-embedding model, its training
-  economics, and whether monetization would need to enter the picture) is recorded but genuinely
-  unresolved — don't treat it as a task with a defined next action, and don't silently re-research
-  or re-litigate it without the owner. §26 (a sibling Android+ONNX+pyannote thesis review) added
-  one relevant data point: that pipeline's own published benchmark averages ~15.9% DER, well above
-  Laberampel's own measured 28.9% — real headroom exists, but §26 also documents why porting a
-  PyTorch-Lightning-based model like pyannote's isn't a simple TorchScript export (a real
-  `RuntimeError: PyanNet is not attached to a 'Trainer'` dead end another team already hit).
+- **§27 is the actual next thing to work on**: a full, ordered implementation plan (written
+  2026-09-05, nothing implemented) for closing part of the gap between Laberampel's own measured
+  28.9% DER and pyannote's published ~15.9% (§26 found that number; a same-day deep-dive worked out
+  *why* the gap exists — mostly pyannote's joint local segmentation model and its offline
+  whole-recording clustering, much less the embedding model choice). Three threads, cheapest first:
+  (A) swap TitaNet for ECAPA-TDNN, Python-only research before any Android work; (B) a joint local
+  segmentation model replacing Silero VAD's naive chunking — the biggest architectural change,
+  gated on a genuinely streaming-compatible design, not an offline port; (C) logit-based
+  distillation from TitaNet's own already-vendored 16,681-class logits head — lowest priority,
+  literature/cost-estimate only, no training without the owner's separate go-ahead. §27 has its own
+  Phase 0 (licensing — both candidate models look promising: `pyannote/segmentation-3.0` is MIT
+  with an un-gated ONNX mirror, WeSpeaker ECAPA-TDNN has a pre-converted ONNX candidate) and Phase 1
+  (check whether `sherpa-onnx`, already a dependency, already has a diarization primitive that
+  shortcuts thread B) — **read §27 in full and start at Phase 0**, don't skip ahead of a gate. §23
+  is now superseded by §27 (Thread C carries its content forward) — don't treat §23 as still the
+  live version of this discussion. §26 also documents a real `RuntimeError: PyanNet is not attached
+  to a 'Trainer'` TorchScript/PyTorch-Lightning export dead end worth not rediscovering.
 - A "cutesy default speaker names" idea (instead of "Speaker 1", "Speaker 2") was explicitly
   deferred by the owner 2026-09-05 — recorded in `STATUS.md`'s next-steps list, not designed or
   implemented. Don't build this unprompted.

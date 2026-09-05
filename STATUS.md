@@ -55,6 +55,16 @@ fixed one real pre-existing break in the process (`MainActivityUiTest` still ref
 removed `Slider`'s id) and added 3 new instrumented + 6 new unit tests specifically for the
 knob/color/profiler features; all 18 instrumented and 32 unit tests pass (§24).
 
+**Still 2026-09-05, a further pass**: fixed a real bug the owner found on-device (a noise/echo
+blip could permanently occupy a speaker slot, §25, 41 unit tests now); ran the previously-prepared
+test-data calibration sweep (§22) at the owner's go-ahead — a useful negative result, not a new
+recommended threshold (see §22); reviewed two of the owner's own old student theses for prior art
+(§26), surfacing a real external benchmark (pyannote's own pipeline: ~15.9% DER vs. Laberampel's
+measured 28.9%) and a documented PyTorch/TorchScript export dead end worth not rediscovering; and,
+after digging into *why* that gap exists, wrote a full ordered implementation plan (§27, nothing
+built yet) for closing part of it — three threads (embedding swap, joint segmentation model,
+distillation), cheapest/most-certain first, each with explicit stop/go gates.
+
 ## What exists in the app
 
 `app/src/main/java/com/example/laberampel/`:
@@ -293,7 +303,19 @@ a noise blip got tracked as a phantom speaker — root-caused and partly fixed, 
     sessions or feel fresh each time, and whether this interacts at all with the already-existing
     "editable speaker labels" (§11.1) — presumably just changes the *default* shown before a real
     name is typed, nothing else about that feature.
-12. Pick up the open, unresolved discussion in `DEVELOPMENT_PLAN.md` §23 (a possible bespoke,
-    smaller speaker-embedding model distilled from TitaNet, its training economics, and whether
-    monetization would need to enter the picture) whenever the owner wants to think it through —
-    recorded as a discussion starting point, not a task with a defined next action yet.
+12. **Start executing `DEVELOPMENT_PLAN.md` §27** — a full, ordered implementation plan (written
+    2026-09-05, nothing implemented yet) for closing part of the gap between Laberampel's own
+    measured 28.9% DER and pyannote's published ~15.9%, informed by §26's thesis review and a
+    same-day deep-dive into *why* that gap exists. Three threads, cheapest/most-certain first: (A)
+    swap the TitaNet embedding for ECAPA-TDNN — Python-only research first, Android only if it
+    clearly wins; (B) a joint local segmentation model replacing Silero VAD's naive chunking — the
+    architecturally biggest change and the one most likely to actually matter, but gated on a real
+    streaming-compatible design (not just "port pyannote's offline approach"); (C) logit-based
+    distillation from TitaNet's own already-vendored 16,681-class logits head — explicitly the
+    lowest priority, literature/cost-estimate only, no training without the owner's separate
+    go-ahead. §27 also has a Phase 0 (licensing checks for the two candidate models — both look
+    promising: `pyannote/segmentation-3.0` is MIT with an un-gated ONNX mirror available, WeSpeaker
+    ECAPA-TDNN has a pre-converted ONNX candidate too) and a Phase 1 (check whether `sherpa-onnx`,
+    already a dependency, already offers a diarization primitive that shortcuts much of thread B) —
+    **read §27 in full and start at Phase 0** before writing any code. §23's original open question
+    (bespoke model economics/monetization) is now folded into §27's Thread C, not a separate item.
