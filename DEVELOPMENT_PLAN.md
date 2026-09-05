@@ -971,3 +971,58 @@ are -- safe to retune on its own without touching the pipeline.
 pass. Not yet independently re-confirmed against a real live conflated-voices/phantom-speaker
 session on the physical device by the owner -- worth a real check next session with people
 around, now that the display fix and the Settings lever are both easier to try together.
+
+## 18. Researched and rejected: stereo/multi-mic positional tracking for disambiguation (2026-09-05)
+
+Owner asked whether a phone's stereo/multi mics could be used for positional (direction-of-arrival)
+tracking to improve speaker disambiguation, on the hunch that recent research might make this
+cheap to add. Ran this as a literature + Android-platform research task (no code changes) via a
+scheduled cloud routine, then filled in the platform-API details directly after the routine's
+own report got cut off mid-answer in the run log. **Conclusion: not worth prototyping** -- recorded
+here so the idea isn't silently re-proposed without this context.
+
+**The literature is directly on-point, and it already answered the question.** Two papers from the
+same Google research effort attack almost exactly this problem (mobile, real-time,
+group-conversation diarization improved via directionality):
+
+- **SpeechCompass** (Dementyev et al., *ACM CHI 2025*, Best Paper Award,
+  [arXiv:2502.08848](https://arxiv.org/pdf/2502.08848),
+  [code](https://github.com/google-deepmind/speech-compass)) -- gives mobile live-captioning apps
+  directional/diarization info in group conversations, using classical DSP (GCC-PHAT + kernel
+  density estimation) chosen deliberately over deep learning for low latency/power. Critically, it
+  does **not** use the phone's built-in mics: it needs a **custom phone case with 4 external
+  digital microphones** feeding a dedicated low-power STM32L55 microcontroller that does all the
+  localization math and streams just an angle estimate back over USB. The authors state plainly
+  that closely-spaced microphones in typical mobile devices aren't suited to do direction-of-arrival
+  estimation the way a proper microphone array is.
+- **LiveLocalizer** (*UIST 2023 Adjunct*) -- same team's predecessor, same design choice: a 4-mic
+  custom case + low-power MCU, explicitly built as a phone-case accessory rather than relying on
+  the phone's own 2 mics.
+- **SMP-PHAT** ([arXiv:2203.14409](https://arxiv.org/pdf/2203.14409), 2022) -- a genuinely cheap
+  DoA algorithm (up to ~39x less compute than SRP-PHAT), but still designed for a real microphone
+  array, not two mics a few cm apart on one phone. Confirms compute cost isn't the blocker here;
+  hardware geometry is.
+
+**The Android platform confirms there's no shortcut around needing that extra hardware.**
+`AudioManager.getMicrophones()` / `MicrophoneInfo` can report each mic's physical
+position/orientation, but a standard capture stream downmixes to one channel --
+`MicrophoneInfo.getChannelMapping()` only returns per-mic entries when queried from an *active*
+`AudioRecord`, and even then reflects how the OS mixed the mics, not independent raw streams a
+third-party app can DOA-process itself. `MediaRecorder.AudioSource.UNPROCESSED` exists to bypass
+AGC/AEC/noise-suppression, but per the
+[CDD](https://android.googlesource.com/platform/compatibility/cdd/+/refs/tags/android-wear-p-preview-2/5_multimedia/5_11_unprocessed-audio.md)
+it's conditional per-device (`PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED`) and defined as a single
+clean channel, not a synchronized multi-mic feed. Synchronized raw multi-mic PCM access is reserved
+for OEM-privileged audio HAL code (AOSP's "Concurrent capture" / "Combined audio device routing"
+docs), not something a third-party app on a 2023+ mid-range phone can rely on across vendors.
+
+**Why it wouldn't help even if the API existed**: Laberampel's actual use case is a phone sitting on
+a table with speakers seated arbitrarily around it, sometimes moving -- so a DOA angle isn't a
+stable per-speaker feature for the session even in principle, on top of the front-back ambiguity and
+poor angular resolution inherent to mics a few cm apart. And if it did work, any derived directional
+data would need the same "never persisted, session-only" treatment as the rest of the pipeline (§5)
+-- an added constraint, moot given the above.
+
+**Decision**: not implemented, not planned. The existing VAD -> embedding -> clustering ->
+aggregation pipeline stays the approach; positional tracking would require external hardware
+(extra mics + MCU) that's out of scope for a single-app, no-accessory product.
