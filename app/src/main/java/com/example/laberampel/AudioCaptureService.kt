@@ -121,6 +121,13 @@ class AudioCaptureService : Service() {
     // updateClusteringThreshold below) -- null whenever no session is running.
     private var clusterer: OnlineClusterer? = null
 
+    // Periodic whole-session re-clustering (DEVELOPMENT_PLAN.md §29.4 W2). Runs alongside, not
+    // instead of, the incremental clusterer above: that one still answers "who is speaking right
+    // now" instantly and still owns slot identity (so remembered speakers, eviction, names and
+    // colours are untouched), while this one re-derives the *totals* every few seconds so an early
+    // mistake stops being permanent.
+    private var sessionClusterer: SessionClusterer? = null
+
     // Debug-build-only field-test logging (DEVELOPMENT_PLAN.md) -- BatteryThermalProfiler is a
     // no-op stub outside debug builds regardless of ENABLE_PROFILING/profilingEnabled below, so
     // this is never non-null in a release build.
@@ -214,6 +221,8 @@ class AudioCaptureService : Service() {
         val segmentAccumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
         val activeClusterer = OnlineClusterer(expectedSpeakers = expectedSpeakers, similarityThreshold = clusteringThreshold)
         clusterer = activeClusterer
+        val activeSessionClusterer = SessionClusterer(expectedSpeakers = expectedSpeakers)
+        sessionClusterer = activeSessionClusterer
         speakerTimeAggregator.reset()
         val embedder = TitaNetEmbedder(applicationContext)
         titaNetEmbedder = embedder
@@ -246,6 +255,8 @@ class AudioCaptureService : Service() {
         captureJob = serviceScope.launch {
             val frame = ShortArray(frameSize.value)
             var consecutiveReadErrors = 0
+            var lastReclusterAtMs = System.currentTimeMillis()
+            var lastKChoiceAtMs = 0L
             try {
                 while (isActive) {
                     val readSize = record.read(frame, 0, frame.size)
@@ -285,6 +296,15 @@ class AudioCaptureService : Service() {
                                 val durationMs = segment.size * 1000L / SAMPLE_RATE_HZ
                                 speakerTimeAggregator.addSegment(speakerSlot, durationMs)
                                 _currentSpeakerSlot.value = speakerSlot
+                                activeSessionClusterer.add(embedding, durationMs, speakerSlot)
+
+                                val now = System.currentTimeMillis()
+                                if (now - lastReclusterAtMs >= SessionClusterer.RECLUSTER_INTERVAL_MS) {
+                                    val rechooseK = now - lastKChoiceAtMs >= SessionClusterer.RECHOOSE_K_INTERVAL_MS
+                                    if (rechooseK) lastKChoiceAtMs = now
+                                    lastReclusterAtMs = now
+                                    speakerTimeAggregator.replaceAll(activeSessionClusterer.recluster(rechooseK))
+                                }
                                 _speakerCentroids.value = activeClusterer.currentCentroids()
                                 seededProfileIdsBySlot[speakerSlot]?.let { seenProfileIdsThisSession.add(it) }
                             }
@@ -366,6 +386,8 @@ class AudioCaptureService : Service() {
     private fun stopCapture() {
         captureJob?.cancel()
         captureJob = null
+        // Dropping this releases the session's embeddings; nothing about them ever touched disk.
+        sessionClusterer = null
         recordingCallback?.let { getSystemService(AudioManager::class.java)?.unregisterAudioRecordingCallback(it) }
         recordingCallback = null
         _captureHealth.value = CaptureHealth.OK

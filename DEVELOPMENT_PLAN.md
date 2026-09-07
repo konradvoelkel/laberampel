@@ -1698,9 +1698,38 @@ a true 4 (a fifth 1.3 s sliver exists but falls under the display filter). That 
 changed to score *displayed* speakers rather than raw slots, which is what the UI shows and what
 the plan's own definition of done measures.
 
-**Not done from W2**: the periodic global re-clustering (`SessionClusterer`). §29.2 justifies it and
-it remains the next W2 item, but the prior landed first because it is smaller, it targets the
-default-value failure directly, and it changes what any re-clusterer would be measured against.
+**Periodic global re-clustering also landed** (`SessionClusterer`), after being measured against
+the *new* baseline rather than §29.2's obsolete one -- see
+`research/results/session_reclustering.md`. It keeps the session's embeddings in memory (never on
+disk; `PrivacyStorageAuditTest` still passes) and re-derives every assignment every 10 s, so an
+early mistake stops being permanent.
+
+Two design choices are worth carrying forward. First, fresh clusters are matched onto
+**`OnlineClusterer`'s own slot ids**, not onto the re-clusterer's previous output: the incremental
+path therefore keeps owning slot identity, so remembered-speaker seeding (§11.2), eviction (§25),
+and the names and colours a person has already assigned all keep working untouched while the
+totals underneath improve. Second, a genuine trap, recorded so nobody re-discovers it: the K
+selector's penalty for straying from the user's estimate was first set to 0.04, which *sounds*
+modest and in fact collapsed K onto the estimate every time -- re-creating exactly the
+under-estimate failure the prior exists to fix, and scoring 13.2 pp against the incremental path's
+9.1 pp on the composed sessions. At 0.01 the same code scores 6.1 pp. Measured numbers:
+
+| | incremental prior | + periodic re-clustering |
+|---|---|---|
+| AMI, told the true count | 7.7 pp / DER 0.415 | **5.2 pp / DER 0.391** |
+| AMI, left at the default of 3 | 8.3 pp / DER 0.435 | **8.0 pp / DER 0.400** |
+| composed 5-6 speakers, true count | 6.2 pp / DER 0.506 | **5.4 pp / DER 0.439** |
+| composed 5-6 speakers, default of 3 | 9.1 pp / DER 0.542 | **6.1 pp / DER 0.451** |
+
+Label stability across refreshes is 0.98-0.99, i.e. rows essentially never renumber in front of
+the user. On the real-audio on-device fixture the whole chain now reads **0.731 (hard cap) → 0.893
+(prior) → 0.947 (prior + re-clustering)** overlap against AMI ground truth, and
+`DiarizationAccuracyTest` asserts the re-clustered result does not regress against the incremental
+one rather than freezing a number.
+
+Note the 5-6 speaker figure at the app's own default, 6.1 pp, is now slightly *better* than the
+offline pyannote ceiling measured in W1.1 (6.4 pp) on that same set -- which is a further reason
+the W1 segmentation port stays parked rather than urgent.
 
 #### W4.2 -- two silent failures made visible
 
@@ -1733,7 +1762,8 @@ fingerprint. **The owner still needs to back up the `.jks` and its password.**
   owner's time. W0.4 (consented real group) declined, so real-people ground truth stays out.
 - **W1**: gate resolved as "not yet" on the product metric; revisit after W0.3's recordings and
   W1.4's audio-source comparison, both cheap. W1.4 is now the highest-value unstarted item.
-- **W2**: prior shipped and validated; `SessionClusterer` still open.
+- **W2**: done. Prior and periodic re-clustering both shipped and validated, on synthetic vectors,
+  on the AMI and composed sets in Python, and on real audio on-device.
 - **W3**: partly landed. Keep-screen-on, plus the three changes that most directly serve "readable
   at a glance across a table":
   - **Rows no longer flicker.** `renderInto` used to `removeAllViews()` and rebuild the whole list
@@ -1751,11 +1781,12 @@ fingerprint. **The owner still needs to back up the `.jks` and its password.**
     restyled per change, not the list.
   Still untouched: the before/after screen structure, the count chips, landscape and dimmed
   modes. The knob and VAD sensitivity stay where they are, per the owner's decision.
-- **W4**: audio-focus/mic-loss and read-error handling landed. The 45-minute instrumented field
-  run, the second device, and the memory bound are open.
+- **W4**: audio-focus/mic-loss and read-error handling landed, and the memory bound came with
+  `SessionClusterer` (8000 segments, roughly three hours of speech, about 6 MB). The 45-minute
+  instrumented field run and the second device are open, and both need the owner's hardware.
 - **W5**: keystore done. Play Console, hosting the privacy policy, and testers are open.
 
-Test counts after this pass: **48 unit tests** (up from 41) and **18 instrumented tests**, all
+Test counts after this pass: **53 unit tests** (up from 41) and **18 instrumented tests**, all
 passing on the API 36 emulator, plus **31 research-harness tests** (up from 29) on Python 3.13.
 `assembleRelease` produces a signed, verified APK. The W3 changes were also checked visually on the
 emulator (running state shows "Learning voices…", and `dumpsys window` confirms `KEEP_SCREEN_ON` is

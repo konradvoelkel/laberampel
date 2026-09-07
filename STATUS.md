@@ -120,7 +120,16 @@ group session; hiding the rotary knob and VAD sensitivity under "Advanced"):
 - **The research harness moved to Python 3.13** (owner's preference); the 3.11 pin had outlived its
   reason. VAD parity re-confirmed exact (0/625 mismatches) before trusting anything on it.
 
-Test counts: 48 unit, 18 instrumented (all passing on the API 36 emulator), 31 research-harness.
+- **Periodic whole-session re-clustering shipped** (`SessionClusterer`): the session's embeddings
+  are kept in memory (never on disk) and every assignment is re-derived every 10 s, so an early
+  mistake stops being permanent. Fresh clusters are matched onto `OnlineClusterer`'s slot ids, so
+  remembered speakers, names and colours are untouched. On the composed 5-6 speaker sessions at the
+  app's default estimate this improves 9.1 pp to 6.1 pp; on the real-audio on-device fixture the
+  chain now reads 0.731 (old hard cap) -> 0.893 (prior) -> 0.947 (prior + re-clustering).
+- **The speaker list no longer flickers**, plus an honest "Learning voices…" warm-up state and a
+  highlight on whoever is speaking now; the screen stays on during a session.
+
+Test counts: 53 unit, 18 instrumented (all passing on the API 36 emulator), 31 research-harness.
 
 ## What exists in the app
 

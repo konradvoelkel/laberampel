@@ -81,6 +81,7 @@ class DiarizationAccuracyTest {
         val accumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
         val clusterer = OnlineClusterer(expectedSpeakers = numTrueSpeakers)
         val aggregator = SpeakerTimeAggregator()
+        val sessionClusterer = SessionClusterer(expectedSpeakers = numTrueSpeakers)
         val embedder = TitaNetEmbedder(appContext)
         var segmentsWithEmbeddings = 0
         try {
@@ -90,7 +91,9 @@ class DiarizationAccuracyTest {
                 val segment = accumulator.acceptFrame(frame, isSpeech) ?: continue
                 val embedding = embedder.embed(segment, SAMPLE_RATE_HZ) ?: continue
                 val slot = clusterer.assign(embedding)
-                aggregator.addSegment(slot, segment.size * 1000L / SAMPLE_RATE_HZ)
+                val durationMs = segment.size * 1000L / SAMPLE_RATE_HZ
+                aggregator.addSegment(slot, durationMs)
+                sessionClusterer.add(embedding, durationMs, slot)
                 segmentsWithEmbeddings++
             }
         } finally {
@@ -137,6 +140,28 @@ class DiarizationAccuracyTest {
                 "truth, got %.3f (found proportions $foundProportions, true proportions $trueProportions)"
                     .format(overlap),
             overlap >= MIN_OVERLAP,
+        )
+
+        // The same real segments, re-clustered as a whole session (DEVELOPMENT_PLAN.md §29.4 W2).
+        // Asserted relative to the incremental result rather than against a fixed number: the
+        // claim being defended is "re-deriving the assignments does not make real audio worse",
+        // which is what would actually justify running it on every session.
+        val reclustered = sessionClusterer.recluster(rechooseK = true)
+            .filterValues { it >= AudioCaptureService.EVICTABLE_SLOT_DURATION_MS }
+        assertTrue("expected the re-clusterer to produce speakers too", reclustered.isNotEmpty())
+        val reclusteredTotal = reclustered.values.sum().coerceAtLeast(1L)
+        val reclusteredOverlap = bestMatchOverlap(
+            reclustered.values.map { it.toDouble() / reclusteredTotal },
+            trueProportions,
+        )
+        android.util.Log.i(
+            "DiarizationAccuracyTest",
+            "reclustered=$reclustered overlap=$reclusteredOverlap (incremental was $overlap)",
+        )
+        assertTrue(
+            "expected whole-session re-clustering not to score materially worse than the " +
+                "incremental pass on real audio: got %.3f vs %.3f".format(reclusteredOverlap, overlap),
+            reclusteredOverlap >= overlap - RECLUSTER_TOLERANCE,
         )
     }
 
@@ -198,6 +223,12 @@ class DiarizationAccuracyTest {
         // Kept deliberately tight at +1 rather than loosened until green -- two or more extra
         // displayed speakers on a 75s 4-person clip would be a real regression, not noise.
         const val PRIOR_OVERSHOOT_TOLERANCE = 1
+
+        // How much worse than the incremental pass the whole-session re-clusterer may score on
+        // this fixture before the test fails. Not zero: k-means on a 75 s clip is a small sample
+        // and both paths carry ordinary clustering noise, so demanding a strict improvement would
+        // make this flaky rather than meaningful. Large regressions still fail.
+        const val RECLUSTER_TOLERANCE = 0.05
 
         // Empirically measured, not guessed (DEVELOPMENT_PLAN.md §13's "measure first" approach):
         // a real run on the emulator (API 36) on 2026-09-04 found all 4 speaker slots and scored

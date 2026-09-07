@@ -26,6 +26,14 @@ class SpeakerTimeAggregator {
         _speakerDurationsMs.value = _speakerDurationsMs.value - speakerSlot
     }
 
+    /** Replaces every slot's total at once, for [SessionClusterer]'s periodic re-derivation of the
+     * whole session (DEVELOPMENT_PLAN.md §29.4 W2). Unlike [addSegment] this is authoritative
+     * rather than cumulative: re-clustering can move a segment from one speaker to another, so the
+     * new totals are not obtainable by adding anything to the old ones. */
+    fun replaceAll(totalsMs: Map<Int, Long>) {
+        _speakerDurationsMs.value = totalsMs.toMap()
+    }
+
     fun reset() {
         _speakerDurationsMs.value = emptyMap()
     }
