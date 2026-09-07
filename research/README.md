@@ -41,7 +41,7 @@ model, or `VadSilero.kt`'s pinned version:
 
 ```bash
 # 1. Regenerate the Python reference for the fixed fixture
-PYTHONPATH=src python3.11 scripts/gen_parity_reference.py
+PYTHONPATH=src .venv/bin/python scripts/gen_parity_reference.py
 
 # 2. Build, install, and run the on-device half (targets whichever single device/emulator you pick)
 cd .. && JAVA_HOME=<jdk17> ./gradlew assembleDebug assembleDebugAndroidTest
@@ -53,7 +53,7 @@ adb -s <device> shell am instrument -w -e class com.example.laberampel.VadSilero
 # 3. Pull the on-device result and diff
 adb -s <device> pull /sdcard/Android/data/com.example.laberampel/files/vad_parity_android_result.json \
     research/results/vad_parity_android_result.json
-cd research && python3.11 scripts/check_parity_result.py
+cd research && PYTHONPATH=src .venv/bin/python scripts/check_parity_result.py
 ```
 
 Deliberately run via `adb shell am instrument` rather than `./gradlew connectedDebugAndroidTest`:
@@ -63,16 +63,26 @@ passed — the manual `am instrument` route avoids that footgun entirely.
 
 ## Setup
 
-Developed and run with Python 3.11 (`python3.11`) and the pins in `requirements.txt` --
-`onnxruntime==1.28.0` to match the app exactly (bumped from 1.16.3 on 2026-09-05, parity
-re-confirmed), `sherpa-onnx==1.13.7`, `scipy`, `simpleder`. The installed numpy is 1.x; an earlier
-note here about numpy 2 segfaulting `session.run` was specific to onnxruntime 1.16.3 and hasn't
-been re-checked against 1.28.0, so keep numpy 1.x unless you re-verify.
+**Python 3.13**, with the pins in `requirements.txt` -- `onnxruntime==1.28.0` to match the app
+exactly (`DEVELOPMENT_PLAN.md` §13), `sherpa-onnx==1.13.7`, `scipy`, `simpleder`.
+
+Moved off Python 3.11 on 2026-09-07 (owner's preference for a current interpreter). The old pin
+existed only because onnxruntime 1.16.3 had no 3.12+ wheel; that version was replaced by 1.28.0 on
+2026-09-05, so the constraint had outlived its reason. Two earlier notes here are now **wrong and
+have been removed**: "needs 3.10 or 3.11", and "numpy must stay below 2.0 or it segfaults
+`session.run`" -- the latter was specific to onnxruntime 1.16.3; numpy 2.5.3 is what runs now.
+The move was verified the way this project verifies anything (§13's "measure, don't assume"): the
+full test suite passes, and the VAD parity check still reports **0 mismatches across all 625
+frames** against the real on-device Kotlin output, with a regenerated
+`results/vad_parity_reference.json` byte-identical to the 3.11-generated one.
 
 ```bash
-python3.11 -m pip install --user -r requirements.txt
-PYTHONPATH=src python3.11 -m pytest tests/ -v
+uv venv --python 3.13 .venv        # or: python3.13 -m venv .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+PYTHONPATH=src .venv/bin/python -m pytest tests/ -v
 ```
+
+`.venv/` is gitignored. Every script below assumes `PYTHONPATH=src .venv/bin/python`.
 
 ## Status
 
@@ -295,3 +305,35 @@ policies. Result (`results/clustering_policy_global_vs_online.md`): balanced glo
 DER barely (0.437 -> 0.42-0.43); average-linkage AHC is a trap (21 pp, degenerate partitions);
 and the table-mic condition stays at DER ~0.50 regardless of policy -- segmentation and input
 quality, not clustering, are the lever. Embedding caches land in `data/cache/` (gitignored).
+
+## 5-6 speaker evaluation set, composed from AMI headset channels (2026-09-07)
+
+`DEVELOPMENT_PLAN.md` §29.4 W0.2. Every AMI scenario meeting has exactly 4 participants, so no
+amount of extra AMI meetings can test the group size this app is built for. AMI does ship one
+close-talk channel *per participant* plus exact turn annotations, so
+`src/laberampel_research/compose_sessions.py` + `scripts/build_multispeaker_set.py` schedule real
+utterances from different people onto one timeline: four ~10-minute sessions (`mixed5`, `mixed6`,
+`male5`, `dominant5`) with ground truth exact by construction, deliberately unequal talk shares,
+and one deliberately-hard all-male session standing in for the similar-voices conflation case §17
+hit in real use. Audio comes from `scripts/fetch_ami_headsets.sh` (12 channels, ~530MB);
+everything derived lands in the gitignored `data/composed/`.
+
+Honest limits: these are close-talk channels, so a composed session is a *clean* condition, and
+cross-meeting speakers each carry their own room acoustic. That is precisely why the far-field
+step (replay through a speaker, re-record with the phone on a table) is separate and still open.
+
+## Speaker count: cap vs. prior (2026-09-07)
+
+`scripts/evaluate_speaker_count_prior.py` (results: `results/speaker_count_prior.md`) swept the
+overflow margin that turns the user's speaker count from a hard ceiling into a prior the clusterer
+may overrule. Scored the way the app displays it (2 s minimum before a speaker row is shown,
+percentages renormalised over what's visible). The shipped 0.15 was chosen from that table.
+
+## Ceiling measurement: pyannote segmentation (2026-09-07)
+
+`scripts/measure_pyannote_ceiling.py` (results: `results/pyannote_segmentation_ceiling.md`) runs
+sherpa-onnx's own offline `OfflineSpeakerDiarization` -- pyannote segmentation-3.0 plus the same
+TitaNet embedding model the app already ships -- as an upper bound on what better *segmentation*
+could buy. Offline and whole-recording, so it is a ceiling, not a shippable design. Model
+provenance: `models/PROVENANCE_pyannote_segmentation.md`, fetched by
+`scripts/fetch_pyannote_segmentation.sh`.

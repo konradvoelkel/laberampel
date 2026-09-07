@@ -118,11 +118,17 @@ is the one being kept current — this is a compressed pointer, not the authorit
   confirmed optimal" — the aggregate metric is simply insensitive to threshold in this range, on
   this data; independent confirmation that §25's slot-eviction fix, not a threshold retune, was
   the right lever for the over-fragmentation pattern.
-- **§29 is the actual next thing to work on** (2026-09-07): the product plan — read it in full,
-  start at W0 (trustworthy evaluation), and note §29.6's list of owner decisions (one model
-  download, data fetches, a consented group recording, hiding tuning knobs under "Advanced", the
-  keystore) before assuming any of those are yours to make. The bullet below describes §27, which
-  §29 supersedes in ordering but not in content.
+- **§29 is the work in progress** (2026-09-07): read §29 in full, and §29.7 first — it is the
+  execution log and says exactly which workstreams are done, which gates were resolved, and what is
+  next. Already settled, don't re-ask: the speaker count is now a **prior, not a cap** (measured,
+  shipped); the pyannote-segmentation ceiling has been **measured** and its gate resolved as "not
+  yet" (big DER win, no win on the product metric at the table mic — so the Android port is
+  deliberately not started); the keystore **exists**; the harness runs on **Python 3.13**. Owner
+  decisions from §29.6 that are now closed: recording a consented group session — **no**; moving
+  the rotary knob / VAD sensitivity under "Advanced" — **no**, W3's redesign must keep them
+  visible. The highest-value unstarted items are W1.4 (audio-source comparison on-device) and
+  W0.3's far-field replay recordings, which need ~15 minutes of the owner's time.
+- The bullet below describes §27, which §29 supersedes in ordering but not in content.
 - ~~§27 is the actual next thing to work on~~ — superseded in ordering by §29 (2026-09-07). §27's
   content (the pyannote gap analysis, Threads A/B/C, licensing Phase 0, and the `PyanNet is not
   attached to a 'Trainer'` TorchScript dead end from §26) is preserved in `DEVELOPMENT_PLAN.md`

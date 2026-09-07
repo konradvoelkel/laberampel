@@ -16,7 +16,7 @@ class AudioCaptureServiceFindEvictableSlotTest {
     fun picksTheSlotWithLeastDurationBelowTheThreshold() {
         val durations = mapOf(0 to 5000L, 1 to 500L, 2 to 1800L)
         val slot = AudioCaptureService.findEvictableSlot(
-            maxSpeakers = 3,
+            slotsInUse = 3,
             durations = durations,
             seededSlots = emptySet(),
             thresholdMs = 2000L,
@@ -31,7 +31,7 @@ class AudioCaptureServiceFindEvictableSlotTest {
         // here yet."
         val durations = mapOf(0 to 5000L, 1 to 4000L) // slot 2 absent entirely
         val slot = AudioCaptureService.findEvictableSlot(
-            maxSpeakers = 3,
+            slotsInUse = 3,
             durations = durations,
             seededSlots = emptySet(),
             thresholdMs = 2000L,
@@ -43,7 +43,7 @@ class AudioCaptureServiceFindEvictableSlotTest {
     fun returnsNullWhenEveryEligibleSlotHasRealDuration() {
         val durations = mapOf(0 to 5000L, 1 to 3000L, 2 to 2500L)
         val slot = AudioCaptureService.findEvictableSlot(
-            maxSpeakers = 3,
+            slotsInUse = 3,
             durations = durations,
             seededSlots = emptySet(),
             thresholdMs = 2000L,
@@ -57,7 +57,7 @@ class AudioCaptureServiceFindEvictableSlotTest {
         // session must not be evicted as if they were noise.
         val durations = mapOf(0 to 5000L) // slot 1 (seeded) and slot 2 both have no duration
         val slot = AudioCaptureService.findEvictableSlot(
-            maxSpeakers = 3,
+            slotsInUse = 3,
             durations = durations,
             seededSlots = setOf(1),
             thresholdMs = 2000L,
@@ -69,7 +69,7 @@ class AudioCaptureServiceFindEvictableSlotTest {
     fun returnsNullWhenEveryNonSeededSlotIsProtectedOrAboveThreshold() {
         val durations = mapOf(0 to 5000L) // slot 1 is seeded and has no duration
         val slot = AudioCaptureService.findEvictableSlot(
-            maxSpeakers = 2,
+            slotsInUse = 2,
             durations = durations,
             seededSlots = setOf(1),
             thresholdMs = 2000L,

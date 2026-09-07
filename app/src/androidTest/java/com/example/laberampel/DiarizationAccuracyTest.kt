@@ -79,7 +79,7 @@ class DiarizationAccuracyTest {
             silenceDurationMs = 300,
         )
         val accumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
-        val clusterer = OnlineClusterer(maxSpeakers = numTrueSpeakers)
+        val clusterer = OnlineClusterer(expectedSpeakers = numTrueSpeakers)
         val aggregator = SpeakerTimeAggregator()
         val embedder = TitaNetEmbedder(appContext)
         var segmentsWithEmbeddings = 0
@@ -104,23 +104,33 @@ class DiarizationAccuracyTest {
             segmentsWithEmbeddings > 0,
         )
 
-        val durationsMs = aggregator.speakerDurationsMs.value
-        assertTrue("expected some accumulated speaker time", durationsMs.isNotEmpty())
+        val allDurationsMs = aggregator.speakerDurationsMs.value
+        assertTrue("expected some accumulated speaker time", allDurationsMs.isNotEmpty())
+
+        // Score what the app would actually put on screen, not every slot the clusterer holds:
+        // MainActivity hides anything under this much accumulated speech and renormalises the
+        // percentages over the rest (DEVELOPMENT_PLAN.md §17). Counting raw slots would fail this
+        // test for a sliver of noise the user never sees, and pass it for a badly-wrong split that
+        // happens to have the right number of rows.
+        val durationsMs = allDurationsMs.filterValues { it >= AudioCaptureService.EVICTABLE_SLOT_DURATION_MS }
+        assertTrue("expected at least one speaker above the display threshold", durationsMs.isNotEmpty())
 
         val totalMs = durationsMs.values.sum().coerceAtLeast(1L)
         val foundProportions = durationsMs.values.map { it.toDouble() / totalMs }
 
-        assertTrue(
-            "expected between $MIN_FOUND_SPEAKERS and $numTrueSpeakers found speaker slots " +
-                "(true count $numTrueSpeakers), got ${durationsMs.size} -- either everything " +
-                "collapsed into too few clusters or something is over-fragmenting",
-            durationsMs.size in MIN_FOUND_SPEAKERS..numTrueSpeakers,
-        )
-
         val overlap = bestMatchOverlap(foundProportions, trueProportions)
         android.util.Log.i(
             "DiarizationAccuracyTest",
-            "found=$durationsMs foundProportions=$foundProportions trueProportions=$trueProportions overlap=$overlap",
+            "all=$allDurationsMs displayed=$durationsMs foundProportions=$foundProportions " +
+                "trueProportions=$trueProportions overlap=$overlap",
+        )
+
+        assertTrue(
+            "expected between $MIN_FOUND_SPEAKERS and ${numTrueSpeakers + PRIOR_OVERSHOOT_TOLERANCE} " +
+                "displayed speaker slots (true count $numTrueSpeakers), got ${durationsMs.size} " +
+                "(all slots: ${allDurationsMs.size}) -- either everything collapsed into too few " +
+                "clusters or something is over-fragmenting",
+            durationsMs.size in MIN_FOUND_SPEAKERS..(numTrueSpeakers + PRIOR_OVERSHOOT_TOLERANCE),
         )
         assertTrue(
             "expected best-matched speaker-proportion overlap >= $MIN_OVERLAP against AMI ground " +
@@ -179,6 +189,16 @@ class DiarizationAccuracyTest {
         const val REFERENCE_ASSET = "diarization_accuracy_fixture_reference.json"
         const val MIN_FOUND_SPEAKERS = 2
 
+        // Since DEVELOPMENT_PLAN.md §29.4 W2 the speaker count is a prior, not a cap, so the
+        // clusterer is *allowed* to find more speakers than were expected when a voice is clearly
+        // distinct -- an upper bound of exactly the true count would now fail for correct
+        // behaviour. One is the documented, measured overshoot: research/results/
+        // speaker_count_prior.md and composed_sessions.md both show the shipped margin (0.15)
+        // landing about one speaker above the truth on average once the display filter is applied.
+        // Kept deliberately tight at +1 rather than loosened until green -- two or more extra
+        // displayed speakers on a 75s 4-person clip would be a real regression, not noise.
+        const val PRIOR_OVERSHOOT_TOLERANCE = 1
+
         // Empirically measured, not guessed (DEVELOPMENT_PLAN.md §13's "measure first" approach):
         // a real run on the emulator (API 36) on 2026-09-04 found all 4 speaker slots and scored
         // overlap=0.731 against AMI ground truth (found proportions [0.471, 0.034, 0.104, 0.391]
@@ -186,6 +206,13 @@ class DiarizationAccuracyTest {
         // ~18 points of margin for ordinary clustering/floating-point noise across devices while
         // still catching a real regression: e.g. everyone collapsing into one cluster scores at
         // most the largest true speaker's own share here (0.304), well under this bar.
+        //
+        // Re-measured 2026-09-07 on the same emulator after the speaker count became a prior
+        // (§29.4 W2): **overlap improved to 0.893**, with 5 raw slots of which 4 cleared the
+        // display threshold -- i.e. exactly the true speaker count is shown, and the extra slot is
+        // a 1.3s sliver the UI hides. Threshold deliberately left at 0.55 rather than ratcheted up
+        // to just under the new number: this test exists to catch collapse/fragmentation
+        // regressions across devices, not to freeze one emulator's exact score.
         const val MIN_OVERLAP = 0.55
     }
 }

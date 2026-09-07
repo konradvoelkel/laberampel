@@ -58,7 +58,7 @@ class PrivacyStorageAuditTest {
             silenceDurationMs = 300,
         )
         val accumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
-        val clusterer = OnlineClusterer(maxSpeakers = 3)
+        val clusterer = OnlineClusterer(expectedSpeakers = 3)
         val aggregator = SpeakerTimeAggregator()
         val embedder = TitaNetEmbedder(appContext)
         var segmentsWithEmbeddings = 0

@@ -14,3 +14,6 @@ mic, the condition closest to a phone on a table.
 | ahc complete | 0.432 | 6.0 | 10.4 | 0.358 | 5.6 | 0.506 | 6.4 |
 | ward (unit vectors) | 0.429 | 8.1 | 13.5 | 0.346 | 6.3 | 0.512 | 9.8 |
 | spherical k-means | 0.419 | 6.6 | 11.1 | 0.339 | 5.9 | 0.499 | 7.4 |
+
+Methodology note: these numbers do not apply the app's 2 s display filter (see
+`pyannote_segmentation_ceiling.md`'s note). `composed_sessions.md` and `speaker_count_prior.md` do.

@@ -19,3 +19,16 @@ models/nemo_en_titanet_small.onnx
 # Per-file embedding caches written by scripts/compare_clustering_policies.py -- derived from
 # the gitignored corpora above and regenerable from them, so not tracked either.
 data/cache/
+
+# pyannote segmentation-3.0 (sherpa-onnx conversion, ~7MB extracted) -- same policy as the
+# TitaNet model above; PROVENANCE_pyannote_segmentation.md + scripts/fetch_pyannote_segmentation.sh
+# are tracked instead.
+models/sherpa-onnx-pyannote-segmentation-3-0/
+
+# Composed 5-6 speaker sessions built by scripts/build_multispeaker_set.py from the AMI headset
+# channels -- derived and regenerable, same policy as data/cache/ above.
+data/composed/
+
+# Phone re-recordings of the replayed sessions (§29.4 W0.3) -- large, and produced by hand on a
+# physical device rather than by a script here.
+data/replay/

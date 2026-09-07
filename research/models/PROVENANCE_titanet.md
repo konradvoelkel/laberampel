@@ -33,7 +33,7 @@ file's own embedded metadata (see below) points at the matching NGC catalog entr
 ## Model I/O contract (read from the ONNX graph directly, not assumed)
 
 ```
-$ python3.11 -c "import onnxruntime as ort; s=ort.InferenceSession('models/nemo_en_titanet_small.onnx'); ..."
+$ .venv/bin/python -c "import onnxruntime as ort; s=ort.InferenceSession('models/nemo_en_titanet_small.onnx'); ..."
 
 inputs:
   audio_signal: (batch, 80, T) float32   -- 80-dim log-mel-filterbank features, NOT raw waveform

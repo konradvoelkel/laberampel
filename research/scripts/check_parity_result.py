@@ -4,7 +4,7 @@ VadSileroParityTest) against the Python port's reference sequence for the same f
 Usage:
   adb pull /sdcard/Android/data/com.example.laberampel/files/vad_parity_android_result.json \
       research/results/vad_parity_android_result.json
-  python3.11 research/scripts/check_parity_result.py
+  PYTHONPATH=src .venv/bin/python research/scripts/check_parity_result.py
 """
 
 from __future__ import annotations

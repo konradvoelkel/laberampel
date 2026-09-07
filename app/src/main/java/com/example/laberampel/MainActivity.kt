@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioGroup
@@ -74,9 +75,10 @@ class MainActivity : AppCompatActivity() {
     private var settingsMenuItem: MenuItem? = null
 
     private var isSessionRunning = false
+    private var isSpeechDetected = false
     private var isBound = false
     private var boundService: AudioCaptureService? = null
-    private var speakerCount = AudioCaptureService.DEFAULT_MAX_SPEAKERS
+    private var speakerCount = AudioCaptureService.DEFAULT_EXPECTED_SPEAKERS
 
     // The last durations map seen while running -- frozen and displayed as the session summary
     // after stop, instead of being cleared away (Phase 3: "a simple end-of-session view").
@@ -119,6 +121,13 @@ class MainActivity : AppCompatActivity() {
     private var speechJob: Job? = null
     private var durationsJob: Job? = null
     private var centroidsJob: Job? = null
+    private var healthJob: Job? = null
+
+    // Latest microphone health (DEVELOPMENT_PLAN.md §29.4 W4.2). Held here because the status
+    // line has two independent inputs -- speech/silence and whether the mic is working at all --
+    // and a health problem must win: "Listening -- silence" while another app holds the mic is
+    // an actively misleading thing to show.
+    private var captureHealth = AudioCaptureService.CaptureHealth.OK
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -139,6 +148,7 @@ class MainActivity : AppCompatActivity() {
             observeSpeechState()
             observeSpeakerDurations()
             observeSpeakerCentroids()
+            observeCaptureHealth()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -311,7 +321,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startSession() {
         val intent = Intent(this, AudioCaptureService::class.java)
-            .putExtra(AudioCaptureService.EXTRA_MAX_SPEAKERS, speakerCount)
+            .putExtra(AudioCaptureService.EXTRA_EXPECTED_SPEAKERS, speakerCount)
             .putExtra(AudioCaptureService.EXTRA_VAD_MODE, settings.vadMode.name)
             .putExtra(AudioCaptureService.EXTRA_CLUSTERING_THRESHOLD, settings.clusteringThreshold)
         ContextCompat.startForegroundService(this, intent)
@@ -322,6 +332,7 @@ class MainActivity : AppCompatActivity() {
         speechJob?.cancel()
         durationsJob?.cancel()
         centroidsJob?.cancel()
+        healthJob?.cancel()
         if (isBound) {
             unbindService(connection)
             isBound = false
@@ -338,12 +349,40 @@ class MainActivity : AppCompatActivity() {
         speechJob = lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 service.isSpeechDetected.collect { speechDetected ->
-                    tvStatus.text = getString(
-                        if (speechDetected) R.string.status_listening_speech
-                        else R.string.status_listening_silence,
-                    )
+                    isSpeechDetected = speechDetected
+                    renderStatusLine()
                 }
             }
+        }
+    }
+
+    private fun observeCaptureHealth() {
+        val service = boundService ?: return
+        healthJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                service.captureHealth.collect { health ->
+                    captureHealth = health
+                    if (health == AudioCaptureService.CaptureHealth.FAILED) {
+                        // The service has already given up on the capture loop; stop for real so
+                        // the button, the notification and the foreground service don't keep
+                        // claiming a session is running when it isn't.
+                        stopSession()
+                    }
+                    renderStatusLine()
+                }
+            }
+        }
+    }
+
+    /** A microphone problem outranks speech/silence: reporting "silence" when the platform is
+     * feeding us zeros would be a confident lie about the one thing this app measures. */
+    private fun renderStatusLine() {
+        tvStatus.text = when {
+            !isSessionRunning -> getString(R.string.status_stopped)
+            captureHealth == AudioCaptureService.CaptureHealth.FAILED -> getString(R.string.status_mic_failed)
+            captureHealth == AudioCaptureService.CaptureHealth.SILENCED -> getString(R.string.status_mic_silenced)
+            isSpeechDetected -> getString(R.string.status_listening_speech)
+            else -> getString(R.string.status_listening_silence)
         }
     }
 
@@ -392,14 +431,18 @@ class MainActivity : AppCompatActivity() {
     /** Renders [durationsMs] as proportional per-speaker bars, or the empty-state placeholder.
      *
      * Filters out any slot with less than [MIN_DISPLAYED_DURATION_MS] of accumulated speech
-     * before rendering (DEVELOPMENT_PLAN.md §17): confirmed empirically, not assumed, that once
-     * `maxSpeakers` is set higher than the number of genuinely distinct voices present, the
-     * clusterer reliably fills every remaining slot with *something* -- background noise, an
-     * echo, a mis-clustered sliver of real speech -- rather than leaving capacity unused. Real
-     * usage feedback (2026-09-04): "some noises were tracked as another voice, which then went
-     * unused but still showed up." Percentages are computed over only the *visible* speakers'
-     * total, not [durationsMs]'s full total, so what's shown still sums to 100% instead of
-     * silently including a hidden slot's share. */
+     * before rendering (DEVELOPMENT_PLAN.md §17): confirmed empirically, not assumed, that a
+     * clusterer given more capacity than there are genuinely distinct voices fills the remainder
+     * with *something* -- background noise, an echo, a mis-clustered sliver of real speech --
+     * rather than leaving it unused. Real usage feedback (2026-09-04): "some noises were tracked
+     * as another voice, which then went unused but still showed up." Percentages are computed
+     * over only the *visible* speakers' total, not [durationsMs]'s full total, so what's shown
+     * still sums to 100% instead of silently including a hidden slot's share.
+     *
+     * Since §29.4 W2 the speaker count is a prior rather than a cap, so this filter is no longer
+     * the only thing standing between a noise blip and a phantom row -- the clusterer itself is
+     * now reluctant to create one. It stays because the two guard different things: the prior
+     * governs whether a cluster is *created*, this governs whether a barely-used one is *shown*. */
     private fun renderInto(durationsMs: Map<Int, Long>) {
         speakerListContainer.removeAllViews()
         val visible = durationsMs.filterValues { it >= MIN_DISPLAYED_DURATION_MS }
@@ -412,15 +455,24 @@ class MainActivity : AppCompatActivity() {
             val fraction = ms.toFloat() / total.toFloat()
             speakerListContainer.addView(buildSpeakerRow(slot, ms, fraction))
         }
-        // The clusterer folds overflow into the nearest existing slot rather than crashing or
-        // silently misattributing (DEVELOPMENT_PLAN.md §2) -- surface that it's happening once
-        // the found-speaker count reaches what the user was asked for, so a plateau in the list
-        // doesn't read as a bug. Checked against the real (unfiltered) count, since that's what
-        // actually reflects the clusterer having no free slots left, regardless of whether every
-        // slot cleared the display-duration bar above.
-        if (durationsMs.size >= speakerCount) {
+        // Two different situations, two different (honest) messages -- see §29.4 W2. Exceeding
+        // the user's own estimate is no longer a limit being hit, it's just information: the
+        // count is a prior now, and the clusterer is allowed to overrule it when a voice is
+        // clearly distinct. Only the absolute hard limit still causes the old fold-into-nearest
+        // behavior, and only that one is worth warning about. Both are checked against the real
+        // (unfiltered) slot count where that's what matters, since that reflects what the
+        // clusterer is actually doing regardless of the display filter above.
+        if (durationsMs.size >= OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS) {
             speakerListContainer.addView(
-                placeholderTextView(R.string.speaker_cap_reached_hint, subtle = true),
+                placeholderTextView(
+                    R.string.speaker_limit_reached_hint,
+                    subtle = true,
+                    OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS,
+                ),
+            )
+        } else if (visible.size > speakerCount) {
+            speakerListContainer.addView(
+                placeholderTextView(R.string.speaker_more_than_expected_hint, subtle = true),
             )
         }
     }
@@ -496,9 +548,13 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
-    private fun placeholderTextView(@StringRes resId: Int, subtle: Boolean = false): TextView =
+    private fun placeholderTextView(
+        @StringRes resId: Int,
+        subtle: Boolean = false,
+        vararg formatArgs: Any,
+    ): TextView =
         TextView(this).apply {
-            text = getString(resId)
+            text = if (formatArgs.isEmpty()) getString(resId) else getString(resId, *formatArgs)
             setTextAppearance(
                 if (subtle) MaterialR.style.TextAppearance_Material3_BodySmall
                 else MaterialR.style.TextAppearance_Material3_BodyMedium,
@@ -532,9 +588,18 @@ class MainActivity : AppCompatActivity() {
         btnRecord.setIconResource(if (isSessionRunning) R.drawable.ic_stop_24 else R.drawable.ic_mic_24)
         btnSpeakerCountMinus.isEnabled = !isSessionRunning
         btnSpeakerCountPlus.isEnabled = !isSessionRunning
-        if (!isSessionRunning) {
-            tvStatus.text = getString(R.string.status_stopped)
+        // The phone is meant to lie on the table for the whole conversation (DEVELOPMENT_PLAN.md
+        // §29.4 W3/W4): letting the screen time out hides the very thing people are watching, and
+        // makes it look like the app stopped. Cleared on stop so a finished session doesn't hold
+        // the screen awake indefinitely.
+        if (isSessionRunning) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            captureHealth = AudioCaptureService.CaptureHealth.OK
+            isSpeechDetected = false
         }
+        renderStatusLine()
     }
 
     private fun showSettingsDialog() {
@@ -781,12 +846,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        // The upper bound here is the user-facing half of DEVELOPMENT_PLAN.md §28's dominant
-        // finding: setting this stepper even slightly above the true speaker count is what
-        // reliably fills every slot with something, independent of the clustering threshold or
-        // segment-length constants -- see §28 before assuming this is just a UI limit.
+        // This stepper is the user's *estimate*, not a cap, since §29.4 W2 -- overshooting it no
+        // longer forces the clusterer to manufacture that many speakers (§28's dominant finding),
+        // and undershooting no longer locks a real person out of their own slot. The upper bound
+        // is the absolute tracking limit, referenced rather than duplicated so the two can't drift.
         private const val MIN_SPEAKER_COUNT = 1
-        private const val MAX_SPEAKER_COUNT = 8
+        private val MAX_SPEAKER_COUNT = OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS
         private const val PROGRESS_MAX = 1000
 
         // DEVELOPMENT_PLAN.md §17: a slot needs at least this much accumulated speech before it's

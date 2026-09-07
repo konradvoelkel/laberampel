@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecordingConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Binder
@@ -53,6 +55,27 @@ class AudioCaptureService : Service() {
 
     private val _isSpeechDetected = MutableStateFlow(false)
     val isSpeechDetected: StateFlow<Boolean> = _isSpeechDetected.asStateFlow()
+
+    /** Whether the microphone is actually delivering usable audio right now
+     * (DEVELOPMENT_PLAN.md §29.4 W4.2). Before this existed, both failure modes below were
+     * silent: the UI kept saying "Listening -- silence" while nothing was being heard at all,
+     * which is the worst possible answer for an app whose whole job is to measure who spoke. */
+    enum class CaptureHealth {
+        /** Reading frames normally. */
+        OK,
+
+        /** Android is feeding us silence because another app holds the mic, or the user is on a
+         * call. Recoverable without restarting: the platform un-silences us when they release it. */
+        SILENCED,
+
+        /** `AudioRecord.read` returned an error often enough that the session was stopped. */
+        FAILED,
+    }
+
+    private val _captureHealth = MutableStateFlow(CaptureHealth.OK)
+    val captureHealth: StateFlow<CaptureHealth> = _captureHealth.asStateFlow()
+
+    private var recordingCallback: AudioManager.AudioRecordingCallback? = null
 
     val speakerDurationsMs: StateFlow<Map<Int, Long>>
         get() = speakerTimeAggregator.speakerDurationsMs
@@ -116,8 +139,8 @@ class AudioCaptureService : Service() {
         )
 
         if (captureJob == null) {
-            val maxSpeakers = intent?.getIntExtra(EXTRA_MAX_SPEAKERS, DEFAULT_MAX_SPEAKERS)
-                ?: DEFAULT_MAX_SPEAKERS
+            val expectedSpeakers = intent?.getIntExtra(EXTRA_EXPECTED_SPEAKERS, DEFAULT_EXPECTED_SPEAKERS)
+                ?: DEFAULT_EXPECTED_SPEAKERS
             val vadMode = intent?.getStringExtra(EXTRA_VAD_MODE)
                 ?.let { runCatching { Mode.valueOf(it) }.getOrNull() }
                 ?: AppSettings.DEFAULT_VAD_MODE
@@ -125,7 +148,7 @@ class AudioCaptureService : Service() {
                 EXTRA_CLUSTERING_THRESHOLD,
                 AppSettings.DEFAULT_CLUSTERING_THRESHOLD,
             ) ?: AppSettings.DEFAULT_CLUSTERING_THRESHOLD
-            startCapture(maxSpeakers, vadMode, clusteringThreshold)
+            startCapture(expectedSpeakers, vadMode, clusteringThreshold)
         }
 
         // Not restarted automatically by the system if killed — a listening session should
@@ -139,7 +162,7 @@ class AudioCaptureService : Service() {
         serviceJob.cancel()
     }
 
-    private fun startCapture(maxSpeakers: Int, vadMode: Mode, clusteringThreshold: Float) {
+    private fun startCapture(expectedSpeakers: Int, vadMode: Mode, clusteringThreshold: Float) {
         // Silero VAD only accepts fixed frame sizes per sample rate (512/1024/1536 @ 16kHz) —
         // the AudioRecord internal buffer just needs to be at least the platform minimum, sized
         // up a bit so reads keep pace without underrunning.
@@ -181,7 +204,7 @@ class AudioCaptureService : Service() {
         )
 
         val segmentAccumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
-        val activeClusterer = OnlineClusterer(maxSpeakers = maxSpeakers, similarityThreshold = clusteringThreshold)
+        val activeClusterer = OnlineClusterer(expectedSpeakers = expectedSpeakers, similarityThreshold = clusteringThreshold)
         clusterer = activeClusterer
         speakerTimeAggregator.reset()
         val embedder = TitaNetEmbedder(applicationContext)
@@ -210,11 +233,29 @@ class AudioCaptureService : Service() {
 
         record.startRecording()
 
+        registerRecordingCallback(record)
+
         captureJob = serviceScope.launch {
             val frame = ShortArray(frameSize.value)
+            var consecutiveReadErrors = 0
             try {
                 while (isActive) {
                     val readSize = record.read(frame, 0, frame.size)
+                    if (readSize < 0) {
+                        // Previously this fell through and the loop span at full speed forever,
+                        // burning battery while reporting nothing wrong. ERROR_DEAD_OBJECT in
+                        // particular never recovers on its own -- the AudioRecord has to be
+                        // rebuilt -- so failing loudly and stopping beats spinning silently.
+                        consecutiveReadErrors++
+                        Log.w(TAG, "AudioRecord.read returned $readSize ($consecutiveReadErrors in a row)")
+                        if (shouldAbortCapture(readSize, consecutiveReadErrors)) {
+                            _captureHealth.value = CaptureHealth.FAILED
+                            _isSpeechDetected.value = false
+                            break
+                        }
+                        continue
+                    }
+                    consecutiveReadErrors = 0
                     if (readSize > 0) {
                         ringBuffer?.write(frame, readSize)
                     }
@@ -227,7 +268,7 @@ class AudioCaptureService : Service() {
                         if (segment != null) {
                             val embedding = embedder.embed(segment, SAMPLE_RATE_HZ)
                             if (embedding != null) {
-                                val evictableSlot = findEvictableSlot(maxSpeakers)
+                                val evictableSlot = findEvictableSlot(activeClusterer.numSpeakersFound)
                                 val speakerSlot = activeClusterer.assign(embedding, evictableSlot)
                                 if (speakerSlot == evictableSlot) {
                                     speakerTimeAggregator.resetSlot(speakerSlot)
@@ -250,17 +291,44 @@ class AudioCaptureService : Service() {
     }
 
     /** Finds a slot eligible to be reclaimed from a noise/echo blip for a new voice (see
-     * OnlineClusterer.assign's own doc comment) -- the single slot within `0 until maxSpeakers`
-     * with the least accumulated duration, excluding any slot seeded from a remembered profile
+     * OnlineClusterer.assign's own doc comment) -- the single existing slot with the least
+     * accumulated duration, excluding any slot seeded from a remembered profile
      * (DEVELOPMENT_PLAN.md §11.2: that person just hasn't spoken yet this session, not noise), and
      * only if that duration is still below [EVICTABLE_SLOT_DURATION_MS]. Returns null if every
      * slot already has a real amount of speech, or every low-duration slot is a protected seeded
-     * one -- [OnlineClusterer.assign] then falls back to its original fold-into-nearest behavior. */
-    private fun findEvictableSlot(maxSpeakers: Int): Int? = findEvictableSlot(
-        maxSpeakers,
+     * one -- [OnlineClusterer.assign] then falls back to its original fold-into-nearest behavior.
+     *
+     * [slotsInUse] is the clusterer's *current* found-speaker count rather than a fixed cap: since
+     * the user's speaker count became a prior instead of a ceiling (§29.4 W2), there is no
+     * per-session cap to enumerate, and eviction only comes into play at the absolute
+     * [OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS] limit anyway. */
+    private fun findEvictableSlot(slotsInUse: Int): Int? = findEvictableSlot(
+        slotsInUse,
         speakerTimeAggregator.speakerDurationsMs.value,
         seededProfileIdsBySlot.keys,
     )
+
+    /** Watches whether the platform is silencing our own recording -- Android 10+ hands a
+     * recording app all-zero audio (rather than an error) when something with higher priority,
+     * typically a phone call or another recorder, takes the microphone. Without this the app
+     * cannot tell "nobody is talking" from "we are being fed silence", and would happily report a
+     * confident 0% for everyone. Matched to our own [AudioRecord] by session id, so another app's
+     * recording state can't be mistaken for ours. */
+    private fun registerRecordingCallback(record: AudioRecord) {
+        val audioManager = getSystemService(AudioManager::class.java) ?: return
+        val callback = object : AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {
+                val ours = configs?.firstOrNull { it.clientAudioSessionId == record.audioSessionId }
+                val silenced = ours?.isClientSilenced == true
+                // Never overwrite a terminal FAILED state with a merely-transient one.
+                if (_captureHealth.value == CaptureHealth.FAILED) return
+                _captureHealth.value = if (silenced) CaptureHealth.SILENCED else CaptureHealth.OK
+                if (silenced) _isSpeechDetected.value = false
+            }
+        }
+        recordingCallback = callback
+        audioManager.registerAudioRecordingCallback(callback, null)
+    }
 
     /** Pushes a Settings threshold change into the running session immediately
      * (DEVELOPMENT_PLAN.md: live-adjustable clustering threshold), rather than only taking effect
@@ -288,6 +356,9 @@ class AudioCaptureService : Service() {
     private fun stopCapture() {
         captureJob?.cancel()
         captureJob = null
+        recordingCallback?.let { getSystemService(AudioManager::class.java)?.unregisterAudioRecordingCallback(it) }
+        recordingCallback = null
+        _captureHealth.value = CaptureHealth.OK
         clusterer = null
         batteryThermalProfiler?.stop()
         batteryThermalProfiler = null
@@ -340,14 +411,16 @@ class AudioCaptureService : Service() {
         private const val CHANNEL_ID = "audio_capture"
         private const val NOTIFICATION_ID = 1
         const val ACTION_STOP = "com.example.laberampel.action.STOP"
-        const val EXTRA_MAX_SPEAKERS = "com.example.laberampel.extra.MAX_SPEAKERS"
+        const val EXTRA_EXPECTED_SPEAKERS = "com.example.laberampel.extra.EXPECTED_SPEAKERS"
         const val EXTRA_VAD_MODE = "com.example.laberampel.extra.VAD_MODE"
         const val EXTRA_CLUSTERING_THRESHOLD = "com.example.laberampel.extra.CLUSTERING_THRESHOLD"
 
         // DEVELOPMENT_PLAN.md §28 is the consolidated cross-reference for this and the other
-        // diarization/slot tunables -- this one is the dominant variable in the "clusterer fills
-        // whatever capacity it's given" pattern §28 documents; read it before retuning.
-        const val DEFAULT_MAX_SPEAKERS = 3
+        // diarization/slot tunables. This used to be the dominant variable in the "clusterer fills
+        // whatever capacity it's given" pattern §28 documents -- as of §29.4 W2 it is a *prior*
+        // the clusterer may overrule with enough evidence, not a hard ceiling, which is what
+        // actually breaks that pattern (see OnlineClusterer's own doc comment).
+        const val DEFAULT_EXPECTED_SPEAKERS = 3
 
         // A slot with less than this much accumulated speech is eligible to be reclaimed by a
         // new, clearly-different voice once every slot is full (DEVELOPMENT_PLAN.md §25) -- the
@@ -365,21 +438,43 @@ class AudioCaptureService : Service() {
         private const val BYTES_PER_SAMPLE = 2
         private const val RING_BUFFER_SECONDS = 2
 
+        // How many consecutive AudioRecord.read errors to tolerate before giving up on the
+        // session (DEVELOPMENT_PLAN.md §29.4 W4.2). Deliberately not 1: a transient error during
+        // a route change (headset plugged in, call ending) is recoverable and shouldn't kill an
+        // hour-long session, while a genuinely broken record never recovers and shouldn't spin.
+        private const val MAX_CONSECUTIVE_READ_ERRORS = 25
+
         // README-recommended Silero VAD parameters.
         private const val SPEECH_DURATION_MS = 50
         private const val SILENCE_DURATION_MS = 300
+
+        /** Whether a read error should end the session, extracted as a pure function of its
+         * inputs for the same reason [findEvictableSlot] was: it encodes a real judgement call
+         * (tolerate transient errors, never spin on a permanent one) that deserves tests without
+         * needing a running service and a real microphone. See [MAX_CONSECUTIVE_READ_ERRORS]. */
+        internal fun shouldAbortCapture(
+            readSize: Int,
+            consecutiveReadErrors: Int,
+            maxConsecutive: Int = MAX_CONSECUTIVE_READ_ERRORS,
+        ): Boolean {
+            if (readSize >= 0) return false
+            // A dead AudioRecord never recovers -- the object has to be rebuilt -- so there's
+            // nothing to be gained by retrying it even once.
+            if (readSize == AudioRecord.ERROR_DEAD_OBJECT) return true
+            return consecutiveReadErrors >= maxConsecutive
+        }
 
         /** The actual slot-selection logic behind the instance-level [findEvictableSlot] --
          * pulled out as a pure function of its inputs (no [AudioCaptureService] state) so it's
          * unit-testable on its own, without needing a running service. See [OnlineClusterer]'s
          * `assign` doc comment and [EVICTABLE_SLOT_DURATION_MS] for what this is for. */
         internal fun findEvictableSlot(
-            maxSpeakers: Int,
+            slotsInUse: Int,
             durations: Map<Int, Long>,
             seededSlots: Set<Int>,
             thresholdMs: Long = EVICTABLE_SLOT_DURATION_MS,
         ): Int? {
-            val candidate = (0 until maxSpeakers)
+            val candidate = (0 until slotsInUse)
                 .filter { it !in seededSlots }
                 .minByOrNull { durations[it] ?: 0L }
                 ?: return null

@@ -91,6 +91,37 @@ per-speaker share-error metric §1 always asked for but nothing computed until n
 3 tests), and `research/data/cache/` (gitignored) for per-file embedding caches. No app code
 changed.
 
+**2026-09-07, third pass -- §29 execution begins** (`DEVELOPMENT_PLAN.md` §29.7 is the full log).
+At the owner's explicit go-ahead on four items (pyannote model download, AMI headset-channel fetch,
+keystore generation, speaker count as a prior) and explicit refusal of two (recording a consented
+group session; hiding the rotary knob and VAD sensitivity under "Advanced"):
+
+- **The speaker count is now a prior, not a cap.** `OnlineClusterer` takes `expectedSpeakers` plus a
+  separate `hardMaxSpeakers`; past the estimate, each further speaker is progressively harder to
+  create (margin 0.15, swept and measured, not guessed). This finally addresses the "clusterer
+  fills whatever capacity it is given" pattern §3.2/§17/§22/§28 kept rediscovering. On the new
+  5-6 speaker sessions, a five-person conversation left at the app's default of 3 improves from
+  **14.5 pp to 9.1 pp** mean per-speaker share error, and shows 4.2 speakers instead of 3.
+  On-device, `DiarizationAccuracyTest`'s overlap against AMI ground truth rose **0.731 -> 0.893**.
+- **First evaluation data at the right group size.** Four ~10-minute 5-6 speaker sessions composed
+  from AMI's individual headset channels, ground truth exact by construction, including a
+  deliberately-hard same-gender set standing in for §17's conflation case.
+- **The pyannote-segmentation ceiling was measured** (§29.4 W1.1): it cuts DER by about a third
+  (0.437 -> 0.295; table mic 0.503 -> 0.344) but is **not** better on the metric the product
+  displays, per-speaker share, on the table-mic condition (10.0 pp vs the shipped 9.8 pp). Gate
+  recorded as "not yet", and the large Android port deliberately **not** started.
+- **Two silent capture failures fixed** (§29.4 W4.2): a negative `AudioRecord.read` used to spin
+  the loop forever while the UI said "Listening -- silence", and Android 10+ mic-silencing (a call
+  or another app taking the mic) was invisible. Both now surface as explicit states, with the mic
+  problem outranking the speech/silence line. Screen also stays on during a session.
+- **Release keystore generated and verified** (§14.2) -- outside the repo, gitignored properties,
+  confirmed by building a signed release APK and checking `apksigner` against `keytool`'s
+  fingerprint. **The owner still needs to back up the `.jks` and its password.**
+- **The research harness moved to Python 3.13** (owner's preference); the 3.11 pin had outlived its
+  reason. VAD parity re-confirmed exact (0/625 mismatches) before trusting anything on it.
+
+Test counts: 48 unit, 18 instrumented (all passing on the API 36 emulator), 31 research-harness.
+
 ## What exists in the app
 
 `app/src/main/java/com/example/laberampel/`:

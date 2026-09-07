@@ -1,3 +1,13 @@
+# Python 3.13 (see README "Setup"). The harness moved off 3.11 on 2026-09-07: the original pin
+# existed only because onnxruntime 1.16.3 had no 3.12+ wheel, and that version was replaced by
+# 1.28.0 back on 2026-09-05, so the constraint had outlived its reason. Verified on 3.13.3 by
+# re-running the full test suite and, crucially, the VAD parity check against the on-device
+# Kotlin result: still 0 mismatches across all 625 frames, and the regenerated
+# results/vad_parity_reference.json is byte-identical to the 3.11-generated one.
+#
+# NOTE, reversing an older warning in this file's README: numpy 2.x is now fine (2.5.3 in use).
+# The "numpy must stay below 2.0, it segfaults session.run" constraint was specific to
+# onnxruntime 1.16.3 and does not apply to 1.28.0.
 # Pinned to match what actually runs on-device: com.microsoft.onnxruntime:onnxruntime-android
 # is explicitly pinned to 1.28.0 in app/build.gradle.kts (DEVELOPMENT_PLAN.md §13 -- chosen
 # empirically for 16KB-page-size alignment and no bundled telemetry SDK), overriding whatever
@@ -8,7 +18,8 @@
 onnxruntime==1.28.0
 soundfile
 pytest
-scipy==1.17.1     # DCT for MFCC (fftpack) and simpleder's Hungarian-algorithm speaker mapping
+scipy==1.17.1     # DCT for MFCC (fftpack), simpleder's Hungarian-algorithm speaker mapping, and
+                  # share_error.py's own linear_sum_assignment + the clustering-policy comparison
 simpleder==0.0.5  # standard reference DER implementation (https://github.com/wq2012/SimpleDER)
 sherpa-onnx==1.13.7  # feature extraction + inference for the TitaNet-small ONNX embedding model,
                      # see models/PROVENANCE_titanet.md for why this instead of hand-rolled features

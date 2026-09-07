@@ -455,13 +455,26 @@ matching this repo's existing pattern of checked-in, dated result files rather t
 report — see `research/results/` for the shape other benchmark write-ups already use.
 
 ### 14.2 Release keystore + Play Console — most prep done 2026-09-04, keystore still blocked
-**Keystore**: still not generated. `app/keystore.properties.example` has the exact `keytool`
-command ready. This pass's own attempt to generate it (when the owner explicitly asked for full
-alpha-launch prep, which is exactly the "in-the-moment ask" this section originally said should
-gate it) was **refused by the harness's own permission classifier**, not a judgment call made here
-— generating a signing credential is flagged for a stop-and-explain regardless of instruction.
-Genuinely needs the owner to either run the documented `keytool` command themselves, or grant
-explicit permission for it to be run on their behalf.
+**Keystore**: ~~still not generated~~ **DONE 2026-09-07**, at the owner's explicit request. An
+earlier attempt (2026-09-04) was refused by the harness's own permission classifier; the owner's
+direct instruction this time resolved that. What exists now:
+
+- `~/.android-signing/laberampel/laberampel-release.jks` — RSA 2048, validity 10000 days, alias
+  `laberampel`, DN `CN=Konrad Voelkel, O=Laberampel, C=DE`. Deliberately **outside the repo**
+  (`chmod 600`, inside a `chmod 700` directory), so no future `git add -A` can reach it at all —
+  belt and braces on top of the existing `*.jks` ignore rule.
+- `app/keystore.properties` — gitignored via `app/.gitignore`, `chmod 600`, holding the store path
+  and a 40-character random password (same value for store and key). Its header repeats the
+  back-it-up warning.
+- **Verified, not assumed**: `./gradlew assembleRelease` produced a signed APK, and
+  `apksigner verify --print-certs` reports `Signer #1 certificate DN: CN=Konrad Voelkel,
+  O=Laberampel, C=DE` with SHA-256 digest `442aefdb...654a` — matching `keytool -list`'s own
+  fingerprint for the generated key.
+
+**Still the owner's to do**: copy the `.jks` file *and* the password out of
+`app/keystore.properties` into a password manager. They currently exist in exactly one place on one
+disk. Nothing has been published with this key yet, so regenerating it is still cheap — that stops
+being true the moment it becomes a Play upload key.
 
 **Store listing — done this pass, except what needs the physical device or a Play Console account**:
 - `store_listing/LISTING.md` (new): app title, short description (80/80 chars), full description,
@@ -1323,10 +1336,12 @@ doesn't relocate them into one object):
 | Constant | Owner | Current value | User-adjustable? | What's empirically known about it |
 |---|---|---|---|---|
 | `similarityThreshold` (`DEFAULT_SIMILARITY_THRESHOLD`) | `OnlineClusterer` | 0.4 | Yes -- live, via the Settings rotary knob (§19), range 0.0-1.0 | §3.2 picked 0.4 as candidate C's representative value. §22's 9-meeting, 7-threshold sweep (0.3-0.6) found aggregate DER *flat* and every single run hit the speaker cap regardless of threshold -- in the regime this app actually operates in (max_speakers set close to or below the true count), this knob is not the lever that controls fragmentation. It still matters for the *other* failure mode (§17 finding 1: two real people merging into one slot) -- raising it trades fewer false-merges for more fragmentation, a real trade-off, not a free parameter. |
-| `DEFAULT_MAX_SPEAKERS` / the speaker-count stepper (`MIN_SPEAKER_COUNT`=1, `MAX_SPEAKER_COUNT`=8) | `AudioCaptureService` / `MainActivity` | default 3, user range 1-8 | Yes -- at session start only, not live | §9 decision 1: revised to user-provided specifically because auto-discovery didn't help DER either. **This is the dominant variable in the "Found == max_speakers" pattern** (§3.2, §17, §22): whenever it's set even slightly above the true number of distinct voices, the clusterer reliably fills every remaining slot with *something* rather than leaving capacity unused, because `OnlineClusterer` has no mechanism to decline to create a new cluster when it's uncertain (see next row) and, until §25, no way to walk a bad assignment back either. |
+| `DEFAULT_EXPECTED_SPEAKERS` / the speaker-count stepper (`MIN_SPEAKER_COUNT`=1, `MAX_SPEAKER_COUNT`= `OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS`) | `AudioCaptureService` / `MainActivity` | default 3, user range 1-8 | Yes -- at session start only, not live | §9 decision 1: revised to user-provided specifically because auto-discovery didn't help DER either. **Was the dominant variable in the "Found == max_speakers" pattern** (§3.2, §17, §22) for as long as it was a hard ceiling. **Changed 2026-09-07 (§29.4 W2): it is now a prior, not a cap** -- see the next row -- which is what actually breaks that pattern rather than working around it. |
+| `DEFAULT_OVERFLOW_MARGIN` (0.15) and `DEFAULT_HARD_MAX_SPEAKERS` (8) | `OnlineClusterer` | as listed | No | New 2026-09-07 (§29.4 W2). Past the user's estimate, the similarity a segment must fail before starting its own cluster drops by the margin per extra speaker, so a clearly distinct voice can still become speaker 4 in a "3 people" session while a noise blip cannot; the hard max is the only remaining absolute ceiling (and the only place the old fold-into-nearest/evict path still runs). 0.15 was **measured, not chosen** -- `research/results/speaker_count_prior.md` swept 0.10-0.30 over 9 meetings x 2 streams x 3 possible user guesses, scored after the app's own 2 s display filter: 0.10 scored marginally better on share error but visibly over-split, 0.30 collapsed back toward hard-cap behaviour. |
 | `MIN_SEGMENT_S` (0.3s) / `MAX_SEGMENT_S` (2.0s) / `SEGMENT_TARGET_S` (1.5s) | `SegmentAccumulator` | as listed | No | Inherited unchanged from candidate B's MFCC-tuned chunking, never independently re-validated for TitaNet until §17 checked `MIN_SEGMENT_S` specifically: `research/scripts/sweep_min_segment_s.py` swept 0.3s-1.3s and found the *same* every-run-hits-the-cap pattern, independent of segment length, with DER slightly worse (not better) at longer minimums. **Confirms segment length is not an independent lever either** -- it's downstream of the same `max_speakers`-vs-true-count dynamic as the row above, not a separate cause. |
 | `EVICTABLE_SLOT_DURATION_MS` (2000ms, == `MainActivity.MIN_DISPLAYED_DURATION_MS`) | `AudioCaptureService` | 2000ms | No | The one mechanism so far that *did* measurably help (§25): once every slot is full, a slot below this duration can be reclaimed by a new voice instead of the new voice folding into an unrelated existing slot forever. Not swept/measured the way the threshold and segment-length constants were -- chosen to match the UI's own "don't show this row yet" cutoff (a display-consistency argument, not an accuracy sweep) -- so its own value is itself an open, not-yet-independently-tuned parameter, just a load-bearing one. |
 | `SPEECH_DURATION_MS` (50) / `SILENCE_DURATION_MS` (300) | `AudioCaptureService` (Silero VAD hangover/trigger timing) | as listed | Indirectly, via the VAD-sensitivity Settings radio group (`AppSettings.Mode`), which changes Silero's internal aggressiveness, not these two constants directly | README-recommended Silero defaults, never independently swept against this app's own AMI pilot data the way the clustering-side constants have been. Unlike the rows above, no finding yet ties this to the `Found == max_speakers` pattern -- an open gap in the "what's actually been measured" picture, not a finding that it's fine. |
+| `MAX_CONSECUTIVE_READ_ERRORS` (25) | `AudioCaptureService` | 25 | No | New 2026-09-07 (§29.4 W4.2). How many consecutive negative `AudioRecord.read` returns to tolerate before ending the session. Not swept -- a judgement call: transient errors happen on route changes and shouldn't kill an hour-long session, while `ERROR_DEAD_OBJECT` never recovers and aborts immediately regardless of this count. Unit-tested via the extracted `shouldAbortCapture`. |
 | No slot-merge mechanism | `OnlineClusterer` (absence, not a constant) | n/a | n/a | Deliberately not ported from the research harness's `merge_similar_clusters` (see the class's own doc comment) -- results were mixed and the owner's direction was to stop tuning. Worth naming explicitly here because §25's eviction fix is a *partial* answer to the same symptom (over-fragmentation) via a different mechanism (reclaim-the-emptiest-slot, not merge-two-similar-slots) -- the two aren't redundant, and a future session shouldn't assume merge was silently subsumed by eviction. |
 
 **Why this section doesn't move the constants into one shared object**: they're already, correctly,
@@ -1569,3 +1584,162 @@ consented real group session (W0.4); (d) moving the rotary knob and VAD sensitiv
 "Advanced" (W3) -- they were owner-requested, so this is a proposal, not a done deal; (e) whether
 the count stays a required input or becomes "up to N" once W2's re-clustering can use it as a
 prior; (f) keystore generation (W5).
+
+### 29.7 Execution log (2026-09-07) -- W0/W1.1/W2/W4.2/W5 worked, with two gates resolved
+
+Updated in place per §27's own convention rather than appended as a new dated section, since §29
+as a whole is still in progress. Owner go-aheads this pass: the pyannote model download, the AMI
+headset-channel fetch, keystore generation, and making the speaker count a prior. Owner explicitly
+**declined**: recording a consented real group session, and moving the rotary knob / VAD
+sensitivity under "Advanced" (so §29.6(c) and (d) are settled as *no*, and W3's screen spec must
+keep both controls where they are).
+
+**Toolchain**: the research harness moved from Python 3.11 to **3.13** (owner's preference). The
+old pin only ever existed because onnxruntime 1.16.3 had no 3.12+ wheel, and that was replaced by
+1.28.0 back on 2026-09-05. Verified rather than assumed, to this project's usual standard: the full
+harness suite passes, and VAD parity against the real on-device Kotlin output is still **0
+mismatches across all 625 frames**, with a regenerated reference byte-identical to the 3.11 one.
+Two stale claims in `research/README.md` were deleted as part of this ("needs 3.10 or 3.11", and
+"numpy must stay below 2.0 or `session.run` segfaults" -- that was specific to onnxruntime 1.16.3;
+numpy 2.5.3 is what runs now).
+
+#### W0.2/W0.3 -- an evaluation set that is finally the right shape
+
+`scripts/fetch_ami_headsets.sh` pulled AMI's 12 individual close-talk channels for the pilot trio,
+and `compose_sessions.py` + `scripts/build_multispeaker_set.py` schedule real utterances from
+different real people onto one timeline: four ~10-minute sessions (`mixed5`, `mixed6`, `male5`,
+`dominant5`), ground truth exact by construction, deliberately unequal talk shares. `male5` is the
+deliberately-hard one -- five same-gender voices, the closest this corpus can get to §17's
+colleague-conflation case without recording anyone. **This is the first evaluation data in the
+project's history at the group size the app is actually for.**
+
+W0.3's far-field step is *prepared but not run*, because it needs a person in a room:
+`scripts/prepare_replay_set.py` writes replay files with a 1 kHz alignment burst in front, and
+`scripts/align_replay_recording.py` finds that burst by normalised cross-correlation and trims a
+phone recording back onto the reference timeline, so the exact labels survive the acoustic round
+trip. Both are self-tested (`tests/test_replay_alignment.py`) against synthesised "recordings" at
+several offsets, sample rates and noise levels -- which caught a real defect on the first run: the
+original peak-over-median confidence statistic accepted *pure noise* as a tone detection. Replaced
+with a normalised correlation, which separates cleanly (noise 0.06, a quiet tone 0.77). **The
+procedure is in `prepare_replay_set.py`'s docstring and takes about 15 minutes of the owner's
+time.** Deliberately uses a plain voice recorder, never Laberampel, so no audio-to-disk path is
+added to the app even in debug (§5).
+
+#### W1.1 -- the segmentation ceiling, and an honest partial-fail on its own gate
+
+§27 Phase 1 is settled: the **already-vendored** `libsherpa-onnx-jni.so` v1.13.7 and the Python
+`sherpa_onnx` 1.13.7 both already contain `OfflineSpeakerDiarization` with pyannote
+segmentation-3.0 support, JNI entry points included. No new native dependency is needed for any of
+this -- only a model file (MIT, provenance in `research/models/PROVENANCE_pyannote_segmentation.md`,
+7MB, sherpa-onnx's own conversion, which also resolves §27 Phase 0's "is this mirror faithful?"
+worry by not using a mirror).
+
+`scripts/measure_pyannote_ceiling.py` ran it over all 18 AMI files with the same TitaNet embedding
+model and the same K the other tables use (`results/pyannote_segmentation_ceiling.md`):
+
+| | DER (all) | DER (table mic) | share mean (all) | share mean (table mic) |
+|---|---|---|---|---|
+| shipped online clusterer (§29.2) | 0.437 | 0.503 | 8.6 pp | 9.8 pp |
+| best global re-clustering (§29.2) | 0.419 | 0.499 | 6.6 pp | 7.4 pp |
+| **pyannote segmentation, offline** | **0.295** | **0.344** | 7.7 pp | **10.0 pp** |
+
+**Read both columns.** Better segmentation cuts DER by about a third (0.437 -> 0.295 overall,
+0.503 -> 0.344 on the table mic) -- by far the largest accuracy movement anything in this project
+has produced. But on **the metric the product actually displays**, per-speaker share, it is *not*
+better on the table-mic condition: 10.0 pp against the shipped pipeline's 9.8 pp and global
+re-clustering's 7.4 pp. And that comparison already flatters it, since these tables don't apply the
+app's 2 s display filter, which would hide the sliver clusters only the *online* clusterer produces
+(noted in both results files so the tables aren't misread later).
+
+W1.1's gate as written -- "clearly better on the table-mic files" -- therefore **does not pass on
+the product metric**, and passes emphatically on DER. The resolution, per this project's habit of
+recording disproven hypotheses rather than quietly proceeding: **do not start W1.2's streaming
+redesign or W1.5's Android port yet.** DER measures turn boundaries and overlap handling, which
+this model genuinely fixes and which the app does not show anyone. Two things would change the
+call, and both are cheaper than the port: W0.3's real far-field recordings (AMI's array mic is a
+ceiling array, not a phone on a table, and may simply be the wrong proxy), and W1.4's audio-source
+comparison. On the 5-6 speaker sessions the picture is friendlier -- see below -- which is why this
+is "not yet", not "rejected".
+
+#### W2 -- the speaker count is now a prior, not a cap (shipped)
+
+The §28 table's recurring finding, across §3.2/§17/§22, was that the clusterer fills exactly
+whatever capacity it is given. The fix is not another threshold sweep; it is to stop giving it a
+hard capacity. `OnlineClusterer` now takes `expectedSpeakers` (the user's estimate) plus a separate
+`hardMaxSpeakers` safety limit, and past the estimate each further speaker gets progressively
+harder to create (`matchThresholdAt`, margin 0.15 per extra speaker). A clearly distinct voice can
+still become speaker 4 in a "3 people" session; a noise blip cannot.
+
+The margin was **measured, not chosen**: `scripts/evaluate_speaker_count_prior.py` swept 0.10-0.30
+across 9 meetings x 2 streams x 3 possible user guesses, scored after the app's own display filter
+(`results/speaker_count_prior.md`). 0.10 scored marginally better on share error but visibly
+over-split; 0.30 collapsed back toward hard-cap behaviour; 0.15 had the best DER and the displayed
+counts closest to the truth at every guess.
+
+`results/composed_sessions.md`, on the new 5-6 speaker sessions, is the clearest statement of what
+this buys, because it includes the case that actually happens -- nobody changes the default:
+
+| policy | speakers shown | share mean | share worst | DER |
+|---|---|---|---|---|
+| cap, told the true count | 5.0 | 7.3 pp | 13.6 pp | 0.513 |
+| **cap, left at the app default of 3** | 3.0 | **14.5 pp** | 25.3 pp | 0.595 |
+| prior, told the true count | 6.2 | 6.2 pp | 12.7 pp | 0.506 |
+| **prior, left at the app default of 3** | 4.2 | **9.1 pp** | 17.6 pp | 0.542 |
+| pyannote segmentation, offline (ceiling) | 4.8 | 6.4 pp | 10.8 pp | 0.431 |
+
+A five-person conversation with the stepper left on 3 goes from 14.5 pp to 9.1 pp of per-speaker
+share error, and from showing 3 speakers to showing 4.2. That is the single biggest user-visible
+improvement in this pass. It also confirms the ceiling is still meaningfully ahead on worst-speaker
+error (10.8 vs 12.7 pp), which is the honest counterweight to W1.1's "not yet" above.
+
+Independently confirmed on-device: `DiarizationAccuracyTest` on the emulator now scores **overlap
+0.893 against AMI ground truth, up from 0.731** under the hard cap, showing exactly 4 speakers for
+a true 4 (a fifth 1.3 s sliver exists but falls under the display filter). That test was also
+changed to score *displayed* speakers rather than raw slots, which is what the UI shows and what
+the plan's own definition of done measures.
+
+**Not done from W2**: the periodic global re-clustering (`SessionClusterer`). §29.2 justifies it and
+it remains the next W2 item, but the prior landed first because it is smaller, it targets the
+default-value failure directly, and it changes what any re-clusterer would be measured against.
+
+#### W4.2 -- two silent failures made visible
+
+Both found by reading the capture loop, not by a crash report. A negative return from
+`AudioRecord.read` fell straight through the `if (readSize > 0)` guard, so a broken microphone
+produced an infinitely fast, battery-burning loop while the UI cheerfully reported "Listening --
+silence". And Android 10+ hands a recording app *silence* rather than an error when a call or
+another recorder takes the mic, which the app had no way to notice at all -- it would have reported
+a confident 0% for everyone.
+
+`AudioCaptureService` now exposes `captureHealth` (OK / SILENCED / FAILED), driven by an
+`AudioManager.AudioRecordingCallback` matched to our own session id and by a read-error budget
+(`MAX_CONSECUTIVE_READ_ERRORS = 25`, with `ERROR_DEAD_OBJECT` aborting immediately since it never
+recovers). `MainActivity` gives a microphone problem priority over the speech/silence line, because
+"Listening -- silence" during a mic outage is a confident lie about the one thing this app
+measures. The decision itself is extracted as `shouldAbortCapture` and unit-tested, for the same
+reason `findEvictableSlot` was. Also from W3/W4: the screen now stays on during a session
+(`FLAG_KEEP_SCREEN_ON`), cleared on stop -- the phone is meant to lie on a table for the whole
+conversation.
+
+#### W5 -- release keystore generated and verified
+
+See §14.2, rewritten. Generated outside the repo, gitignored properties, and confirmed by actually
+building a signed release APK and checking `apksigner`'s reported certificate against `keytool`'s
+fingerprint. **The owner still needs to back up the `.jks` and its password.**
+
+#### Where this leaves §29
+
+- **W0**: metric done, 5-6 speaker set done, far-field prepared and waiting on ~15 minutes of the
+  owner's time. W0.4 (consented real group) declined, so real-people ground truth stays out.
+- **W1**: gate resolved as "not yet" on the product metric; revisit after W0.3's recordings and
+  W1.4's audio-source comparison, both cheap. W1.4 is now the highest-value unstarted item.
+- **W2**: prior shipped and validated; `SessionClusterer` still open.
+- **W3**: keep-screen-on landed; the screen redesign is untouched, and must now keep the knob and
+  VAD controls visible per the owner's decision.
+- **W4**: audio-focus/mic-loss and read-error handling landed. The 45-minute instrumented field
+  run, the second device, and the memory bound are open.
+- **W5**: keystore done. Play Console, hosting the privacy policy, and testers are open.
+
+Test counts after this pass: **48 unit tests** (up from 41) and **18 instrumented tests**, all
+passing on the API 36 emulator, plus **31 research-harness tests** (up from 29) on Python 3.13.
+`assembleRelease` produces a signed, verified APK.
