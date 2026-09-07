@@ -80,6 +80,14 @@ class AudioCaptureService : Service() {
     val speakerDurationsMs: StateFlow<Map<Int, Long>>
         get() = speakerTimeAggregator.speakerDurationsMs
 
+    private val _currentSpeakerSlot = MutableStateFlow<Int?>(null)
+
+    /** The slot the most recent completed speech segment was assigned to, or null while nobody is
+     * speaking (DEVELOPMENT_PLAN.md §29.4 W3). Lets the UI point at who is talking *now*, which is
+     * the one thing a table-top display can show that a list of totals cannot. Necessarily lags by
+     * up to one segment: a speaker is only known once their segment is complete and embedded. */
+    val currentSpeakerSlot: StateFlow<Int?> = _currentSpeakerSlot.asStateFlow()
+
     private val _speakerCentroids = MutableStateFlow<Map<Int, FloatArray>>(emptyMap())
 
     /** Current running-mean embedding centroid per slot -- needed so a "remember this speaker"
@@ -263,6 +271,7 @@ class AudioCaptureService : Service() {
                     if (readSize == frame.size) {
                         val isSpeech = vad.isSpeech(frame)
                         _isSpeechDetected.value = isSpeech
+                        if (!isSpeech) _currentSpeakerSlot.value = null
 
                         val segment = segmentAccumulator.acceptFrame(frame, isSpeech)
                         if (segment != null) {
@@ -275,6 +284,7 @@ class AudioCaptureService : Service() {
                                 }
                                 val durationMs = segment.size * 1000L / SAMPLE_RATE_HZ
                                 speakerTimeAggregator.addSegment(speakerSlot, durationMs)
+                                _currentSpeakerSlot.value = speakerSlot
                                 _speakerCentroids.value = activeClusterer.currentCentroids()
                                 seededProfileIdsBySlot[speakerSlot]?.let { seenProfileIdsThisSession.add(it) }
                             }
@@ -376,6 +386,7 @@ class AudioCaptureService : Service() {
         seededProfilesBySlot = emptyMap()
         seenProfileIdsThisSession.clear()
         _speakerCentroids.value = emptyMap()
+        _currentSpeakerSlot.value = null
     }
 
     private fun buildNotification(): Notification {

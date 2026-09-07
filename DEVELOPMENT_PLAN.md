@@ -1734,12 +1734,29 @@ fingerprint. **The owner still needs to back up the `.jks` and its password.**
 - **W1**: gate resolved as "not yet" on the product metric; revisit after W0.3's recordings and
   W1.4's audio-source comparison, both cheap. W1.4 is now the highest-value unstarted item.
 - **W2**: prior shipped and validated; `SessionClusterer` still open.
-- **W3**: keep-screen-on landed; the screen redesign is untouched, and must now keep the knob and
-  VAD controls visible per the owner's decision.
+- **W3**: partly landed. Keep-screen-on, plus the three changes that most directly serve "readable
+  at a glance across a table":
+  - **Rows no longer flicker.** `renderInto` used to `removeAllViews()` and rebuild the whole list
+    on every completed segment (roughly twice a second) *and* re-sort it by duration, so rows
+    visibly jumped and swapped places while people were still talking. Rows are now built once per
+    slot (`buildSpeakerRow`), updated in place (`updateSpeakerRow`), and held in a stable order by
+    slot; the bar animates to its new value instead of snapping. Order-by-slot rather than
+    order-by-share was §29.4 W3's stated owner's call -- taken as the calmer default, since the
+    bar lengths already say who is dominating, and it is a one-line change to revisit.
+  - **An honest warm-up state.** While a session is running but nothing has cleared the display
+    threshold yet, the list says "Learning voices…" instead of "Nobody has spoken yet." -- which
+    was actively false during the first ~30 s that §29.2 showed is unreliable anyway.
+  - **Who is speaking now.** `AudioCaptureService.currentSpeakerSlot` is a new StateFlow; the
+    matching row is outlined in that speaker's own colour. Only the two affected rows are
+    restyled per change, not the list.
+  Still untouched: the before/after screen structure, the count chips, landscape and dimmed
+  modes. The knob and VAD sensitivity stay where they are, per the owner's decision.
 - **W4**: audio-focus/mic-loss and read-error handling landed. The 45-minute instrumented field
   run, the second device, and the memory bound are open.
 - **W5**: keystore done. Play Console, hosting the privacy policy, and testers are open.
 
 Test counts after this pass: **48 unit tests** (up from 41) and **18 instrumented tests**, all
 passing on the API 36 emulator, plus **31 research-harness tests** (up from 29) on Python 3.13.
-`assembleRelease` produces a signed, verified APK.
+`assembleRelease` produces a signed, verified APK. The W3 changes were also checked visually on the
+emulator (running state shows "Learning voices…", and `dumpsys window` confirms `KEEP_SCREEN_ON` is
+actually set on the window during a session), not only asserted by tests.

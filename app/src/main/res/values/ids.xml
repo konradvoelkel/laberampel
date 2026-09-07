@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ids for the per-speaker row's mutable parts. The rows are built in code, not inflated from a
+     layout, but they still need stable ids so MainActivity.updateSpeakerRow can find and update
+     each piece in place instead of rebuilding the row on every segment
+     (DEVELOPMENT_PLAN.md §29.4 W3). -->
+<resources>
+    <item name="speakerRowName" type="id" />
+    <item name="speakerRowDetail" type="id" />
+    <item name="speakerRowBar" type="id" />
+</resources>

@@ -19,6 +19,7 @@
     <string name="speaker_row_format">Speaker %1$d</string>
     <string name="speaker_row_detail_format">%1$s · %2$d%%</string>
     <string name="speaker_empty_state">Nobody has spoken yet.</string>
+    <string name="speaker_warming_up">Learning voices…</string>
     <string name="speaker_summary_label">Session summary</string>
     <string name="speaker_limit_reached_hint">Tracking the maximum of %1$d voices — anyone new is grouped with whoever they sound closest to.</string>
     <string name="speaker_more_than_expected_hint">Heard more voices than you estimated. That\'s fine — the estimate is only a starting point.</string>

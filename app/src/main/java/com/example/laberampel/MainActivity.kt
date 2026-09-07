@@ -122,6 +122,15 @@ class MainActivity : AppCompatActivity() {
     private var durationsJob: Job? = null
     private var centroidsJob: Job? = null
     private var healthJob: Job? = null
+    private var currentSpeakerJob: Job? = null
+
+    // slot -> the row View already on screen for it (DEVELOPMENT_PLAN.md §29.4 W3). renderInto used
+    // to removeAllViews() and rebuild every list from scratch on every completed segment, i.e.
+    // roughly twice a second, *and* re-sort by duration -- so rows visibly flickered and swapped
+    // places while people were still talking, which is the opposite of something you can glance at
+    // across a table. Rows are now created once per slot and updated in place, in a stable order.
+    private val speakerRows = mutableMapOf<Int, View>()
+    private var currentSpeakerSlot: Int? = null
 
     // Latest microphone health (DEVELOPMENT_PLAN.md §29.4 W4.2). Held here because the status
     // line has two independent inputs -- speech/silence and whether the mic is working at all --
@@ -149,6 +158,7 @@ class MainActivity : AppCompatActivity() {
             observeSpeakerDurations()
             observeSpeakerCentroids()
             observeCaptureHealth()
+            observeCurrentSpeaker()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -333,6 +343,8 @@ class MainActivity : AppCompatActivity() {
         durationsJob?.cancel()
         centroidsJob?.cancel()
         healthJob?.cancel()
+        currentSpeakerJob?.cancel()
+        currentSpeakerSlot = null
         if (isBound) {
             unbindService(connection)
             isBound = false
@@ -351,6 +363,22 @@ class MainActivity : AppCompatActivity() {
                 service.isSpeechDetected.collect { speechDetected ->
                     isSpeechDetected = speechDetected
                     renderStatusLine()
+                }
+            }
+        }
+    }
+
+    private fun observeCurrentSpeaker() {
+        val service = boundService ?: return
+        currentSpeakerJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                service.currentSpeakerSlot.collect { slot ->
+                    val previous = currentSpeakerSlot
+                    currentSpeakerSlot = slot
+                    // Only restyle the two rows that can have changed, not the whole list.
+                    listOfNotNull(previous, slot).distinct().forEach { changed ->
+                        speakerRows[changed]?.let { applySpeakingHighlight(it, changed) }
+                    }
                 }
             }
         }
@@ -423,6 +451,8 @@ class MainActivity : AppCompatActivity() {
         // across a Stop -> Start cycle, only the durations reset for the new recording.
         tvListLabel.visibility = View.GONE
         speakerListContainer.removeAllViews()
+        speakerRows.clear()
+        currentSpeakerSlot = null
     }
 
     private fun displayNameFor(slot: Int): String =
@@ -444,16 +474,35 @@ class MainActivity : AppCompatActivity() {
      * now reluctant to create one. It stays because the two guard different things: the prior
      * governs whether a cluster is *created*, this governs whether a barely-used one is *shown*. */
     private fun renderInto(durationsMs: Map<Int, Long>) {
-        speakerListContainer.removeAllViews()
         val visible = durationsMs.filterValues { it >= MIN_DISPLAYED_DURATION_MS }
         if (visible.isEmpty()) {
-            speakerListContainer.addView(placeholderTextView(R.string.speaker_empty_state))
+            speakerListContainer.removeAllViews()
+            speakerRows.clear()
+            speakerListContainer.addView(
+                placeholderTextView(
+                    if (isSessionRunning) R.string.speaker_warming_up else R.string.speaker_empty_state,
+                ),
+            )
             return
         }
+
+        // Drop any footer/placeholder views and rows for slots that no longer qualify, but keep
+        // the surviving rows themselves -- rebuilding them is what made the list flicker.
+        val keep = speakerRows.filterKeys { it in visible.keys }
+        speakerListContainer.removeAllViews()
+        speakerRows.clear()
+        speakerRows.putAll(keep)
+
         val total = visible.values.sum().coerceAtLeast(1L)
-        visible.entries.sortedByDescending { it.value }.forEach { (slot, ms) ->
+        // Stable order by slot, deliberately, rather than sorted by share: a table-top display
+        // that reorders itself while people are still talking is hard to read and easy to
+        // misread, and the bar lengths already say who is dominating. §29.4 W3 left this as the
+        // owner's call; this is the calmer default and is a one-line change to revisit.
+        visible.entries.sortedBy { it.key }.forEach { (slot, ms) ->
             val fraction = ms.toFloat() / total.toFloat()
-            speakerListContainer.addView(buildSpeakerRow(slot, ms, fraction))
+            val row = speakerRows[slot] ?: buildSpeakerRow(slot).also { speakerRows[slot] = it }
+            updateSpeakerRow(row, slot, ms, fraction)
+            speakerListContainer.addView(row)
         }
         // Two different situations, two different (honest) messages -- see §29.4 W2. Exceeding
         // the user's own estimate is no longer a limit being hit, it's just information: the
@@ -477,7 +526,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildSpeakerRow(slot: Int, ms: Long, fraction: Float): View {
+    /** Builds the persistent view for one speaker slot. Content that changes as the session runs
+     * (name, duration, percentage, bar length, colour, the speaking highlight) is deliberately NOT
+     * set here -- see [updateSpeakerRow] -- so a row can be built once and then mutated in place
+     * rather than rebuilt on every segment (DEVELOPMENT_PLAN.md §29.4 W3). */
+    private fun buildSpeakerRow(slot: Int): View {
         val card = MaterialCardView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -486,7 +539,6 @@ class MainActivity : AppCompatActivity() {
             radius = dp(12).toFloat()
             cardElevation = 0f
             strokeWidth = dp(1)
-            strokeColor = MaterialColors.getColor(this, MaterialR.attr.colorOutlineVariant)
             isClickable = true
             isFocusable = true
             setOnClickListener { showRenameSpeakerDialog(slot) }
@@ -504,12 +556,11 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val nameView = TextView(this).apply {
-            text = displayNameFor(slot)
+            id = R.id.speakerRowName
             setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleMedium)
         }
         val editIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_edit_24)
-            contentDescription = getString(R.string.speaker_rename_content_description, displayNameFor(slot))
             imageTintList = ColorStateList.valueOf(
                 MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant),
             )
@@ -518,11 +569,7 @@ class MainActivity : AppCompatActivity() {
         nameRow.addView(nameView)
         nameRow.addView(editIcon)
         val detailView = TextView(this).apply {
-            text = getString(
-                R.string.speaker_row_detail_format,
-                formatDuration(ms),
-                (fraction * 100).roundToInt(),
-            )
+            id = R.id.speakerRowDetail
             setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
             setTextColor(MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant))
         }
@@ -530,15 +577,14 @@ class MainActivity : AppCompatActivity() {
         header.addView(detailView)
 
         val progress = LinearProgressIndicator(this).apply {
+            id = R.id.speakerRowBar
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(10) }
             isIndeterminate = false
             max = PROGRESS_MAX
-            progress = (fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt()
             trackCornerRadius = dp(4)
-            setIndicatorColor(speakerColor(slot))
             trackColor = MaterialColors.getColor(this, MaterialR.attr.colorSurfaceVariant)
         }
 
@@ -546,6 +592,40 @@ class MainActivity : AppCompatActivity() {
         content.addView(progress)
         card.addView(content)
         return card
+    }
+
+    /** Pushes current values into an existing row. Setting the bar with `setProgressCompat(…,
+     * animated = true)` rather than assigning `progress` is what turns a jump into a glide, which
+     * is most of what makes the running list feel calm rather than twitchy. */
+    private fun updateSpeakerRow(row: View, slot: Int, ms: Long, fraction: Float) {
+        val name = displayNameFor(slot)
+        row.findViewById<TextView>(R.id.speakerRowName).text = name
+        row.contentDescription = getString(R.string.speaker_rename_content_description, name)
+        row.findViewById<TextView>(R.id.speakerRowDetail).text = getString(
+            R.string.speaker_row_detail_format,
+            formatDuration(ms),
+            (fraction * 100).roundToInt(),
+        )
+        row.findViewById<LinearProgressIndicator>(R.id.speakerRowBar).apply {
+            setIndicatorColor(speakerColor(slot))
+            setProgressCompat((fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt(), true)
+        }
+        applySpeakingHighlight(row, slot)
+    }
+
+    /** Marks the row of whoever is speaking right now. Uses the speaker's own colour for the
+     * outline rather than a generic accent, so the highlight reinforces the identity the bar
+     * already encodes instead of competing with it. */
+    private fun applySpeakingHighlight(row: View, slot: Int) {
+        val speaking = isSessionRunning && currentSpeakerSlot == slot
+        (row as? MaterialCardView)?.apply {
+            strokeWidth = if (speaking) dp(2) else dp(1)
+            strokeColor = if (speaking) {
+                speakerColor(slot)
+            } else {
+                MaterialColors.getColor(this, MaterialR.attr.colorOutlineVariant)
+            }
+        }
     }
 
     private fun placeholderTextView(
@@ -560,6 +640,14 @@ class MainActivity : AppCompatActivity() {
                 else MaterialR.style.TextAppearance_Material3_BodyMedium,
             )
             setTextColor(MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant))
+            // Centred to match the status line and privacy note above it: these placeholders are
+            // read at arm's length across a table, where a single left-aligned line under centred
+            // text reads as a layout mistake (DEVELOPMENT_PLAN.md §29.4 W3).
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
             if (subtle) setPadding(0, dp(8), 0, 0)
         }
 
