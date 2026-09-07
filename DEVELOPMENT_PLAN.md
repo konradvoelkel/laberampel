@@ -1756,6 +1756,26 @@ See §14.2, rewritten. Generated outside the repo, gitignored properties, and co
 building a signed release APK and checking `apksigner`'s reported certificate against `keytool`'s
 fingerprint. **The owner still needs to back up the `.jks` and its password.**
 
+#### What is left, and who has to do it
+
+Everything in §29 that can be done without the owner's hardware or accounts is now done. The
+remainder is genuinely blocked on them, not merely unstarted:
+
+1. **~15 minutes in a room** (W0.3): play `research/data/composed/*.replay.wav` through a speaker,
+   record with the phone flat on a table with any voice recorder, drop the file in
+   `research/data/replay/`, run `scripts/align_replay_recording.py`. Worth doing twice, once quiet
+   and once with normal background noise. This is the single highest-value outstanding item: it
+   produces the first far-field numbers this project has ever had, and it is what would settle
+   W1's parked segmentation gate one way or the other.
+2. **A 45-minute session on the physical device** with the §20 profiler on (W4.1, procedure in
+   §14.1), plus one run on a 2023-class mid-range phone (W4.3). The re-clusterer added periodic
+   CPU work, so a battery/thermal baseline now matters more than it did.
+3. **Back up the keystore** (§14.2) -- the `.jks` and its password exist in exactly one place.
+4. **Play Console, hosting the privacy policy, inviting testers** (W5), all owner-account actions.
+5. **W1.4's audio-source comparison** needs a device with a real microphone, which the emulator is
+   not. Deliberately not turned into a user-facing setting: that would add a tuning knob to a
+   screen whose whole problem is having too many.
+
 #### Where this leaves §29
 
 - **W0**: metric done, 5-6 speaker set done, far-field prepared and waiting on ~15 minutes of the

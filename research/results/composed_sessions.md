@@ -20,3 +20,11 @@ Every row averages all four sessions (true counts 5, 5, 5 and 6).
 | pyannote segmentation, offline (ceiling) | 4.8 | 6.4 | 10.8 | 0.431 |
 
 Per-session numbers, including the deliberately-hard all-male set: `composed_sessions.csv`.
+
+## What actually ships
+
+This table predates `SessionClusterer` (§29.4 W2's second half). The shipped configuration is
+**prior + periodic whole-session re-clustering**, measured on these same four sessions in
+`session_reclustering.md`: 6.1 pp mean share error at the app's default estimate of 3, against the
+9.1 pp the prior-only row below reports, and 5.4 pp when told the true count. Read the two files
+together; both apply the app's 2 s display filter, so the numbers are directly comparable.

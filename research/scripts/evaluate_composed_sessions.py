@@ -201,7 +201,17 @@ def main() -> None:
             f"| {policy} | {avg('shown_speakers'):.1f} | {100*avg('share_err_mean'):.1f} | "
             f"{100*avg('share_err_worst'):.1f} | {avg('der_collar_0.25'):.3f} |"
         )
-    lines += ["", "Per-session numbers, including the deliberately-hard all-male set: `composed_sessions.csv`."]
+    lines += [
+        "",
+        "Per-session numbers, including the deliberately-hard all-male set: `composed_sessions.csv`.",
+        "",
+        "## What actually ships",
+        "",
+        "This script measures the *clustering policy* in isolation and stops at the incremental",
+        "prior. The shipped configuration adds periodic whole-session re-clustering on top; it is",
+        "measured on these same four sessions by `evaluate_session_reclustering.py`",
+        "(`session_reclustering.md`). Read the two together.",
+    ]
     (RESULTS_DIR / "composed_sessions.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
