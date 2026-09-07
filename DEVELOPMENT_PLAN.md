@@ -1068,6 +1068,17 @@ this session's own summary to the owner.
 
 ## 27. Implementation plan: pyannote-informed diarization improvements (2026-09-05) -- PLANNING ONLY, no code written yet
 
+**Status update 2026-09-07 (in place, per this section's own convention):** §29 now supersedes
+this section's *ordering* -- its threads survive inside §29.4 W1 (segmentation, Phase 0/1/3) and
+W2 (embedding swap, Phase 2), with their gates. Two things below are no longer open: **Phase 1 is
+answered** (the vendored `libsherpa-onnx-jni.so` v1.13.7 and the Python `sherpa_onnx` 1.13.7 both
+already contain `OfflineSpeakerDiarization` with pyannote segmentation-3.0 support -- offline,
+whole-buffer, Kotlin JNI entry points `newFromAsset`/`process`/`processWithCallback`; see §29.4 W1
+for how it's used as a ceiling measurement first), and the analysis's guess that offline clustering
+is "very likely the single biggest driver" of the gap was **measured** (§29.2): global
+re-clustering of the same embeddings helps the product metric only modestly, so segmentation and
+input quality move ahead of the embedding swap. Start from §29, not from Phase 0 here.
+
 Follow-up to §26: a chat discussion (not yet written up anywhere else) dug into *why* pyannote's
 `speaker-diarization-3.1` pipeline scores ~15.9% DER against Laberampel's own measured 28.9%, and
 what's actually learnable from that gap. This section is the resulting **thorough, ordered
@@ -1133,6 +1144,8 @@ I/O contract read directly from the ONNX graph, not assumed).
   app yet, just confirmed usable.
 
 ### Phase 1 -- Check whether `sherpa-onnx` already solves part of this (do this before any custom integration)
+
+**Answered 2026-09-07 -- see the status note at the top of §27 and §29.4 W1.** Original text kept:
 
 `sherpa-onnx` (already a Laberampel dependency, via `TitaNetEmbedder`) advertises **"speaker
 diarization"** as a first-class feature in its own project description, separate from plain
@@ -1279,3 +1292,280 @@ trained model.**
    new dated section for incremental progress on this same effort -- append a new section only once
    this effort as a whole concludes (either shipping something, or being fully researched-and-
    rejected like §18).
+
+## 28. Diarization tunable-constants reference (consolidated, 2026-09-07)
+
+Written following an `/architecture` review of the whole project (2026-09-06) that flagged two
+things: a live drift risk between `SpeakerProfileStore`'s retention constant and the consent-dialog
+copy (fixed the same day this section was written -- see below), and the fact that the constants
+governing diarization/slot behavior are scattered across four files, each independently documented,
+with the *interactions between them* only discoverable by reading §3.2/§17/§22/§25 in full and
+cross-referencing by hand. This section is that cross-reference, written once so a future session
+(starting with §27 Thread B, which is about to add at least two more such knobs -- window size and
+a stitching strategy) can read one place instead of re-deriving the picture. **This section
+documents existing, already-shipped behavior; it changes no defaults and adds no new tuning.**
+
+**Consent-copy drift, fixed**: `SpeakerProfileStore.RETENTION_DAYS` (new, `= 5`) is now the single
+source for the retention window; `RETENTION_MS` derives from it, and
+`remember_speaker_consent_body` in `strings.xml` is now a format string
+(`MainActivity.showRememberSpeakerConsentDialog` fills in `SpeakerProfileStore.RETENTION_DAYS`)
+instead of hardcoding "5 days" as separate prose. Same pattern the codebase already used correctly
+elsewhere (`AppSettings.DEFAULT_CLUSTERING_THRESHOLD = OnlineClusterer.DEFAULT_SIMILARITY_THRESHOLD`,
+`MainActivity.MIN_DISPLAYED_DURATION_MS = AudioCaptureService.EVICTABLE_SLOT_DURATION_MS`) --
+extended to the one place it was still missing. Structural fix, not a test: the string can no
+longer say something false about the retention policy, because it no longer contains an independent
+literal to drift.
+
+**The diarization/slot-behavior tunables, one table.** "Owner" is the class whose concept the
+constant belongs to (kept there deliberately -- see the closing note below on why this section
+doesn't relocate them into one object):
+
+| Constant | Owner | Current value | User-adjustable? | What's empirically known about it |
+|---|---|---|---|---|
+| `similarityThreshold` (`DEFAULT_SIMILARITY_THRESHOLD`) | `OnlineClusterer` | 0.4 | Yes -- live, via the Settings rotary knob (§19), range 0.0-1.0 | §3.2 picked 0.4 as candidate C's representative value. §22's 9-meeting, 7-threshold sweep (0.3-0.6) found aggregate DER *flat* and every single run hit the speaker cap regardless of threshold -- in the regime this app actually operates in (max_speakers set close to or below the true count), this knob is not the lever that controls fragmentation. It still matters for the *other* failure mode (§17 finding 1: two real people merging into one slot) -- raising it trades fewer false-merges for more fragmentation, a real trade-off, not a free parameter. |
+| `DEFAULT_MAX_SPEAKERS` / the speaker-count stepper (`MIN_SPEAKER_COUNT`=1, `MAX_SPEAKER_COUNT`=8) | `AudioCaptureService` / `MainActivity` | default 3, user range 1-8 | Yes -- at session start only, not live | §9 decision 1: revised to user-provided specifically because auto-discovery didn't help DER either. **This is the dominant variable in the "Found == max_speakers" pattern** (§3.2, §17, §22): whenever it's set even slightly above the true number of distinct voices, the clusterer reliably fills every remaining slot with *something* rather than leaving capacity unused, because `OnlineClusterer` has no mechanism to decline to create a new cluster when it's uncertain (see next row) and, until §25, no way to walk a bad assignment back either. |
+| `MIN_SEGMENT_S` (0.3s) / `MAX_SEGMENT_S` (2.0s) / `SEGMENT_TARGET_S` (1.5s) | `SegmentAccumulator` | as listed | No | Inherited unchanged from candidate B's MFCC-tuned chunking, never independently re-validated for TitaNet until §17 checked `MIN_SEGMENT_S` specifically: `research/scripts/sweep_min_segment_s.py` swept 0.3s-1.3s and found the *same* every-run-hits-the-cap pattern, independent of segment length, with DER slightly worse (not better) at longer minimums. **Confirms segment length is not an independent lever either** -- it's downstream of the same `max_speakers`-vs-true-count dynamic as the row above, not a separate cause. |
+| `EVICTABLE_SLOT_DURATION_MS` (2000ms, == `MainActivity.MIN_DISPLAYED_DURATION_MS`) | `AudioCaptureService` | 2000ms | No | The one mechanism so far that *did* measurably help (§25): once every slot is full, a slot below this duration can be reclaimed by a new voice instead of the new voice folding into an unrelated existing slot forever. Not swept/measured the way the threshold and segment-length constants were -- chosen to match the UI's own "don't show this row yet" cutoff (a display-consistency argument, not an accuracy sweep) -- so its own value is itself an open, not-yet-independently-tuned parameter, just a load-bearing one. |
+| `SPEECH_DURATION_MS` (50) / `SILENCE_DURATION_MS` (300) | `AudioCaptureService` (Silero VAD hangover/trigger timing) | as listed | Indirectly, via the VAD-sensitivity Settings radio group (`AppSettings.Mode`), which changes Silero's internal aggressiveness, not these two constants directly | README-recommended Silero defaults, never independently swept against this app's own AMI pilot data the way the clustering-side constants have been. Unlike the rows above, no finding yet ties this to the `Found == max_speakers` pattern -- an open gap in the "what's actually been measured" picture, not a finding that it's fine. |
+| No slot-merge mechanism | `OnlineClusterer` (absence, not a constant) | n/a | n/a | Deliberately not ported from the research harness's `merge_similar_clusters` (see the class's own doc comment) -- results were mixed and the owner's direction was to stop tuning. Worth naming explicitly here because §25's eviction fix is a *partial* answer to the same symptom (over-fragmentation) via a different mechanism (reclaim-the-emptiest-slot, not merge-two-similar-slots) -- the two aren't redundant, and a future session shouldn't assume merge was silently subsumed by eviction. |
+
+**Why this section doesn't move the constants into one shared object**: they're already, correctly,
+defined next to the class most responsible for the concept, and cross-references between them
+already use the right pattern (a constant that must equal another one *references* it, e.g.
+`MIN_DISPLAYED_DURATION_MS = AudioCaptureService.EVICTABLE_SLOT_DURATION_MS`, rather than
+duplicating the literal) everywhere that coupling actually exists today. Physically relocating them
+would reduce cohesion for no accuracy benefit. What was actually missing was a single place
+documenting the *cross-cutting empirical finding* that ties several of these rows together (the
+clusterer fills whatever capacity `max_speakers` gives it, largely independent of threshold or
+segment length, until something explicitly lets it walk an assignment back) -- that's this table,
+not a code reorganization.
+
+**For whoever picks up §27 Thread B next**: before adding window-size and stitching-strategy as
+two more independent knobs, add rows to this table (or a follow-up dated section, per §27's own
+"update in place, don't fragment across new sections" convention) with what's found -- specifically
+whether either of those new parameters also turns out to be dominated by `max_speakers`/the
+missing-merge-mechanism dynamic above, the way segment length turned out to be. If a fourth sweep
+independently rediscovers the same "Found == max_speakers, parameter doesn't matter" result, that's
+worth recognizing as the same finding restated, not a new one.
+
+## 29. Product plan: from verified prototype to a clear, near-accurate product for ~5 people (2026-09-07)
+
+Written in answer to the owner's question "what needs to be done to take this to an actually
+working product, with near-accurate speaker-time estimates for a group of ~5, in an Apple-style
+clear fashion?" -- a full read of `STATUS.md`, this file, the pipeline code, the research results,
+the store screenshots, plus one new measurement (§29.2) that changed the ordering §27 proposed.
+**This supersedes §27's ordering** (§27's threads survive inside §29.4 W1/W2, with their gates);
+§28's constants table still applies. Nothing in this section is implemented yet except §29.2.
+
+### 29.1 Honest gap statement
+
+What exists is a verified, privacy-sound *prototype*: real-time pipeline, alpha release, tests,
+CI, a Material 3 screen. It is not yet the product in the question, for three separable reasons:
+
+1. **Accuracy is unproven for the target and mediocre where it's measured.** Every number this
+   project has is on 4-speaker AMI meetings; there is no 5-speaker data, no phone-on-a-table
+   recording, and -- until today -- no measurement of the product's own metric (per-speaker
+   *share* error, §1) at all, only DER. On the closest condition to the real use case (AMI's table
+   mic), the shipped pipeline is at DER ~0.50 and a mean share error of ~10 pp per speaker
+   (§29.2). Real usage: fine with 2 people, conflated a colleague at 3. Silero VAD misses 17-54%
+   of speech on the table mic (`vad_pilot_results.md`), which under-counts quiet/far speakers
+   specifically -- a share bias, not just noise.
+2. **The screen is a tool, not a product.** It exposes a cosine threshold and VAD aggressiveness
+   to end users, re-sorts and rebuilds every speaker card on every 2 s segment (bars jump), has no
+   "who is speaking now", no honest warm-up state, no keep-screen-on for a phone lying on a table,
+   and its copy leaks internals ("Speaker cap reached -- new voices are grouped with the closest
+   existing speaker").
+3. **A 45-minute real session has never been run to completion with instrumentation.** No
+   audio-focus/phone-call handling, no handling of a failed `AudioRecord.read`, no battery/thermal
+   log from the field (the logger exists, §20), no second device.
+
+### 29.2 Measured today: the clustering policy is *not* the bottleneck
+
+§27 assumed pyannote's whole-recording clustering was both the biggest driver of the DER gap and
+un-adoptable in a live product. The second half is wrong: the UI shows only cumulative totals, so
+the app could keep the session's embeddings in RAM (192 floats per ~1-2 s segment, roughly 3 MB
+per hour, gone with the session -- inside the privacy guarantee, which is about disk and network)
+and re-cluster everything so far every few seconds, re-deriving the totals. So the first half was
+tested before designing anything: `research/scripts/compare_clustering_policies.py` re-assigns the
+*same* TitaNet embeddings (same VAD, same 0.3-2 s chunking, K = true count) with five policies,
+scored by DER and by the new identity-matched share error (`share_error.py`, Hungarian-matched
+per-speaker share, the metric §1 asked for). Full table:
+`research/results/clustering_policy_global_vs_online.md`.
+
+| policy | DER all | share mean pp | share worst pp | DER table mic | share mean table mic |
+|---|---|---|---|---|---|
+| online (shipped) | 0.437 | 8.6 | 15.2 | 0.503 | 9.8 |
+| ahc average (naive "pyannote-style") | 0.532 | 21.1 | 41.9 | 0.590 | 21.5 |
+| ahc complete | 0.432 | 6.0 | 10.4 | 0.506 | 6.4 |
+| spherical k-means | 0.419 | 6.6 | 11.1 | 0.499 | 7.4 |
+
+Findings, in order of importance:
+- **Global re-clustering helps the share metric modestly (8.6 -> 6.0-6.6 pp mean, worst speaker
+  15 -> 10-11 pp) and DER barely (0.437 -> 0.42-0.43).** Worth having -- it is cheap, it removes
+  the "commit forever" failure mode behind §17/§25, and it makes the speaker count a *prior* the
+  algorithm can actually use instead of a cap that gets filled -- but it is not the 28.9%->15.9%
+  lever §27 guessed. Per-file results are noisy (some files get worse), so this must ship with the
+  identity-stable relabelling described in W2 and be re-measured, not assumed.
+- **Average-linkage AHC on raw embeddings is a trap** (degenerate one-big-cluster partitions,
+  share error 21 pp). Any future "just use hierarchical clustering like pyannote" attempt must use
+  a balanced criterion (complete linkage / spherical k-means) or pyannote's own normalisation.
+- **The table-mic gap dominates everything**: ~0.50 DER on Array1-01 regardless of clusterer vs.
+  0.34-0.37 on close-talk. Whatever assigns the segments, the *segments and embeddings themselves*
+  are the problem on far-field audio: 2 s chunks that straddle turns, embeddings from 0.3-2 s of
+  reverberant speech, and a VAD that drops half the quiet speech. This is why §29.4 puts
+  segmentation and input quality (W1) ahead of clustering (W2), reversing §27's A-before-B order.
+- Live share error of the shipped policy (sorted-share proxy, `recluster_experiment` scratch run,
+  not checked in): ~12 pp per speaker after 60 s, ~6 pp after 300 s. The first minute of any
+  session is unreliable by construction -- the UI should say so (W3's warm-up state) rather than
+  show confident percentages.
+
+### 29.3 Definition of done (so "working product" is a measurement, not a feeling)
+
+- **Accuracy**, on a phone-on-table test set with 4-6 speakers (W0), scored with
+  `share_error.py`: after 10 minutes, mean per-speaker share error <= 4 pp and worst speaker
+  <= 8 pp in at least 8 of 10 sessions, with the number of shown speakers equal to the number of
+  people who actually spoke. DER <= 0.30 on that set. (Today on AMI's table mic: ~10 pp mean,
+  ~17 pp worst, DER ~0.50 -- so this is a real distance, not a polish item.)
+- **Clarity**: one screen readable from 1 m, no numeric tuning parameter visible without opening
+  "Advanced", stable row order, the current speaker visibly indicated, an explicit warm-up state,
+  no internal vocabulary in any user-visible string. Verified by a 5-person session where nobody
+  needs the owner to explain the screen.
+- **Reliability**: one instrumented 45-minute session (§14.1 procedure, §20 logger) on the Pixel
+  and one on a 2023-class mid-range device: no crash, no thermal throttling, battery drain
+  documented, survives a phone call and screen-off, mic loss surfaces as a visible state.
+- **Release**: signed AAB in Play closed testing with at least 5 non-owner testers who ran a real
+  group session and reported back.
+
+### 29.4 Workstreams
+
+**W0 -- Evaluation you can trust** (2-3 sessions; blocks every accuracy claim below).
+1. Metric: done today (`share_error.py`, unit-tested). Add it to every existing evaluation
+   script's output so DER stops being the only number reported.
+2. 5-6 speaker data. AMI is 4 speakers everywhere. Three sources, cheapest first: (a) *composed
+   sessions* from AMI's individual close-talk headset channels (`Headset-0..3`, not yet fetched;
+   `fetch_ami_extended.sh` pattern): interleave turns from 5-6 speakers drawn from different
+   meetings with natural pauses and some deliberate overlap -- labels are free and exact;
+   (b) VoxConverse dev set (CC BY 4.0, licence already checked in `research/README.md`, many
+   5+ speaker files, though broadcast-style); (c) real consented sessions, see 4.
+3. **Phone-mic condition, cheaply**: replay (a)/(b) through a loudspeaker in a normal room and
+   re-record with the phone lying on the table, aligned by a start click. Labels stay exact, the
+   acoustics become the product's. Nothing about consent changes (public corpora). Record with the
+   stock recorder app, not a debug path in Laberampel -- keep the app free of any audio-to-disk
+   code even in debug (§5).
+4. Real 5-person ground truth without hand-labelling: every participant runs a plain recorder app
+   on their own phone as a close-talk channel while the tabletop phone runs Laberampel; per-channel
+   energy VAD on those close-talk recordings gives who-spoke-when automatically (same trick AMI's
+   headset channels rely on). Needs the owner's own group and their consent (§7); recordings
+   deleted once labels are extracted, per §3.2's original stance.
+5. Add the composed 5-speaker fixture (from 2a) to `DiarizationAccuracyTest` alongside the
+   existing 75 s ES2002a clip, asserting share error, not just the purity proxy it uses today.
+Gate: a scripted evaluation that prints §29.3's numbers for the current app pipeline.
+
+**W1 -- Segmentation and input quality (the accuracy lever)** (3-5 sessions; §27 Thread B and
+Phase 0/1 live here). §27 Phase 1 is answered: the vendored `libsherpa-onnx-jni.so` v1.13.7
+already contains `OfflineSpeakerDiarization` (pyannote segmentation-3.0 + any sherpa embedding
+model + clustering; JNI entry points `newFromAsset`/`process`/`processWithCallback`), and the
+Python `sherpa_onnx` 1.13.7 in the research env exposes the same API. No new native dependency is
+needed for any of this; only model files.
+1. **Ceiling measurement first** (1 session): run sherpa-onnx's diarization in Python over the 18
+   AMI files and the W0 sets, with the existing TitaNet file as its embedding model, and score
+   with both metrics. Needs one download: sherpa-onnx's own `sherpa-onnx-pyannote-segmentation-3-0`
+   release (~6 MB, MIT; sherpa's conversion resolves §27 Phase 0's "verify the mirror" concern --
+   record it in `research/models/PROVENANCE_pyannote_segmentation.md`). **Owner go-ahead needed
+   for the download.** Gate: if the offline pyannote-style pipeline is not clearly better than
+   §29.2's best on the *table-mic* files, segmentation is not the lever either and W1 collapses
+   to step 4 only.
+2. **Streaming design** (paper first, owner sign-off, §27 3b): run the segmentation model on a
+   sliding window (5-10 s, 1 s hop -- sherpa's `window_shift_ratio` defaults to 0.1) directly via
+   `onnxruntime-android` (already a dependency for Silero; the model takes raw 16 kHz waveform, so
+   there is no feature-extraction to hand-roll, the reason sherpa was chosen for TitaNet doesn't
+   apply here). Use its output for three things Silero+`SegmentAccumulator` cannot do: cut
+   segments at *speaker changes* so each embedding is single-speaker; grow segments to 3-4 s of
+   the same local speaker before embedding (embedding quality rises steeply with length); count
+   overlapped speech for *both* speakers' time (frequent with 5 people, currently attributed to
+   one or dropped). Its speech/non-speech output likely also replaces Silero VAD -- measure recall
+   on the table-mic set before deciding.
+3. Prototype 2 in the Python harness causally (no future context), measure on W0's sets. Gate: a
+   clear share-error win on table-mic audio, or record as researched-and-rejected (§18 style).
+4. **Input path**, independent of models (half a session, on-device): compare
+   `VOICE_RECOGNITION` vs `UNPROCESSED` vs `MIC` audio sources and Silero modes on the phone-mic
+   set; check whether the platform's AGC/noise suppression is hurting far-field recall. Cheap,
+   possibly large.
+5. Android port only after 3's gate: replaces the `VadSilero` -> `SegmentAccumulator` stage of
+   `AudioCaptureService`, new tests at `SegmentAccumulatorTest`'s rigour, `PrivacyStorageAuditTest`
+   re-run (the new model must create no files), §14.1 battery run.
+
+**W2 -- Clustering: periodic global re-clustering with stable identities** (1-2 sessions; can run
+in parallel with W1, since §29.2 already justifies it).
+1. `SessionClusterer` (new) keeps every segment embedding in RAM for the session, re-clusters
+   every ~5 s with spherical k-means or complete-linkage AHC at K = the user's count, and rebuilds
+   `SpeakerTimeAggregator`'s totals from scratch. Re-use the previous run's centroids as
+   initialisation and Hungarian-match new clusters to old slots by centroid similarity, so a
+   slot's name/colour/position never silently jumps to a different person between refreshes.
+2. Keep `OnlineClusterer` as the per-segment "who is speaking now" answer (nearest current
+   centroid) -- instant feedback, corrected by the next re-cluster.
+3. Remembered speakers (§11.2) become fixed anchor centroids in the re-cluster, which is a cleaner
+   fit than today's seeded running mean.
+4. §27 Thread A (embedding swap) stays a one-afternoon sweep here: sherpa's zoo models
+   (3D-Speaker, WeSpeaker ECAPA, all loadable through the existing `SpeakerEmbeddingExtractor`)
+   over the cached-segment harness. Do it *after* W1 step 2 changes the segments, since the
+   comparison depends on segment length.
+Gate: §29.3 numbers on W0's sets must not regress on any file class; no-regression run of
+`DiarizationAccuracyTest`.
+
+**W3 -- Clarity redesign** (2 sessions; Views, not a Compose rewrite -- the Paparazzi/Espresso
+suites are worth more than a framework change). Screen spec:
+- *Before*: a headline question ("Who's in the conversation?"), a row of large count chips
+  2-8 with the default pre-selected, optional names typed now (assigned by tapping a bar later,
+  since slot order is not person order), one big Start button, the privacy line. Nothing else.
+- *Live*: elapsed time; one persistent row per slot (created once, never `removeAllViews`),
+  large percentage, name, thin animated bar in the speaker's colour, order stable by slot (or by
+  share with animated reorder, owner's call); the row of whoever is speaking *now* glows; for the
+  first ~30 s or until a slot has 10 s, rows render muted with "Learning voices…" -- honest about
+  §29.2's warm-up; tap a row to name/colour/remember (existing dialogs, trimmed copy).
+- *After*: the same rows frozen as a summary, "New session". No export (§9 decision 3).
+- *Settings*: Remembered speakers first; everything numeric (VAD sensitivity, the threshold knob
+  the owner asked for in §19, debug profiling) under a collapsed "Advanced". Licences, privacy.
+- *Tabletop*: `FLAG_KEEP_SCREEN_ON` during a session (missing today), type sized for 1 m,
+  landscape layout, optional dimmed mode after a few minutes.
+- Copy pass over `strings.xml`: no "cap", "cluster", "threshold", "aggressive" outside Advanced.
+- The stepper's `MAX_SPEAKER_COUNT = 8` and `SpeakerProfileStore.MAX_PROFILES = 8` stay.
+
+**W4 -- Reliability for a real 45-minute session** (1-2 sessions).
+1. Run §14.1 now with the §20 logger, before W1 changes the compute profile, so there is a
+   baseline; repeat after.
+2. Audio focus and interruptions: request focus, pause/resume on a phone call, surface "mic
+   unavailable" instead of silently reading zeros; handle `AudioRecord.read` returning an error
+   (today the loop just spins).
+3. A second, mid-range 2023-class device (§9 decision 2) for both the field run and the
+   latency of W1's segmentation model.
+4. Memory: W2's embedding buffer is bounded (cap at e.g. 3 hours, then decimate oldest).
+
+**W5 -- Release and external testers** (1 session + owner-only actions). Keystore (§14.2, owner
+runs `keytool` or authorises it), Play closed testing, host `PRIVACY_POLICY.md`, invite 5+
+testers with a one-page "how to run a session" note, collect W0-style feedback (count correct?
+shares plausible?). Making the repo public is a separate owner decision.
+
+### 29.5 Sequence
+
+1. W0.1-3 and W1.1 (metric, composed 5-speaker set, phone-mic replay, ceiling measurement) --
+   2-3 sessions, needs the owner for one download and one hour of replay-recording.
+2. **Decision point** on W1.1's gate: segmentation-led (W1.2-5) or input-only (W1.4).
+3. W2 and W3 in parallel with whatever W1 becomes -- both are justified already and don't wait.
+4. W4.1 baseline run early (it needs only the owner's time), the rest of W4 after W1/W2 land.
+5. W5 once §29.3's accuracy line is met on W0's sets; testers then validate clarity.
+Rough total: 10-15 focused sessions plus owner-side field time.
+
+### 29.6 Explicitly not doing, and decisions the owner still has to make
+
+Not doing, on evidence: retuning `similarity_threshold`/`MIN_SEGMENT_S` (§17/§22 sweeps flat);
+average-linkage AHC (§29.2); stereo/positional tracking (§18); §27 Thread C distillation (no
+training, and its motivation shrinks further if W1 lands); a Compose rewrite; cutesy default
+names (owner-deferred, STATUS.md item 11).
+
+Owner decisions needed before the corresponding step: (a) download of the pyannote segmentation
+model for W1.1; (b) fetching AMI headset channels / VoxConverse for W0.2; (c) recording a
+consented real group session (W0.4); (d) moving the rotary knob and VAD sensitivity under
+"Advanced" (W3) -- they were owner-requested, so this is a proposal, not a done deal; (e) whether
+the count stays a required input or becomes "up to N" once W2's re-clustering can use it as a
+prior; (f) keystore generation (W5).

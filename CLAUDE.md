@@ -11,7 +11,7 @@ was drafted. Don't re-ask about anything already resolved in §9's decisions log
 subsection below — check there first, including whether something already marked "done" has an
 open verification caveat attached (several do; that's not the same as "not done").
 
-## Where things actually stand (last updated 2026-09-05)
+## Where things actually stand (last updated 2026-09-07)
 
 Phases 0–5 each have a first pass done and verified with real on-device testing (both an
 emulator and the owner's physical Pixel 10 Pro), plus several substantial waves of work beyond the
@@ -58,8 +58,24 @@ color, not a missing detail. Two of the owner's own old student theses were revi
 (§26), surfacing pyannote's own ~15.9% DER benchmark against Laberampel's measured 28.9% and a
 documented TorchScript/PyTorch-Lightning export dead end. A follow-up chat dug into *why* that gap
 exists and produced a full ordered implementation plan for closing part of it (§27, nothing
-implemented yet — see "known-current gaps" below, this is the actual next thing to work on). Full
-detail is in `STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§27.
+implemented; superseded in ordering by §29 two days later, see below). Full detail is in
+`STATUS.md` and `DEVELOPMENT_PLAN.md` §17–§29.
+
+**2026-09-07**: an `/architecture` review flagged two things, both fixed the same day
+(`DEVELOPMENT_PLAN.md` §28): a real drift risk between the "Remember this speaker" consent dialog's
+"5 days" wording and `SpeakerProfileStore`'s actual retention constant (now structurally impossible
+to drift — the string is formatted from `SpeakerProfileStore.RETENTION_DAYS` at display time), and
+a consolidated cross-reference table for the diarization/slot-behavior tunables scattered across
+`OnlineClusterer`/`SegmentAccumulator`/`AudioCaptureService`/`MainActivity`, documenting what's
+empirically known about how they interact before §27 Thread B adds more of them. No defaults or
+behavior changed beyond the consent string. **Later the same day**, the owner asked what it takes
+to reach an actually working product (near-accurate shares for ~5 people, an "Apple-style clear"
+screen); the answer is a full product plan, `DEVELOPMENT_PLAN.md` §29, which **supersedes §27's
+ordering** — §27's threads live on inside §29.4 W1/W2. It rests on a new same-day measurement
+(§29.2): global re-clustering of the same embeddings beats the shipped online clusterer only
+modestly on the product metric, and the table-mic condition is bad regardless of clusterer, so
+segmentation/input quality comes first. A per-speaker share-error metric (`research/.../
+share_error.py`) now exists; use it, not only DER, for any accuracy claim from here on.
 
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
@@ -102,23 +118,16 @@ is the one being kept current — this is a compressed pointer, not the authorit
   confirmed optimal" — the aggregate metric is simply insensitive to threshold in this range, on
   this data; independent confirmation that §25's slot-eviction fix, not a threshold retune, was
   the right lever for the over-fragmentation pattern.
-- **§27 is the actual next thing to work on**: a full, ordered implementation plan (written
-  2026-09-05, nothing implemented) for closing part of the gap between Laberampel's own measured
-  28.9% DER and pyannote's published ~15.9% (§26 found that number; a same-day deep-dive worked out
-  *why* the gap exists — mostly pyannote's joint local segmentation model and its offline
-  whole-recording clustering, much less the embedding model choice). Three threads, cheapest first:
-  (A) swap TitaNet for ECAPA-TDNN, Python-only research before any Android work; (B) a joint local
-  segmentation model replacing Silero VAD's naive chunking — the biggest architectural change,
-  gated on a genuinely streaming-compatible design, not an offline port; (C) logit-based
-  distillation from TitaNet's own already-vendored 16,681-class logits head — lowest priority,
-  literature/cost-estimate only, no training without the owner's separate go-ahead. §27 has its own
-  Phase 0 (licensing — both candidate models look promising: `pyannote/segmentation-3.0` is MIT
-  with an un-gated ONNX mirror, WeSpeaker ECAPA-TDNN has a pre-converted ONNX candidate) and Phase 1
-  (check whether `sherpa-onnx`, already a dependency, already has a diarization primitive that
-  shortcuts thread B) — **read §27 in full and start at Phase 0**, don't skip ahead of a gate. §23
-  is now superseded by §27 (Thread C carries its content forward) — don't treat §23 as still the
-  live version of this discussion. §26 also documents a real `RuntimeError: PyanNet is not attached
-  to a 'Trainer'` TorchScript/PyTorch-Lightning export dead end worth not rediscovering.
+- **§29 is the actual next thing to work on** (2026-09-07): the product plan — read it in full,
+  start at W0 (trustworthy evaluation), and note §29.6's list of owner decisions (one model
+  download, data fetches, a consented group recording, hiding tuning knobs under "Advanced", the
+  keystore) before assuming any of those are yours to make. The bullet below describes §27, which
+  §29 supersedes in ordering but not in content.
+- ~~§27 is the actual next thing to work on~~ — superseded in ordering by §29 (2026-09-07). §27's
+  content (the pyannote gap analysis, Threads A/B/C, licensing Phase 0, and the `PyanNet is not
+  attached to a 'Trainer'` TorchScript dead end from §26) is preserved in `DEVELOPMENT_PLAN.md`
+  with an in-place status note; §27 Phase 1 is answered there. §23 is superseded by §27 Thread C.
+  Don't start from §27 Phase 0; start from §29 W0.
 - A "cutesy default speaker names" idea (instead of "Speaker 1", "Speaker 2") was explicitly
   deferred by the owner 2026-09-05 — recorded in `STATUS.md`'s next-steps list, not designed or
   implemented. Don't build this unprompted.

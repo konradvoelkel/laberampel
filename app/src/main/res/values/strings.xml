@@ -46,7 +46,7 @@
     <string name="speaker_forget_body">This deletes %1$s\'s saved voice from this device. They won\'t be recognized automatically next time — you\'d need to remember them again.</string>
     <string name="speaker_forget_confirm">Forget</string>
     <string name="remember_speaker_consent_title">Remember %1$s?</string>
-    <string name="remember_speaker_consent_body">This saves this speaker\'s voice on this device only, so they can be recognized automatically in future sessions. It is never sent anywhere — this app has no network permission and works the same in airplane mode.\n\nOnly do this if the person has agreed to have their voice remembered. It stays encrypted on this device and is deleted automatically if they haven\'t been detected again within 5 days — or you can wipe it immediately at any time from Settings.</string>
+    <string name="remember_speaker_consent_body">This saves this speaker\'s voice on this device only, so they can be recognized automatically in future sessions. It is never sent anywhere — this app has no network permission and works the same in airplane mode.\n\nOnly do this if the person has agreed to have their voice remembered. It stays encrypted on this device and is deleted automatically if they haven\'t been detected again within %1$d days — or you can wipe it immediately at any time from Settings.</string>
     <string name="remember_speaker_consent_recommendations">Recommended: only remember your own voice, and never a child\'s.</string>
     <string name="remember_speaker_consent_checkbox">I confirm %1$s has agreed to be remembered on this device.</string>
     <string name="remember_speaker_confirm">Remember</string>

@@ -758,6 +758,8 @@ class MainActivity : AppCompatActivity() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_remember_speaker_consent, null)
         val checkbox = dialogView.findViewById<MaterialCheckBox>(R.id.cbRememberSpeakerConsent)
         checkbox.text = getString(R.string.remember_speaker_consent_checkbox, name)
+        dialogView.findViewById<TextView>(R.id.tvRememberSpeakerConsentBody).text =
+            getString(R.string.remember_speaker_consent_body, SpeakerProfileStore.RETENTION_DAYS)
 
         MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.remember_speaker_consent_title, name))
@@ -779,6 +781,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        // The upper bound here is the user-facing half of DEVELOPMENT_PLAN.md §28's dominant
+        // finding: setting this stepper even slightly above the true speaker count is what
+        // reliably fills every slot with something, independent of the clustering threshold or
+        // segment-length constants -- see §28 before assuming this is just a UI limit.
         private const val MIN_SPEAKER_COUNT = 1
         private const val MAX_SPEAKER_COUNT = 8
         private const val PROGRESS_MAX = 1000

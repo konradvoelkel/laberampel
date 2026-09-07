@@ -343,15 +343,20 @@ class AudioCaptureService : Service() {
         const val EXTRA_MAX_SPEAKERS = "com.example.laberampel.extra.MAX_SPEAKERS"
         const val EXTRA_VAD_MODE = "com.example.laberampel.extra.VAD_MODE"
         const val EXTRA_CLUSTERING_THRESHOLD = "com.example.laberampel.extra.CLUSTERING_THRESHOLD"
+
+        // DEVELOPMENT_PLAN.md §28 is the consolidated cross-reference for this and the other
+        // diarization/slot tunables -- this one is the dominant variable in the "clusterer fills
+        // whatever capacity it's given" pattern §28 documents; read it before retuning.
         const val DEFAULT_MAX_SPEAKERS = 3
 
         // A slot with less than this much accumulated speech is eligible to be reclaimed by a
-        // new, clearly-different voice once every slot is full (DEVELOPMENT_PLAN.md) -- the fix
-        // for a noise/echo blip permanently occupying a slot for the rest of the session.
+        // new, clearly-different voice once every slot is full (DEVELOPMENT_PLAN.md §25) -- the
+        // fix for a noise/echo blip permanently occupying a slot for the rest of the session.
         // Deliberately the same value as MainActivity.MIN_DISPLAYED_DURATION_MS (which references
         // this constant directly, not a separate literal): a slot below this threshold was never
         // shown as a row in the UI, so it could never have been tapped/renamed by the user either
-        // -- reassigning it can't silently overwrite a name or color someone actually set.
+        // -- reassigning it can't silently overwrite a name or color someone actually set. See
+        // DEVELOPMENT_PLAN.md §28 for how this fits alongside the other diarization/slot tunables.
         const val EVICTABLE_SLOT_DURATION_MS = 2000L
 
         // Silero VAD requires 16kHz mono 16-bit PCM input (also what Phase 2's embedding models

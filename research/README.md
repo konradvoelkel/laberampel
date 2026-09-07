@@ -63,9 +63,11 @@ passed — the manual `am instrument` route avoids that footgun entirely.
 
 ## Setup
 
-Needs Python 3.10 or 3.11 — `onnxruntime==1.16.3` has no Python 3.12 wheel, and `numpy` must stay
-below 2.0 (a newer numpy's C-API break segfaults ONNX Runtime 1.16.3's `session.run`; both
-constraints are pinned in `requirements.txt`).
+Developed and run with Python 3.11 (`python3.11`) and the pins in `requirements.txt` --
+`onnxruntime==1.28.0` to match the app exactly (bumped from 1.16.3 on 2026-09-05, parity
+re-confirmed), `sherpa-onnx==1.13.7`, `scipy`, `simpleder`. The installed numpy is 1.x; an earlier
+note here about numpy 2 segfaulting `session.run` was specific to onnxruntime 1.16.3 and hasn't
+been re-checked against 1.28.0, so keep numpy 1.x unless you re-verify.
 
 ```bash
 python3.11 -m pip install --user -r requirements.txt
@@ -75,22 +77,18 @@ PYTHONPATH=src python3.11 -m pytest tests/ -v
 ## Status
 
 - [x] Python VAD harness runs the exact bundled model, with sanity/determinism tests passing.
-- [ ] **Not yet done**: true cross-platform parity verification — running the same fixed synthetic
-      input through the real on-device (Kotlin) `VadSilero` and confirming identical output,
-      frame-for-frame. Currently only *believed* equivalent by careful source-reading; an
-      instrumented Android test emitting reference values would close this gap and is worth doing
-      before quoting any benchmark numbers in a report.
-- [x] Labeled multi-speaker test data — small AMI Corpus pilot pulled (3 meetings, 2 mic
-      conditions each, CC BY 4.0, ~300MB, not committed to git). See `data/ami/PROVENANCE.md` for
-      exact sourcing/checksums and `scripts/fetch_ami_pilot.sh` to re-fetch it. VoxConverse and
+- [x] Labeled multi-speaker test data — AMI Corpus, 9 meetings x 2 mic conditions (CC BY 4.0,
+      674MB, not committed to git): the original 3-meeting pilot (`scripts/fetch_ami_pilot.sh`)
+      plus 6 more via `scripts/fetch_ami_extended.sh` (2026-09-05). See `data/ami/PROVENANCE.md`
+      for exact sourcing/checksums. VoxConverse and
       CHiME-6 were considered too (licensing checked, both usable) but not pulled yet; self-
       recorded pilot sessions still need this project's own consent process, separate from AMI's.
 - [x] AMI's NXT-XML segment annotations converted to RTTM (`results/rttm/`) and a frame-level
       speech/silence reference array, via `src/laberampel_research/ami_labels.py`.
 - [x] First VAD evaluation run against the AMI pilot: `src/laberampel_research/evaluate_vad.py`,
       results in `results/vad_pilot_results.{csv,md}`. Scope note: this scores VAD only (is
-      anyone speaking), not diarization (who) — DER proper needs speaker attribution, which
-      doesn't exist yet (Phase 2 unstarted). See "First results" below.
+      anyone speaking), not diarization (who) — speaker-attributed scoring came later, see the
+      candidate B/C sections below. See "First results" below.
 - [x] **Cross-platform parity confirmed exactly.** `app/src/androidTest/.../VadSileroParityTest.kt`
       runs the real on-device `VadSilero` over a fixed 20s fixture
       (`app/src/androidTest/assets/vad_parity_fixture.wav`, a real-speech excerpt from the AMI
@@ -100,8 +98,9 @@ PYTHONPATH=src python3.11 -m pytest tests/ -v
       **0 mismatches across all 625 frames** — the Python port is not just "believed equivalent
       by source-reading," it's byte-for-byte behaviorally identical to production on real device
       hardware, on this run.
-- [ ] Diarization (speaker-attributed) scoring — blocked on Phase 2 (no embedding/clustering
-      model chosen yet, `DEVELOPMENT_PLAN.md` §3.1).
+- [x] Diarization (speaker-attributed) scoring — done (candidates B/C below, DER via simpleder),
+      and since 2026-09-07 also the per-speaker share-error metric the app actually needs
+      (`share_error.py`, last section of this file).
 
 ## First results (2026-09-03, AMI pilot, n=3 meetings — read as directional, not conclusive)
 
@@ -282,3 +281,17 @@ which matters for a usable UI independent of the underlying per-frame DER, and i
 planned speaker-naming feature. Worth being explicit that this is a product/UX justification, not
 an accuracy one — the DER hope didn't pan out on this pilot, and pretending otherwise would
 misrepresent what was actually measured.
+
+## Global re-clustering vs. the shipped online clusterer, and a product metric (2026-09-07)
+
+`DEVELOPMENT_PLAN.md` §29.2. Two additions: `src/laberampel_research/share_error.py` -- the
+identity-matched per-speaker *share* error the plan's §1 always named as the product metric but
+nothing had computed (Hungarian-matched on overlap, so a slot with the right amount of time but the
+wrong person scores as wrong; unit-tested in `tests/test_share_error.py`) -- and
+`scripts/compare_clustering_policies.py`, which re-assigns the *same* cached TitaNet embeddings
+(same VAD/chunking, K = true count) with the shipped `OnlineClusterer` vs. global re-clustering
+policies. Result (`results/clustering_policy_global_vs_online.md`): balanced global methods
+(complete linkage, spherical k-means) improve share error modestly (8.6 -> 6.0-6.6 pp mean) and
+DER barely (0.437 -> 0.42-0.43); average-linkage AHC is a trap (21 pp, degenerate partitions);
+and the table-mic condition stays at DER ~0.50 regardless of policy -- segmentation and input
+quality, not clustering, are the lever. Embedding caches land in `data/cache/` (gitignored).

@@ -52,6 +52,10 @@ class SegmentAccumulator(sampleRate: Int, frameSize: Int) {
     }
 
     companion object {
+        // DEVELOPMENT_PLAN.md §28 is the consolidated cross-reference for these bounds and the
+        // other diarization/slot tunables -- §17's sweep already found these three are dominated
+        // by the max-speakers-vs-true-count dynamic, not an independent lever; read §28 before
+        // retuning in isolation.
         const val MAX_SEGMENT_S = 2.0
         const val SEGMENT_TARGET_S = 1.5 // documents intent; not a separate trigger here, see class doc
         const val MIN_SEGMENT_S = 0.3

@@ -15,3 +15,7 @@ data/**/annotations/extracted/
 # scripts/fetch_titanet_model.sh are tracked instead.
 models/nemo_en_titanet_small.onnx
 
+
+# Per-file embedding caches written by scripts/compare_clustering_policies.py -- derived from
+# the gitignored corpora above and regenerable from them, so not tracked either.
+data/cache/

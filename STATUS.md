@@ -1,6 +1,6 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-05. This file documents where the project actually stands, based on the
+_Last reviewed: 2026-09-07. This file documents where the project actually stands, based on the
 code in this repository — not on what's planned or discussed elsewhere. See `DEVELOPMENT_PLAN.md`
 for the full roadmap, architecture, and decisions log; this file is the current-state snapshot._
 
@@ -64,6 +64,32 @@ measured 28.9%) and a documented PyTorch/TorchScript export dead end worth not r
 after digging into *why* that gap exists, wrote a full ordered implementation plan (§27, nothing
 built yet) for closing part of it — three threads (embedding swap, joint segmentation model,
 distillation), cheapest/most-certain first, each with explicit stop/go gates.
+
+**2026-09-07**: an `/architecture` review of the whole project flagged two things, both remedied
+same-day (`DEVELOPMENT_PLAN.md` §28): a real drift risk where the "Remember this speaker" consent
+dialog's "5 days" retention wording was a separate literal from `SpeakerProfileStore`'s actual
+retention constant (fixed structurally — the string is now formatted from
+`SpeakerProfileStore.RETENTION_DAYS` at display time, so it can no longer say something false about
+the policy); and a consolidated cross-reference table for the diarization/slot-behavior tunables
+that were scattered across `OnlineClusterer`/`SegmentAccumulator`/`AudioCaptureService`/
+`MainActivity` with only per-constant documentation and no single place tying together what's
+empirically known about how they interact (the recurring "clusterer fills whatever capacity
+`max_speakers` gives it" pattern from §3.2/§17/§22). No defaults changed, no behavior changed
+beyond the consent-string fix — this was a documentation/drift-risk pass, not new tuning.
+
+**2026-09-07, later**: the owner asked what it would take to reach an *actually working product*
+(near-accurate shares for ~5 people, an "Apple-style clear" screen). Answered with a full
+product plan, `DEVELOPMENT_PLAN.md` §29, which **supersedes §27's ordering**. It rests on one new
+measurement made the same day (§29.2, `research/scripts/compare_clustering_policies.py`,
+`research/results/clustering_policy_global_vs_online.md`): re-assigning the *same* TitaNet
+embeddings with global re-clustering instead of the shipped commit-instantly `OnlineClusterer`
+helps the product metric only modestly (identity-matched per-speaker share error 8.6 -> 6.0-6.6
+pp mean; DER 0.437 -> 0.42-0.43), while naive average-linkage AHC is a trap (21 pp). The table-mic
+condition stays at DER ~0.50 whatever the clusterer -- so segmentation/input quality, not
+clustering, is the lever, reversing §27's A-before-B order. Also new: `share_error.py`, the
+per-speaker share-error metric §1 always asked for but nothing computed until now (unit-tested,
+3 tests), and `research/data/cache/` (gitignored) for per-file embedding caches. No app code
+changed.
 
 ## What exists in the app
 
@@ -303,7 +329,8 @@ a noise blip got tracked as a phantom speaker — root-caused and partly fixed, 
     sessions or feel fresh each time, and whether this interacts at all with the already-existing
     "editable speaker labels" (§11.1) — presumably just changes the *default* shown before a real
     name is typed, nothing else about that feature.
-12. **Start executing `DEVELOPMENT_PLAN.md` §27** — a full, ordered implementation plan (written
+12. ~~**Start executing `DEVELOPMENT_PLAN.md` §27**~~ -- **superseded by item 13 / §29 on
+    2026-09-07**; §27's threads survive inside §29.4 W1/W2 with their gates. Original text kept: — a full, ordered implementation plan (written
     2026-09-05, nothing implemented yet) for closing part of the gap between Laberampel's own
     measured 28.9% DER and pyannote's published ~15.9%, informed by §26's thesis review and a
     same-day deep-dive into *why* that gap exists. Three threads, cheapest/most-certain first: (A)
@@ -319,3 +346,12 @@ a noise blip got tracked as a phantom speaker — root-caused and partly fixed, 
     already a dependency, already offers a diarization primitive that shortcuts much of thread B) —
     **read §27 in full and start at Phase 0** before writing any code. §23's original open question
     (bespoke model economics/monetization) is now folded into §27's Thread C, not a separate item.
+13. **Execute `DEVELOPMENT_PLAN.md` §29 (2026-09-07), the product plan** -- it supersedes item
+    12's ordering: W0 (trustworthy evaluation: 5-speaker composed set, phone-mic replay
+    recordings, the new share-error metric everywhere), then a decision point on W1.1's
+    pyannote-segmentation ceiling measurement (one ~6 MB model download, owner go-ahead needed),
+    with W2 (periodic global re-clustering with stable identities, justified by §29.2) and W3
+    (clarity redesign: count chips, stable glowing rows, warm-up state, tuning knobs under
+    "Advanced", keep-screen-on) running in parallel; W4 reliability (45-min instrumented run,
+    audio focus, read-error handling, second device) and W5 release/testers last. Six owner
+    decisions are listed in §29.6.

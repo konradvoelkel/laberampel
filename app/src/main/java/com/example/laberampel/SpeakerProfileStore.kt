@@ -190,6 +190,10 @@ class SpeakerProfileStore(context: Context) {
         // implemented here (no tiering/paywall infrastructure exists or is being added now).
         const val MAX_PROFILES = 8
 
-        val RETENTION_MS: Long = TimeUnit.DAYS.toMillis(5)
+        // Single source of truth for the retention window: MainActivity's consent-dialog copy
+        // formats this value in rather than hardcoding "5 days" as separate prose, so the two
+        // can't drift apart the way a duplicated literal could.
+        const val RETENTION_DAYS = 5
+        val RETENTION_MS: Long = TimeUnit.DAYS.toMillis(RETENTION_DAYS.toLong())
     }
 }

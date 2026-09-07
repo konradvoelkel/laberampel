@@ -114,6 +114,10 @@ class OnlineClusterer(
     }
 
     companion object {
+        // DEVELOPMENT_PLAN.md §28 is the consolidated cross-reference for this and the other
+        // diarization/slot tunables (max speakers, segment-length bounds, evictable-slot
+        // duration) and what's empirically known about how they interact -- read it before
+        // retuning this value in isolation.
         const val DEFAULT_SIMILARITY_THRESHOLD = 0.4f
 
         fun cosineSimilarity(a: FloatArray, b: FloatArray): Float {
