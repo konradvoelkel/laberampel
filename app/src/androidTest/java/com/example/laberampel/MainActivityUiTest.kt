@@ -10,6 +10,9 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.android.material.chip.Chip
+import org.junit.Assert.assertEquals
+import org.hamcrest.CoreMatchers.not
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -36,20 +39,36 @@ class MainActivityUiTest {
     @Test
     fun mainScreenShowsCoreControlsBeforeAnySessionStarts() {
         onView(withId(R.id.toolbar)).check(matches(isDisplayed()))
-        onView(withId(R.id.tvSpeakerCount)).check(matches(withText("3")))
+        onView(withId(R.id.tvSetupHeadline)).check(matches(withText(R.string.setup_headline)))
+        onView(withId(R.id.speakerCountChips)).check(matches(isDisplayed()))
         onView(withId(R.id.tvStatus)).check(matches(withText(R.string.status_stopped)))
         onView(withId(R.id.btnRecord)).check(matches(isDisplayed()))
         onView(withId(R.id.tvPrivacyNote)).check(matches(withText(R.string.privacy_note)))
+        // Nothing to dismiss before a session has run (DEVELOPMENT_PLAN.md §29.4 W3's "before").
+        onView(withId(R.id.btnNewSession)).check(matches(not(isDisplayed())))
     }
 
     @Test
-    fun speakerCountStepperIncrementsAndDecrementsWithinBounds() {
-        onView(withId(R.id.btnSpeakerCountPlus)).perform(click())
-        onView(withId(R.id.tvSpeakerCount)).check(matches(withText("4")))
+    fun speakerCountChipsCoverTheSupportedRangeAndDefaultToThree() {
+        onView(withId(R.id.speakerCountChips)).check { view, _ ->
+            val group = view as com.google.android.material.chip.ChipGroup
+            val chips = (0 until group.childCount).map { group.getChildAt(it) as Chip }
+            assertEquals(listOf("2", "3", "4", "5", "6", "7", "8"), chips.map { it.text.toString() })
+            assertEquals("3", chips.single { it.isChecked }.text.toString())
+        }
+    }
 
-        onView(withId(R.id.btnSpeakerCountMinus)).perform(click())
-        onView(withId(R.id.btnSpeakerCountMinus)).perform(click())
-        onView(withId(R.id.tvSpeakerCount)).check(matches(withText("2")))
+    @Test
+    fun tappingACountChipSelectsItAndDeselectsTheDefault() {
+        onView(withText("5")).perform(click())
+
+        onView(withId(R.id.speakerCountChips)).check { view, _ ->
+            val group = view as com.google.android.material.chip.ChipGroup
+            val checked = (0 until group.childCount)
+                .map { group.getChildAt(it) as Chip }
+                .single { it.isChecked }
+            assertEquals("5", checked.text.toString())
+        }
     }
 
     @Test

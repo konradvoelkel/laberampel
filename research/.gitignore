@@ -28,6 +28,11 @@ data/cache/external_embeddings/
 # commit, but nemo_en_titanet_small.onnx (~40MB) isn't; PROVENANCE_titanet.md + checksum +
 # scripts/fetch_titanet_model.sh are tracked instead.
 models/nemo_en_titanet_small.onnx
+# Embedding-model candidates for §27 Thread A (scripts/compare_embedding_models.py fetches them
+# from sherpa-onnx's model zoo); provenance in models/PROVENANCE_embedding_candidates.md.
+models/wespeaker_*.onnx
+models/3dspeaker_*.onnx
+data/cache/embedding_models/
 
 
 # Per-file embedding caches written by scripts/compare_clustering_policies.py -- derived from

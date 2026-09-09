@@ -1,0 +1,176 @@
+{
+ "source_session": "mixed5",
+ "window_start_s": 70.0,
+ "window_length_s": 120.0,
+ "balance": 0.9857,
+ "num_true_speakers": 5,
+ "speaker_proportion": {
+  "ES2002a_A": 0.263078,
+  "ES2002a_B": 0.222388,
+  "ES2002a_C": 0.208573,
+  "IS1000a_A": 0.144456,
+  "IS1000a_B": 0.161505
+ },
+ "segments": [
+  {
+   "speaker": "ES2002a_C",
+   "start_s": 0.0,
+   "end_s": 2.52
+  },
+  {
+   "speaker": "IS1000a_B",
+   "start_s": 2.57,
+   "end_s": 9.946
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 10.319,
+   "end_s": 16.678
+  },
+  {
+   "speaker": "ES2002a_B",
+   "start_s": 17.245,
+   "end_s": 22.087
+  },
+  {
+   "speaker": "ES2002a_C",
+   "start_s": 22.61,
+   "end_s": 25.935
+  },
+  {
+   "speaker": "ES2002a_B",
+   "start_s": 26.303,
+   "end_s": 28.72
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 28.034,
+   "end_s": 30.291
+  },
+  {
+   "speaker": "ES2002a_C",
+   "start_s": 31.004,
+   "end_s": 32.85
+  },
+  {
+   "speaker": "IS1000a_A",
+   "start_s": 33.905,
+   "end_s": 36.961
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 36.479,
+   "end_s": 39.3
+  },
+  {
+   "speaker": "ES2002a_C",
+   "start_s": 39.939,
+   "end_s": 46.27
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 46.583,
+   "end_s": 49.465
+  },
+  {
+   "speaker": "ES2002a_B",
+   "start_s": 49.833,
+   "end_s": 53.593
+  },
+  {
+   "speaker": "ES2002a_C",
+   "start_s": 53.737,
+   "end_s": 55.466
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 55.68,
+   "end_s": 57.345
+  },
+  {
+   "speaker": "IS1000a_A",
+   "start_s": 58.027,
+   "end_s": 62.987
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 63.985,
+   "end_s": 65.871
+  },
+  {
+   "speaker": "ES2002a_B",
+   "start_s": 65.921,
+   "end_s": 69.745
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 70.095,
+   "end_s": 71.763
+  },
+  {
+   "speaker": "IS1000a_A",
+   "start_s": 71.563,
+   "end_s": 73.66
+  },
+  {
+   "speaker": "IS1000a_B",
+   "start_s": 74.492,
+   "end_s": 77.336
+  },
+  {
+   "speaker": "IS1000a_A",
+   "start_s": 77.658,
+   "end_s": 79.434
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 80.012,
+   "end_s": 83.711
+  },
+  {
+   "speaker": "ES2002a_C",
+   "start_s": 84.432,
+   "end_s": 87.499
+  },
+  {
+   "speaker": "IS1000a_A",
+   "start_s": 88.357,
+   "end_s": 92.092
+  },
+  {
+   "speaker": "ES2002a_C",
+   "start_s": 92.493,
+   "end_s": 95.53
+  },
+  {
+   "speaker": "ES2002a_B",
+   "start_s": 95.802,
+   "end_s": 100.532
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 100.699,
+   "end_s": 102.217
+  },
+  {
+   "speaker": "ES2002a_A",
+   "start_s": 102.868,
+   "end_s": 106.567
+  },
+  {
+   "speaker": "IS1000a_B",
+   "start_s": 107.111,
+   "end_s": 114.359
+  },
+  {
+   "speaker": "ES2002a_B",
+   "start_s": 114.409,
+   "end_s": 118.889
+  },
+  {
+   "speaker": "ES2002a_C",
+   "start_s": 119.296,
+   "end_s": 120.0
+  }
+ ]
+}

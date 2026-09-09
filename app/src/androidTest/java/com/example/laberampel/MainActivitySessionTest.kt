@@ -71,13 +71,23 @@ class MainActivitySessionTest {
      */
     @Test
     fun rotationSurvivesTheSelectedSpeakerCount() {
-        onView(withId(R.id.btnSpeakerCountPlus)).perform(click())
-        onView(withId(R.id.btnSpeakerCountPlus)).perform(click())
-        onView(withId(R.id.tvSpeakerCount)).check(matches(withText("5")))
+        onView(withText("5")).perform(click())
+        checkSelectedSpeakerCount("5")
 
         activityRule.scenario.recreate()
 
-        onView(withId(R.id.tvSpeakerCount)).check(matches(withText("5")))
+        checkSelectedSpeakerCount("5")
+    }
+
+    /** The count now lives in a chip row (DEVELOPMENT_PLAN.md §29.4 W3), not a +/- stepper. */
+    private fun checkSelectedSpeakerCount(expected: String) {
+        onView(withId(R.id.speakerCountChips)).check { view, _ ->
+            val group = view as com.google.android.material.chip.ChipGroup
+            val checked = (0 until group.childCount)
+                .map { group.getChildAt(it) as com.google.android.material.chip.Chip }
+                .single { it.isChecked }
+            org.junit.Assert.assertEquals(expected, checked.text.toString())
+        }
     }
 
     /**

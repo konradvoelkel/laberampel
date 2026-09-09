@@ -2003,3 +2003,121 @@ favours the shipped pipeline, which is what makes the result usable.
   which no pure-Python decoder in this environment reads; decoding needs `ffmpeg`, which would end
   the "python alone" property of the fetch path. Recorded in `data/icsi/PROVENANCE.md` as the
   price, should it ever be worth paying.
+
+### 30.8 Working the backlog the corpora made answerable (2026-09-09)
+
+Four items that were blocked on "we only have AMI" became answerable the moment §30's corpora
+existed, plus the two UI/test pieces §29.4 left open. All measured, none guessed.
+
+#### W0.5 — an on-device test at the right group size, asserting the right number
+
+`DiarizationAccuracyTest` has scored a 75 s *four*-speaker AMI clip with a purity-style
+proportion-overlap proxy since 2026-09-04. §29.4 W0.5 asked for a five-speaker fixture asserting
+**share error**, the number the UI shows. Both now exist:
+`research/scripts/make_composed_fixture.py` cuts the most balanced 120 s window out of the
+composed `mixed5` session (26/22/21/16/14 % shares, ground truth exact by construction) and
+`ComposedSessionShareErrorTest` runs the real pipeline over it, matching slots to speakers **by
+time overlap** the way DER and `share_error.py` do, rather than by comparing sorted percentages.
+
+Measured on the API 36 emulator: **5 displayed speakers for a true 5, mean share error 6.4 pp,
+worst 8.0 pp.** Tolerances sit a few points above that, with the collapse case (everyone in one
+row, ~21 pp on this fixture) still failing comfortably. 20 instrumented tests now pass, up from 18.
+
+#### W1.4, offline half — the VAD is where far-field speech is lost
+
+The audio-source comparison needs a phone in a room, but the *sensitivity* half does not, and
+§30.5's room-size finding made it urgent. `research/scripts/compare_vad_modes_far_field.py`
+(`results/vad_modes_far_field.md`), recall over annotated speech time:
+
+| corpus | condition | normal (shipped) | aggressive | very aggressive |
+|---|---|---|---|---|
+| AISHELL-4 | real table array | **71.2 %** | 54.1 % | 36.4 % |
+| LibriCSS | replay, real room | 98.4 % | 93.1 % | 71.8 % |
+| ICSI | close-talk mixdown | 95.9 % | 91.2 % | 81.6 % |
+
+**Nearly three in ten seconds of speech never reach the embedder on the real table array.** That
+is share error no clustering change can recover, and it is a far larger effect than anything the
+clustering work has moved. It also settles the direction of the sensitivity control: the two
+"filter more noise" modes make it dramatically worse (36 % recall at the aggressive end is a
+different app), so the settings screen's own copy now frames them as *noisy room* choices with an
+explicit cost, and nothing should ever default to them.
+
+LibriCSS's high false-alarm rate (64 %) is mostly reverberation tails plus the VAD's 300 ms
+hang-over being scored against utterance-exact labels; it is not evidence of a problem.
+
+The **on-device half is now runnable by the owner**: the capture source is a setting
+(`AppSettings.audioSource`, VOICE_RECOGNITION / UNPROCESSED / MIC), shown only in debug builds
+next to the profiler toggle, so the same room can be recorded three times without three builds.
+"Audio source" is exactly the internal vocabulary §29.4 W3 took out of the product UI, hence
+debug-only.
+
+#### §27 Thread A — a better embedding model exists, and it is smaller
+
+Thread A named ECAPA-TDNN; sherpa-onnx's zoo has no ECAPA export, so the comparison ran against
+the three models that *are* loadable through the existing `SpeakerEmbeddingExtractor` with no new
+dependency. Identical VAD segments for every model (chunk boundaries reused from §30's caches, per
+§29.4 W2.4's own warning), and each model swept over the same threshold grid, since
+`OnlineClusterer`'s 0.4 was tuned for TitaNet's similarity distribution
+(`results/embedding_model_sweep.md`). Confirmed for the two finalists under the **full shipped
+policy** (`results/embedding_model_confirmation.csv`):
+
+| corpus | policy | TitaNet-small (shipped, 38.4 MB) | 3D-Speaker ERes2Net (26.5 MB) |
+|---|---|---|---|
+| AISHELL-4 (real table array) | told the true count | 4.9 pp / DER 0.367 | **4.5 pp / 0.364** |
+| | left at the default of 3 | 6.8 pp | **6.5 pp** |
+| LibriCSS (replay, 8 speakers) | told the true count | 2.6 pp / DER 0.222 | **1.5 pp / 0.143** |
+| | left at the default of 3 | 7.5 pp | **5.0 pp** |
+| ICSI (close-talk) | told the true count | **3.6 pp** / 0.273 | 4.1 pp / 0.306 |
+| | left at the default of 3 | 4.5 pp | **3.7 pp** |
+
+ERes2Net wins clearly on both far-field sets, loses slightly on clean close-talk when told the
+true count, and **wins on all three corpora in the realistic case where nobody changes the default
+of 3**. On LibriCSS told the count it is the first configuration in this project's history to meet
+§29.3's accuracy bar outright (1.5 pp mean, 4.5 pp worst). The two WeSpeaker models were far
+worse and are recorded as rejected.
+
+**Not shipped, deliberately, and this is an owner decision** (`models/PROVENANCE_embedding_candidates.md`
+has the detail): swapping the embedding model **invalidates every remembered speaker profile** —
+`SpeakerProfileStore` holds vectors from the current model, and vectors from a different one match
+nobody, or worse, the wrong person. That needs an explicit migration (wipe on upgrade, say why,
+re-remember), which touches §11.2's consent design. §27 Phase 0's licence check also has to pass on
+the *checkpoint*, not just the upstream repository, and on-device latency needs measuring.
+
+#### §30.5's outlier — not drift, and a real re-clustering failure
+
+§30.5 flagged ICSI's `Bns002` (11.5 pp where its five siblings score 0.8–2.8) and offered long-
+session degradation as a hypothesis, since it is also the longest session at 102 minutes.
+`research/scripts/analyze_session_drift.py` (`results/session_drift.md`) checked it properly, by
+scoring cumulative shares at each elapsed time against ground truth truncated to that moment:
+
+**Accuracy does not decay with session length.** Across 12 sessions and both policies, error is
+flat or improving from 10 minutes to the end — `Bns002` itself reads 2.8, 2.9, 2.4, 2.2, 1.9, 2.4,
+2.6, 2.5 pp at successive checkpoints under the incremental prior. §29.4 W4's 45-minute field run
+is not threatened by drift, and §29.3's "after 10 minutes" is not flattered by it either.
+
+What *is* wrong on `Bns002` is the **whole-session re-clusterer**: 17.6 pp at its very first
+15-minute checkpoint and still 11.5 at the end, against the incremental pass's 2.8. `S_R004S02C01`
+shows a milder version (20.1 pp at 15 minutes, 1.7 by 30). So the shipped policy — which §29.7
+adopted because it wins *on average* — has a failure mode that arrives early and can persist for
+an hour, on a session where the simpler path is fine. A root-cause diagnostic (which K the
+silhouette selection picks, and whether k-means is converging badly on that session) was started
+and did not finish within its time budget; **this is a named open question, not a closed finding**,
+and the honest reading is that re-clustering's average win hides a real per-session risk that
+nothing currently detects at runtime.
+
+#### W3 — the rest of the clarity redesign
+
+The remaining §29.4 W3 items landed: the **count chips** (2–8, one tap, readable across a table)
+replace the +/- stepper, under the headline question "Who's in the conversation?"; the before /
+during / after states are now genuinely distinct, with the setup block hidden while running and a
+frozen summary plus **"New session"** afterwards; a **landscape layout** (`layout-land/`) puts the
+list beside the setup column, since a phone on a table is usually turned sideways; **dimming**
+lowers the window brightness after three minutes of a running session and any touch restores it
+(on by default, switchable in Settings — the screen is held awake for the whole conversation, so a
+face-up phone would otherwise burn at full brightness for 45 minutes); and the **copy pass**
+removed the last internal vocabulary from the product UI — "clustering threshold" is now "telling
+voices apart" with an explanation in the words someone would use to notice the problem, and the
+VAD modes are described by room, not by aggressiveness. The knob and the sensitivity control stay
+visible, per the owner's decision in §29.6(d).
+
+Still untouched from W3's spec: optional per-speaker names typed before a session starts.

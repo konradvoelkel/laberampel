@@ -34,48 +34,50 @@
             android:paddingHorizontal="24dp"
             android:paddingTop="20dp">
 
+            <!-- Setup ("before") block, DEVELOPMENT_PLAN.md §29.4 W3 wants a question, one row of
+                 large targets, and nothing else. Hidden once a session starts, and shown again
+                 when the summary is dismissed. -->
             <LinearLayout
-                android:id="@+id/speakerCountRow"
-                android:layout_width="wrap_content"
+                android:id="@+id/setupBlock"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:orientation="vertical">
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/speaker_count_label"
-                    android:textAppearance="?attr/textAppearanceTitleMedium" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSpeakerCountMinus"
-                    style="@style/Widget.Material3.Button.IconButton.Outlined"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:contentDescription="@string/decrease_speaker_count"
-                    app:icon="@drawable/ic_remove_24" />
-
-                <TextView
-                    android:id="@+id/tvSpeakerCount"
-                    android:layout_width="48dp"
+                    android:id="@+id/tvSetupHeadline"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:textAppearance="?attr/textAppearanceTitleLarge"
-                    tools:text="3" />
+                    android:text="@string/setup_headline"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSpeakerCountPlus"
-                    style="@style/Widget.Material3.Button.IconButton.Outlined"
-                    android:layout_width="wrap_content"
+                <TextView
+                    android:id="@+id/tvSetupHint"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:contentDescription="@string/increase_speaker_count"
-                    app:icon="@drawable/ic_add_24" />
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="@string/setup_hint"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:clipToPadding="false"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/speakerCountChips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipSpacingHorizontal="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true" />
+
+                </HorizontalScrollView>
 
             </LinearLayout>
 
@@ -105,6 +107,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnNewSession"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="20dp"
+                android:text="@string/new_session"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
             <TextView
                 android:id="@+id/tvPrivacyNote"

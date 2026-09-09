@@ -12,6 +12,10 @@
     <string name="notification_text">Audio is processed on-device and never stored.</string>
     <string name="notification_stop_action">Stop</string>
     <string name="speaker_count_label">Speakers:</string>
+    <string name="setup_headline">Who\'s in the conversation?</string>
+    <string name="setup_hint">How many people, including you? A rough guess is fine.</string>
+    <string name="speaker_count_chip_description">%1$d people</string>
+    <string name="new_session">New session</string>
     <string name="decrease">−</string>
     <string name="increase">+</string>
     <string name="decrease_speaker_count">Decrease expected speaker count</string>
@@ -21,18 +25,19 @@
     <string name="speaker_empty_state">Nobody has spoken yet.</string>
     <string name="speaker_warming_up">Learning voices…</string>
     <string name="speaker_summary_label">Session summary</string>
-    <string name="speaker_limit_reached_hint">Tracking the maximum of %1$d voices — anyone new is grouped with whoever they sound closest to.</string>
+    <string name="speaker_limit_reached_hint">Following the most voices this app can — %1$d. Anyone new is counted with whoever they sound closest to.</string>
     <string name="speaker_more_than_expected_hint">Heard more voices than you estimated. That\'s fine — the estimate is only a starting point.</string>
     <string name="privacy_note">Processed on-device only. Nothing is recorded, saved, or sent anywhere.</string>
     <string name="settings">Settings</string>
-    <string name="settings_vad_sensitivity_label">Listening sensitivity</string>
-    <string name="settings_vad_normal">Normal (recommended)</string>
-    <string name="settings_vad_aggressive">Aggressive — filters more background noise</string>
-    <string name="settings_vad_very_aggressive">Very aggressive — quiet speech may be missed</string>
-    <string name="settings_threshold_label">Speaker clustering threshold</string>
+    <string name="settings_vad_sensitivity_label">Background noise</string>
+    <string name="settings_vad_normal">Normal room (recommended)</string>
+    <string name="settings_vad_aggressive">Noisy room — ignore more background sound</string>
+    <string name="settings_vad_very_aggressive">Very noisy room — quiet voices may be missed</string>
+    <string name="settings_threshold_label">Telling voices apart</string>
     <string name="settings_applies_next_session">Changes apply the next time you start a session.</string>
     <string name="settings_threshold_applies_live">Applies immediately to the running session.</string>
-    <string name="rotary_knob_value_description">Speaker clustering threshold, %1$d percent</string>
+    <string name="settings_threshold_hint">Turn up if one person is being split into two. Turn down if two people are being merged into one.</string>
+    <string name="rotary_knob_value_description">Telling voices apart, %1$d percent</string>
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_reset">Reset to defaults</string>
@@ -63,6 +68,9 @@
     <string name="settings_wipe_remembered_speakers_confirm_body">This deletes every saved voice from this device immediately. It can\'t be undone.</string>
     <string name="settings_wipe_confirm_action">Wipe</string>
     <string name="open_source_licenses">Open source licenses</string>
+    <string name="settings_dim_toggle">Dim the screen after a few minutes</string>
+    <string name="settings_dim_hint">The percentages stay readable. Tap the screen to bring the brightness back.</string>
+    <string name="settings_audio_source_label">Microphone path (debug builds only)</string>
     <string name="settings_profiling_toggle">Log battery/thermal data for this session (debug builds only)</string>
     <string name="navigate_up">Navigate up</string>
 </resources>

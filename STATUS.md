@@ -158,8 +158,39 @@ resumable checksummed downloads and a remote-zip reader that pulls 8 LibriCSS se
 `download()` renamed a **truncated** file into place when a connection closed early, which would
 have shown up only as slightly worse accuracy numbers, forever.
 
-Test counts: 53 unit, 18 instrumented (all passing on the API 36 emulator), **45 research-harness**
-(up from 31).
+**2026-09-09, second pass -- working the backlog the corpora unblocked** (`DEVELOPMENT_PLAN.md`
+§30.8). Four questions that were unanswerable with AMI alone, plus the two §29.4 W3/W0.5 items
+that were still open:
+
+- **The VAD, not the clusterer, is where far-field speech is lost.** Speech recall on AISHELL-4's
+  real table array is **71.2 %** against 95.9 % on close-talk -- nearly three seconds in ten never
+  reach the embedder, which is share error no clustering change can recover. The "filter more
+  background noise" modes make it much worse (54 %, 36 %), so they are now described as noisy-room
+  trades with a stated cost, and nothing defaults to them. The on-device half of that comparison
+  (VOICE_RECOGNITION vs UNPROCESSED vs MIC) is now runnable: the capture source is a debug-build
+  setting, so one room can be recorded three times without three builds.
+- **A better embedding model exists and is 12 MB smaller.** 3D-Speaker's ERes2Net beats the
+  shipped TitaNet-small on both far-field sets (LibriCSS 2.6 -> 1.5 pp mean share error, DER
+  0.222 -> 0.143) and on all three corpora in the realistic case where nobody changes the default
+  count. **Not shipped, and it is the owner's call**: swapping the model invalidates every
+  remembered speaker profile, which needs an explicit migration and touches §11.2's consent
+  design. Two WeSpeaker models were tried and rejected.
+- **Accuracy does not decay over a long session** (12 sessions, both policies, flat or improving
+  from 10 minutes to the end), so §29.4 W4's 45-minute field run is not threatened by drift. What
+  §30.5 called a long-session outlier is really a **re-clustering failure** that shows up in the
+  first 15 minutes on some sessions (17.6 pp against the incremental pass's 2.8) -- an open
+  question, not a closed finding.
+- **An on-device accuracy test at five speakers, asserting share error** rather than the old
+  purity proxy: a 120 s composed fixture, slots matched to speakers by time overlap. Measured
+  6.4 pp mean / 8.0 pp worst on the emulator, showing exactly 5 speakers for a true 5.
+- **W3's remainder shipped**: count chips under "Who's in the conversation?" instead of a +/-
+  stepper, genuinely distinct before/during/after states with a "New session" way out, a landscape
+  layout for a phone lying sideways on a table, screen dimming after three minutes (any touch
+  restores it, switchable in Settings), and a copy pass that removed the last internal vocabulary
+  from the product UI.
+
+Test counts: 53 unit, **20 instrumented** (all passing on the API 36 emulator), **45
+research-harness** (up from 31).
 
 ## What exists in the app
 

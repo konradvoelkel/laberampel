@@ -59,6 +59,18 @@
         android:text="@string/settings_threshold_label"
         android:textAppearance="?attr/textAppearanceTitleSmall" />
 
+    <!-- What the knob is for, in the words someone would use to notice the problem (§29.4 W3's
+         copy pass). The control itself stays visible (the owner declined hiding it under
+         "Advanced"), so the explanation carries the meaning that "threshold" used to. -->
+    <TextView
+        android:id="@+id/tvThresholdExplainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/settings_threshold_hint"
+        android:textAppearance="?attr/textAppearanceBodySmall"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+
     <TextView
         android:id="@+id/tvThresholdValue"
         android:layout_width="wrap_content"
@@ -109,6 +121,22 @@
         android:layout_marginStart="-12dp"
         android:minHeight="48dp"
         android:text="@string/settings_wipe_remembered_speakers" />
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/cbDimWhileRunning"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:minHeight="48dp"
+        android:text="@string/settings_dim_toggle" />
+
+    <TextView
+        android:id="@+id/tvDimHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/settings_dim_hint"
+        android:textAppearance="?attr/textAppearanceBodySmall"
+        android:textColor="?attr/colorOnSurfaceVariant" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnOpenSourceLicenses"

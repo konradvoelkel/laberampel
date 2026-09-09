@@ -403,3 +403,34 @@ Results: `results/external_corpora.md` (all four corpora, the shipped policies) 
 `results/external_corpora_ceiling.md` (the offline pyannote-segmentation ceiling on the two
 far-field corpora — run separately because it costs roughly twenty times as much compute as
 everything else in the sweep, and see `DEVELOPMENT_PLAN.md` §30.6 for what it settled).
+
+## Backlog the corpora made answerable (2026-09-09)
+
+Four scripts, all reading `data/<corpus>/index.json` so they work on any corpus that has been
+fetched. Full discussion in `DEVELOPMENT_PLAN.md` §30.8.
+
+| script | question | result file |
+|---|---|---|
+| `compare_vad_modes_far_field.py` | Does the VAD lose far-field speech? (§29.4 W1.4, offline half) | `vad_modes_far_field.md` |
+| `compare_embedding_models.py` | Is TitaNet-small the right embedding model? (§27 Thread A) | `embedding_model_sweep.md`, `embedding_model_confirmation.csv` |
+| `analyze_session_drift.py` | Does accuracy decay over a long session? | `session_drift.md` |
+| `make_composed_fixture.py` | (no question — cuts the 5-speaker on-device test fixture) | `app/src/androidTest/assets/composed5_fixture.*` |
+
+Three findings worth knowing before reading any of them:
+
+- **The VAD, not the clusterer, is where far-field speech is lost**: 71.2 % speech recall on
+  AISHELL-4's real table array, against 95.9 % on close-talk. The "filter more noise" modes make
+  it far worse (54 %, 36 %), so they are a noisy-room trade, never a default.
+- **3D-Speaker's ERes2Net beats the shipped TitaNet-small** on both far-field sets (LibriCSS
+  2.6 → 1.5 pp, DER 0.222 → 0.143) while being 12 MB smaller, and wins on all three corpora in the
+  realistic "nobody changed the default count" case. Not shipped: it would invalidate every
+  remembered speaker profile, which is an owner decision — see
+  `models/PROVENANCE_embedding_candidates.md`.
+- **Accuracy does not decay with session length** (12 sessions, both policies, flat or improving
+  from 10 minutes on). What looked like long-session drift in §30.5 is a *re-clustering* failure
+  that arrives in the first 15 minutes on some sessions and can persist — an open question, not a
+  closed finding.
+
+`compare_embedding_models.py` downloads its candidates on first run (~80 MB, gitignored,
+provenance in `models/PROVENANCE_embedding_candidates.md`). `analyze_session_drift.py --from-csv`
+re-renders its tables without recomputing hours of clustering.

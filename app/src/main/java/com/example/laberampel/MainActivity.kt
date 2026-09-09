@@ -30,9 +30,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -64,9 +67,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var btnRecord: ExtendedFloatingActionButton
     private lateinit var tvStatus: TextView
-    private lateinit var tvSpeakerCount: TextView
-    private lateinit var btnSpeakerCountMinus: MaterialButton
-    private lateinit var btnSpeakerCountPlus: MaterialButton
+    private lateinit var setupBlock: LinearLayout
+    private lateinit var speakerCountChips: ChipGroup
+    private lateinit var btnNewSession: MaterialButton
     private lateinit var tvListLabel: TextView
     private lateinit var speakerListContainer: LinearLayout
     private lateinit var settings: AppSettings
@@ -79,6 +82,7 @@ class MainActivity : AppCompatActivity() {
     private var isBound = false
     private var boundService: AudioCaptureService? = null
     private var speakerCount = AudioCaptureService.DEFAULT_EXPECTED_SPEAKERS
+    private var dimRunnable: Runnable? = null
 
     // The last durations map seen while running -- frozen and displayed as the session summary
     // after stop, instead of being cleared away (Phase 3: "a simple end-of-session view").
@@ -194,14 +198,14 @@ class MainActivity : AppCompatActivity() {
 
         btnRecord = findViewById(R.id.btnRecord)
         tvStatus = findViewById(R.id.tvStatus)
-        tvSpeakerCount = findViewById(R.id.tvSpeakerCount)
-        btnSpeakerCountMinus = findViewById(R.id.btnSpeakerCountMinus)
-        btnSpeakerCountPlus = findViewById(R.id.btnSpeakerCountPlus)
+        setupBlock = findViewById(R.id.setupBlock)
+        speakerCountChips = findViewById(R.id.speakerCountChips)
+        btnNewSession = findViewById(R.id.btnNewSession)
         tvListLabel = findViewById(R.id.tvListLabel)
         speakerListContainer = findViewById(R.id.speakerListContainer)
 
         restoreInstanceState(savedInstanceState)
-        updateSpeakerCountLabel()
+        buildSpeakerCountChips()
         updateUiForRunningState()
 
         btnRecord.setOnClickListener {
@@ -212,17 +216,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnSpeakerCountMinus.setOnClickListener {
-            if (speakerCount > MIN_SPEAKER_COUNT) {
-                speakerCount--
-                updateSpeakerCountLabel()
-            }
-        }
-        btnSpeakerCountPlus.setOnClickListener {
-            if (speakerCount < MAX_SPEAKER_COUNT) {
-                speakerCount++
-                updateSpeakerCountLabel()
-            }
+        btnNewSession.setOnClickListener {
+            clearForNewSession()
+            updateUiForRunningState()
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
@@ -663,8 +659,75 @@ class MainActivity : AppCompatActivity() {
         return "%d:%02d".format(minutes, seconds)
     }
 
-    private fun updateSpeakerCountLabel() {
-        tvSpeakerCount.text = speakerCount.toString()
+    /**
+     * One chip per plausible group size instead of a +/- stepper (DEVELOPMENT_PLAN.md §29.4 W3).
+     * A stepper makes the person press a small button up to five times to say something they
+     * already know; a row of chips is one tap, reads from a metre away, and shows the whole range
+     * at once. Built in code rather than in XML so the range stays tied to
+     * [OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS] instead of being seven hand-written copies that
+     * can drift from it.
+     */
+    private fun buildSpeakerCountChips() {
+        speakerCountChips.removeAllViews()
+        for (count in MIN_SPEAKER_COUNT..MAX_SPEAKER_COUNT) {
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                text = count.toString()
+                isCheckable = true
+                isChecked = count == speakerCount
+                contentDescription = getString(R.string.speaker_count_chip_description, count)
+                tag = count
+                setTextAppearanceResource(
+                    com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+                )
+                setOnClickListener {
+                    speakerCount = count
+                    // The count is only read when a session starts, so changing it mid-session
+                    // would silently do nothing -- hence the chips being disabled while running.
+                }
+            }
+            speakerCountChips.addView(chip)
+        }
+    }
+
+    private fun syncSpeakerCountChips() {
+        for (index in 0 until speakerCountChips.childCount) {
+            val chip = speakerCountChips.getChildAt(index) as? Chip ?: continue
+            chip.isChecked = chip.tag == speakerCount
+            chip.isEnabled = !isSessionRunning
+        }
+    }
+
+    /**
+     * Tabletop dimming (DEVELOPMENT_PLAN.md §29.4 W3): with [WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON]
+     * held for a whole conversation, a phone lying face-up burns its screen at full brightness for
+     * 45 minutes. After [DIM_AFTER_MS] of a running session the window's brightness drops -- the
+     * percentages stay perfectly readable in a normally-lit room -- and any touch brings it back
+     * and restarts the timer. Off when no session is running, and skippable in Settings.
+     */
+    private fun scheduleDim() {
+        cancelDim()
+        if (!isSessionRunning || !settings.dimWhileRunning) return
+        dimRunnable = Runnable { applyScreenBrightness(DIMMED_BRIGHTNESS) }.also {
+            window.decorView.postDelayed(it, DIM_AFTER_MS)
+        }
+    }
+
+    private fun cancelDim() {
+        dimRunnable?.let { window.decorView.removeCallbacks(it) }
+        dimRunnable = null
+    }
+
+    private fun applyScreenBrightness(value: Float) {
+        window.attributes = window.attributes.apply { screenBrightness = value }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (window.attributes.screenBrightness != BRIGHTNESS_OVERRIDE_NONE) {
+            applyScreenBrightness(BRIGHTNESS_OVERRIDE_NONE)
+        }
+        scheduleDim()
     }
 
     private fun updateUiForRunningState() {
@@ -674,16 +737,25 @@ class MainActivity : AppCompatActivity() {
         // a screen reader would always announce "record" even while the button reads "Stop".
         btnRecord.contentDescription = label
         btnRecord.setIconResource(if (isSessionRunning) R.drawable.ic_stop_24 else R.drawable.ic_mic_24)
-        btnSpeakerCountMinus.isEnabled = !isSessionRunning
-        btnSpeakerCountPlus.isEnabled = !isSessionRunning
+        // Before / during / after are three different screens made of the same views
+        // (DEVELOPMENT_PLAN.md §29.4 W3). Before: the question and the count chips, nothing else.
+        // During: the live list, with the question gone -- it has been answered. After: the frozen
+        // summary plus one way out of it.
+        val showingSummary = !isSessionRunning && lastKnownDurations.isNotEmpty()
+        setupBlock.visibility = if (isSessionRunning || showingSummary) View.GONE else View.VISIBLE
+        btnNewSession.visibility = if (showingSummary) View.VISIBLE else View.GONE
+        syncSpeakerCountChips()
         // The phone is meant to lie on the table for the whole conversation (DEVELOPMENT_PLAN.md
         // §29.4 W3/W4): letting the screen time out hides the very thing people are watching, and
         // makes it look like the app stopped. Cleared on stop so a finished session doesn't hold
         // the screen awake indefinitely.
         if (isSessionRunning) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            scheduleDim()
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            cancelDim()
+            applyScreenBrightness(BRIGHTNESS_OVERRIDE_NONE)
             captureHealth = AudioCaptureService.CaptureHealth.OK
             isSpeechDetected = false
         }
@@ -769,6 +841,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        dialogView.findViewById<MaterialCheckBox>(R.id.cbDimWhileRunning).apply {
+            isChecked = settings.dimWhileRunning
+            setOnCheckedChangeListener { _, checked ->
+                settings.dimWhileRunning = checked
+                // Live, like the threshold knob: someone who turns dimming off mid-session means
+                // "stop dimming now", not "stop dimming next time".
+                if (checked) scheduleDim() else { cancelDim(); applyScreenBrightness(BRIGHTNESS_OVERRIDE_NONE) }
+            }
+        }
+
         // Debug-build-only field-test toggle (DEVELOPMENT_PLAN.md) -- BuildConfig.DEBUG, not the
         // separate ENABLE_PROFILING flag AudioCaptureService checks, since this is purely about
         // whether the *control* is shown at all, not whether logging is structurally possible
@@ -781,6 +863,34 @@ class MainActivity : AppCompatActivity() {
                     text = getString(R.string.settings_profiling_toggle)
                     isChecked = settings.profilingEnabled
                     setOnCheckedChangeListener { _, checked -> settings.profilingEnabled = checked }
+                },
+            )
+            // §29.4 W1.4's on-device half: recording the same room once per microphone path is
+            // the whole experiment, so it must be switchable between sessions without a rebuild.
+            // Debug-only on purpose -- "audio source" is exactly the internal vocabulary the §29.4
+            // W3 copy pass took out of the product UI.
+            dialogView.addView(
+                TextView(this).apply {
+                    text = getString(R.string.settings_audio_source_label)
+                    setPadding(0, dp(16), 0, 0)
+                },
+            )
+            dialogView.addView(
+                RadioGroup(this).apply {
+                    orientation = RadioGroup.VERTICAL
+                    AppSettings.SELECTABLE_AUDIO_SOURCES.forEachIndexed { index, source ->
+                        addView(
+                            MaterialRadioButton(this@MainActivity).apply {
+                                id = View.generateViewId()
+                                text = AUDIO_SOURCE_LABELS[index]
+                                minHeight = dp(48)
+                                isChecked = settings.audioSource == source
+                                setOnCheckedChangeListener { _, checked ->
+                                    if (checked) settings.audioSource = source
+                                }
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -938,7 +1048,21 @@ class MainActivity : AppCompatActivity() {
         // longer forces the clusterer to manufacture that many speakers (§28's dominant finding),
         // and undershooting no longer locks a real person out of their own slot. The upper bound
         // is the absolute tracking limit, referenced rather than duplicated so the two can't drift.
-        private const val MIN_SPEAKER_COUNT = 1
+        // The chip row starts at two: one person is not a conversation, and the app has nothing
+        // to say about it. (It was 1 while this was a +/- stepper, where excluding it would have
+        // looked like a bug.)
+        private const val MIN_SPEAKER_COUNT = 2
+
+        // Long enough that it never fires during the fiddly first minutes of a session, short
+        // enough to matter over the 45-minute run §29.4 W4 wants to profile.
+        private const val DIM_AFTER_MS = 3 * 60 * 1000L
+        // Not zero: the screen must stay readable across the table, just not blazing.
+        private const val DIMMED_BRIGHTNESS = 0.08f
+        private const val BRIGHTNESS_OVERRIDE_NONE = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+
+        // Parallel to AppSettings.SELECTABLE_AUDIO_SOURCES. Not localised: this control only ever
+        // appears in a debug build, and the names are the platform's own.
+        private val AUDIO_SOURCE_LABELS = listOf("VOICE_RECOGNITION (default)", "UNPROCESSED", "MIC")
         private val MAX_SPEAKER_COUNT = OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS
         private const val PROGRESS_MAX = 1000
 

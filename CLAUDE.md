@@ -92,6 +92,18 @@ W1.2's premise. Don't quote any of these numbers without their corpus caveat: IC
 close-talk mixdown, AISHELL-4 is Mandarin under an English embedding model, LibriCSS is replayed
 read speech rather than conversation (each `research/data/<corpus>/PROVENANCE.md` states its own).
 
+**2026-09-09, later**: the backlog those corpora unblocked was worked through (§30.8). Three
+findings change what to do next. (1) **The VAD is where far-field speech is lost** -- 71.2 % speech
+recall on a real table array vs 95.9 % close-talk -- so input quality, not clustering, is the lever,
+and the aggressive VAD modes are a trap (54 %, 36 %). (2) **3D-Speaker's ERes2Net beats the shipped
+TitaNet-small** on far-field while being 12 MB smaller, but shipping it would **invalidate every
+remembered speaker profile**, so it is an explicit owner decision, not a silent upgrade. (3)
+**Accuracy does not decay with session length**; §30.5's "long-session outlier" is really a
+re-clustering failure that appears within 15 minutes on some sessions -- still open. Also shipped:
+the W3 remainder (count chips, before/after states, landscape, dimming, plain-language copy), a
+five-speaker on-device share-error test, and a debug-only capture-source switch so W1.4's on-device
+half needs no new build. 20 instrumented tests, 53 unit, 45 research-harness.
+
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
 updated after real progress was made. A later revision separately claimed the repo had gone public

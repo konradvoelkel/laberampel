@@ -196,10 +196,14 @@ class AudioCaptureService : Service() {
 
         // VOICE_RECOGNITION (falling back to MIC if unsupported) rather than plain MIC: it
         // typically disables AGC/noise suppression, which matters for consistent loudness
-        // features and, later, embeddings — see STATUS.md "Notable issues".
-        val record = createAudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, recordBufferSizeBytes)
+        // features and, later, embeddings — see STATUS.md "Notable issues". Since §29.4 W1.4 the
+        // source is a setting, so the three candidates can be compared in one room without three
+        // builds; it is only *shown* in debug builds, and defaults to what always shipped.
+        val configuredSource = AppSettings(this).audioSource
+        val record = createAudioRecord(configuredSource, recordBufferSizeBytes)
             ?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
             ?: createAudioRecord(MediaRecorder.AudioSource.MIC, recordBufferSizeBytes)
+        Log.i(TAG, "capture source requested=$configuredSource")
 
         if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
             Log.e(TAG, "Failed to initialize AudioRecord on any source")
