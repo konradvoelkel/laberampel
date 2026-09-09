@@ -11,7 +11,7 @@ was drafted. Don't re-ask about anything already resolved in §9's decisions log
 subsection below — check there first, including whether something already marked "done" has an
 open verification caveat attached (several do; that's not the same as "not done").
 
-## Where things actually stand (last updated 2026-09-07)
+## Where things actually stand (last updated 2026-09-09)
 
 Phases 0–5 each have a first pass done and verified with real on-device testing (both an
 emulator and the owner's physical Pixel 10 Pro), plus several substantial waves of work beyond the
@@ -77,6 +77,21 @@ modestly on the product metric, and the table-mic condition is bad regardless of
 segmentation/input quality comes first. A per-speaker share-error metric (`research/.../
 share_error.py`) now exists; use it, not only DER, for any accuracy claim from here on.
 
+**2026-09-09**: the evaluation data stopped being AMI-only (`DEVELOPMENT_PLAN.md` §30). Three
+corpora were fetched with Python-only scripts and scored by one script alongside a re-indexed AMI:
+**ICSI** (6 real 5-7 person meetings), **AISHELL-4** (6 sessions of a real 8-mic array *on a
+meeting table*, 5-7 speakers) and **LibriCSS** (8 sessions of loudspeaker replay into a real room,
+8 speakers) -- 38 sessions, 17.7 h, results in `research/results/external_corpora.md`. The two
+findings that should change what happens next: on a **real table array** with 5-7 people the app
+scores 4.9 pp mean share error against AMI's ceiling-array 5.2 pp with four, so §29.7's "the AMI
+array may be the wrong proxy" worry resolves in the reassuring direction; and **room size** is the
+biggest predictor on far-field audio (1.0-2.6 pp small rooms vs 4.8-8.8 pp medium/large), which is
+an input-path/product-guidance lever, not a clustering one. Overlap barely moves the product metric
+(LibriCSS 0-40 %: 1.9-3.5 pp) though it does move DER -- a second independent strike against §29.4
+W1.2's premise. Don't quote any of these numbers without their corpus caveat: ICSI is a clean
+close-talk mixdown, AISHELL-4 is Mandarin under an English embedding model, LibriCSS is replayed
+read speech rather than conversation (each `research/data/<corpus>/PROVENANCE.md` states its own).
+
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
 updated after real progress was made. A later revision separately claimed the repo had gone public
@@ -118,6 +133,15 @@ is the one being kept current — this is a compressed pointer, not the authorit
   confirmed optimal" — the aggregate metric is simply insensitive to threshold in this range, on
   this data; independent confirmation that §25's slot-eviction fix, not a threshold retune, was
   the right lever for the over-fragmentation pattern.
+- Evaluation data is no longer AMI-only (§30, 2026-09-09): ICSI, AISHELL-4 and LibriCSS are
+  fetched, indexed and scored, and `research/src/laberampel_research/dataset_fetch.py` is a
+  stdlib-only fetch layer (resumable, checksummed, remote-zip range reads) that makes adding a
+  fifth corpus a single script -- VoxConverse and DiPCo were checked and are usable. The corpora
+  live on `/media/konrad/xtraspace` with `data/<corpus>/{raw,audio}` symlinked into the repo; only
+  `PROVENANCE.md` + `SHA256SUMS.txt` are committed, as for AMI. W0.3's *own* far-field recordings
+  are still open -- LibriCSS is a real room and a real table array, but not a phone's microphone,
+  AGC or codec -- so the owner's ~15 minutes of replay recording still buys something no public
+  corpus can.
 - **§29 is the work in progress** (2026-09-07): read §29 in full, and §29.7 first — it is the
   execution log and says exactly which workstreams are done, which gates were resolved, and what is
   next. Already settled, don't re-ask: the speaker count is now a **prior, not a cap** (measured,

@@ -1811,3 +1811,195 @@ passing on the API 36 emulator, plus **31 research-harness tests** (up from 29) 
 `assembleRelease` produces a signed, verified APK. The W3 changes were also checked visually on the
 emulator (running state shows "Learning voices…", and `dumpsys window` confirms `KEEP_SCREEN_ON` is
 actually set on the window during a session), not only asserted by tests.
+
+## 30. Evaluation corpora beyond AMI, and a Python-only way to obtain them (2026-09-09)
+
+### 30.1 Why this was the next thing to do
+
+§29.7 left two of its own findings resting on an assumption it explicitly flagged as unverified:
+that AMI's `Array1-01` — one channel of a **ceiling-mounted** array in a purpose-built
+instrumented meeting room — is a reasonable proxy for a phone lying on a table. W1.1's gate was
+resolved as "not yet" partly on that basis ("AMI's array mic is a ceiling array, not a phone on a
+table, and may simply be the wrong proxy"). AMI has a second structural limit that no additional
+AMI meeting can fix: **every scenario meeting has exactly four participants**, which is why §29.4
+W0.2 had to compose 5–6 speaker sessions out of AMI's own headset channels.
+
+So every accuracy claim in this project rested on one corpus with the wrong group size and a
+questionable far-field condition. §29.4 W0.2(b) and W0.3 both anticipated this; this section does
+the work.
+
+### 30.2 What was obtained
+
+Three corpora, each breaking a different limit, all fetched with Python and nothing else:
+
+| corpus | breaks | condition | speakers | pulled | licence |
+|---|---|---|---|---|---|
+| **ICSI** | 4-speaker ceiling | close-talk headset mixdown | 5–7 | 6 meetings, 6.5 h | CC BY 4.0 |
+| **AISHELL-4** | ceiling-array proxy | real 8-mic array *on a meeting table*, 3 room sizes | 5–7 | 6 sessions, 3.8 h | CC BY-SA 4.0 |
+| **LibriCSS** | both, differently | 7-mic table array, loudspeaker replay into a real room | 8 | 8 sessions, 1.3 h | CC BY 4.0 (LibriSpeech) |
+
+Full sourcing, checksums, selection rationale and — most importantly — the caveats are in
+`research/data/<corpus>/PROVENANCE.md`. The caveats are not boilerplate and any number quoted from
+these corpora must carry them:
+
+- **ICSI is clean.** It is a close-talk mixdown, the direct analogue of AMI's `Mix-Headset`. It
+  says nothing about far-field. It also includes ICSI's read-aloud digit task, which is real
+  labelled speech but unnaturally easy (`drop_digit_task=True` re-runs without it).
+- **AISHELL-4 is Mandarin**, and `nemo_en_titanet_small.onnx` is an English model. A difference
+  here may be language transfer rather than acoustics — which is exactly why LibriCSS (English,
+  also far-field) is in the set.
+- **LibriCSS is replayed read speech.** Nobody interrupts a loudspeaker. It is an acoustic test,
+  not a behavioural one, and its eight speakers sit at the app's own `HARD_MAX` boundary.
+
+**LibriCSS is §29.4 W0.3 performed by someone else**: public corpus audio played through
+loudspeakers into a real room and re-recorded far-field, with labels that survive the round trip
+because the timeline was authored before it was played. It does not replace W0.3's own recordings
+— a phone's microphone, AGC and codec are not LibriCSS's array — but it removes the excuse for
+having no far-field data at all while the owner's 15 minutes are unavailable.
+
+### 30.3 The fetch layer, and a bug the tests caught
+
+`research/src/laberampel_research/dataset_fetch.py` is standard library only — no `requests`, no
+`huggingface_hub`, no `curl` subprocess (the older `fetch_ami_*.sh` predate this and still shell
+out). Downloads resume, are checksummed into `SHA256SUMS.txt`, and verify length on both the fetch
+and the "already have it" path.
+
+That last one was not theoretical. The first version of `download()` renamed a **truncated** file
+into place without complaint when a connection closed early: `tests/test_dataset_fetch.py` cuts a
+response off mid-transfer and found it immediately. A short WAV crashes nothing — it just scores
+as a slightly worse pipeline, forever, in a results file nobody re-derives. Same class of silent
+error as the peak-over-median confidence statistic §29.7 caught in the replay aligner.
+
+`HttpFile`/`open_remote_zip` make a remote zip seekable over HTTP range requests, so
+`fetch_libricss.py` pulls 8 sessions out of a 6 GB archive while transferring ~470 MB. The test
+asserts on bytes the server actually served, not merely on correctness of the extracted member.
+
+### 30.4 One index, one scorer
+
+Each fetcher writes `data/<corpus>/index.json` — session, wav, rttm, speaker count, duration and
+**condition** — with audio normalised to the app's own capture format (mono, 16 kHz, 16-bit) and
+ground truth normalised to RTTM from whatever the corpus shipped. Multi-channel corpora keep one
+channel, never a mix: a phone has one microphone, and averaging an array is a crude beamformer
+that would flatter precisely the condition this data exists to measure.
+
+`scripts/index_ami.py` retrofits AMI into the same format (no download), because a new number is
+only interesting next to the old baseline **measured the same way** — and §29.7 already noted that
+the existing AMI tables do not all apply the app's 2 s display filter, so they were never directly
+comparable to §29.4 W0.5's.
+
+`scripts/evaluate_external_corpora.py` then scores all four corpora identically, importing the
+shipped clustering behaviour from `evaluate_session_reclustering.py` rather than copying it a
+third time. Sessions are scored in parallel (default: half the cores); a full four-corpus sweep of
+17.7 hours of audio is minutes, not an afternoon.
+
+### 30.5 First results, and what they change
+
+`research/results/external_corpora.{md,csv}`, 38 sessions, 17.7 h, all four corpora scored
+identically (2 s display filter, then identity-matched share error; `shipped` = the prior plus
+periodic global re-clustering that actually ships):
+
+| corpus (condition) | speakers | policy | shown | share mean | share worst | DER |
+|---|---|---|---|---|---|---|
+| **AISHELL-4** (real table array) | 5-7 | told the true count | 5.8 | **4.9 pp** | 10.9 pp | 0.367 |
+| | | left at the default of 3 | 3.7 | 6.8 pp | 18.3 pp | 0.415 |
+| | | incremental only, default 3 | 4.0 | 6.6 pp | 17.1 pp | 0.447 |
+| **AMI** (ceiling array) | 4 | told the true count | 3.8 | 5.2 pp | 9.7 pp | 0.391 |
+| | | left at the default of 3 | 2.9 | 8.0 pp | 14.3 pp | 0.400 |
+| **ICSI** (close-talk mix) | 5-7 | told the true count | 5.7 | **3.6 pp** | 8.9 pp | 0.273 |
+| | | left at the default of 3 | 3.7 | 4.5 pp | 9.8 pp | 0.275 |
+| **LibriCSS** (replay, far-field) | 8 | told the true count | 7.8 | **2.6 pp** | 8.6 pp | 0.222 |
+| | | left at the default of 3 | 4.5 | 7.5 pp | 16.1 pp | 0.363 |
+| | | incremental only, default 3 | 3.8 | 12.1 pp | 33.1 pp | 0.547 |
+
+Five things follow, in descending order of how much they should change what happens next.
+
+1. **The pipeline is markedly better than AMI alone suggested, and the table-mic proxy worry
+   from §29.7 is answered — in the reassuring direction.** On a *real* microphone array on a
+   *real* meeting table with 5-7 people, told the count, the app scores 4.9 pp mean share error
+   against AMI's ceiling-array 5.2 pp with only four people. The far-field penalty §29.2/§29.7
+   kept measuring on AMI's array is not a general property of far-field audio; §29.3's target
+   (<= 4 pp mean, <= 8 pp worst) is much closer than the AMI numbers implied.
+
+2. **Room size is the strongest single predictor on far-field audio, and nothing in the app knows
+   about it.** Per-session (`external_corpora.csv`), AISHELL-4's two *small*-room sessions score
+   1.0 pp and 2.6 pp -- comfortably inside §29.3's target -- while medium and large rooms give 4.8,
+   8.8, 7.3 and 4.9 pp. That is a bigger spread than any clustering change this project has ever
+   produced, and it is a *distance-to-microphone* effect. It suggests product guidance ("put the
+   phone in the middle of the table") and possibly a W1.4-style input-path fix, not another
+   clustering knob.
+
+3. **Overlap barely moves the product metric, though it does move DER.** Across LibriCSS's
+   0 %, 10 %, 20 %, 30 % and 40 % overlap conditions, share error stays between 1.9 and 3.5 pp
+   while DER climbs 0.144 -> 0.294. §29.4 W1.2's motivation for a segmentation model was largely
+   "overlapped speech is frequent with five people and currently attributed to one speaker or
+   dropped" -- on this evidence that costs turn accuracy, which the app does not display, far more
+   than share accuracy, which it does. That is the same pattern §29.7 found for pyannote
+   segmentation, now from a second, independent direction.
+
+4. **Periodic global re-clustering (§29.4 W2's second half) earns its place, and earns it most
+   exactly where it matters.** On LibriCSS's eight speakers with the stepper left at 3, it takes
+   share error from 12.1 pp to 7.5 pp and worst-speaker error from 33.1 pp to 16.1 pp. On the
+   smaller-group corpora the gap is real but modest (AMI 8.3 -> 8.0, AISHELL-4 6.6 -> 6.8, i.e.
+   noise). The more people there are relative to the user's estimate, the more it matters.
+
+5. **The count the user gives is still the largest user-facing lever**, and it grows with group
+   size: 4.9 -> 6.8 pp on AISHELL-4, 2.6 -> 7.5 pp on LibriCSS's eight speakers. §29.6(e) -- whether
+   the count stays a required input -- should be decided with these numbers in hand.
+
+One outlier worth not burying: ICSI's `Bns002` scores 11.5 pp mean / 31.4 pp worst while the other
+five ICSI meetings score 0.8-2.8 pp. It is also by far the longest session in the whole set at
+102 minutes. Long-session degradation is a plausible cause and would matter for a 45-minute field
+run (§29.4 W4), but one session is a hypothesis, not a finding -- do not act on it without
+checking whether error grows with elapsed time within that session first.
+
+### 30.6 §29.4 W1.1's gate, re-tested on real table-mic audio: the answer holds
+
+§29.7 resolved the pyannote-segmentation gate as "not yet" and named the two things that could
+change the call, both cheaper than the Android port. The first was "W0.3's real far-field
+recordings, since AMI's array mic is a ceiling array and may simply be the wrong proxy". That
+evidence now exists, and the same offline pipeline (sherpa-onnx `OfflineSpeakerDiarization`,
+pyannote segmentation-3.0, the app's own TitaNet embeddings, true speaker count) was run over both
+far-field corpora -- `research/results/external_corpora_ceiling.md`:
+
+| corpus | policy | share mean | share worst | DER |
+|---|---|---|---|---|
+| AISHELL-4 (real table array, 5-7 speakers) | shipped, told the true count | **4.9 pp** | **10.9 pp** | 0.367 |
+| | pyannote segmentation, offline | 7.3 pp | 17.9 pp | **0.263** |
+| LibriCSS (replay in a real room, 8 speakers) | shipped, told the true count | **2.6 pp** | **8.6 pp** | **0.222** |
+| | pyannote segmentation, offline | 5.2 pp | 10.6 pp | 0.273 |
+
+**The pattern §29.7 found on AMI repeats on both**: better segmentation buys a large DER
+improvement on AISHELL-4 (0.367 -> 0.263, a third again) and nothing at all on LibriCSS, while
+being *worse on per-speaker share*, the only number the product displays, on both -- 7.3 vs 4.9 pp
+and 5.2 vs 2.6 pp. This is now three corpora and two microphone geometries saying the same thing,
+including exactly the "phone on a table" geometry whose absence was the stated reason to leave the
+gate ajar.
+
+**W1.1's gate is therefore closed, not merely deferred**: do not port pyannote segmentation to
+Android for the sake of the share metric. What remains open from §29.7's list is W1.4 (the
+audio-source comparison), which §30.5's room-size finding makes considerably more interesting than
+it was -- and which is half a session of work rather than a model port.
+
+Two honest limits on that conclusion. The offline pipeline sees the whole recording with future
+context, so it is a *ceiling* for segmentation quality but not a like-for-like design; and both
+runs give it the true speaker count, as the shipped comparison row also gets. Neither limit
+favours the shipped pipeline, which is what makes the result usable.
+
+### 30.7 Considered and not pulled, with the reasons
+
+- **VoxConverse** (dev, 1.85 GB, CC BY 4.0) -- broadcast/YouTube conversation with highly variable
+  speaker counts. Usable and cheap now that `dataset_fetch.py` exists (~20 lines), and the natural
+  next addition if "unknown number of people" ever becomes a scenario. Its acoustics are not the
+  product's, which is why it lost to the three above.
+- **DiPCo** (CC BY / CDLA-permissive, on Hugging Face) -- real dinner-party far-field arrays *plus*
+  a close-talk channel per participant. Genuinely good acoustics for this product, but only four
+  speakers, which is the axis AMI already covers.
+- **MSDWild** (CC BY 4.0) -- in-the-wild multi-speaker video audio, 2-10 speakers. Clips are short
+  (tens of seconds), so it cannot exercise a ten-minute share estimate, which is the product's
+  actual unit.
+- **CHiME-6** -- four speakers, and hundreds of gigabytes.
+- **ICSI's tabletop PZM channels** -- would give a *real far-field* condition on the same 5-7
+  person meetings, which is tempting. They are `.sph` files with `embedded-shorten-v2.00` payloads,
+  which no pure-Python decoder in this environment reads; decoding needs `ffmpeg`, which would end
+  the "python alone" property of the fetch path. Recorded in `data/icsi/PROVENANCE.md` as the
+  price, should it ever be worth paying.

@@ -1,0 +1,115 @@
+corpus,session,condition,true_speakers,duration_min,policy,shown_speakers,der_collar_0.25,share_err_mean,share_err_worst,label_stability
+aishell4,L_R004S01C01,far-field 8-mic circular array on the meeting table (channel 0),7,36.6,"shipped, told the true count",7,0.5545590325044566,0.07257120042794317,0.14524076619133708,0.974
+aishell4,L_R004S01C01,far-field 8-mic circular array on the meeting table (channel 0),7,36.6,"shipped, left at the app default of 3",2,0.6508903665049985,0.08290481465644399,0.29016685129755404,0.982
+aishell4,L_R004S01C01,far-field 8-mic circular array on the meeting table (channel 0),7,36.6,"incremental only, default of 3",3,0.679145184373781,0.05462728654172703,0.12479326337475427,1.0
+aishell4,L_R004S03C01,far-field 8-mic circular array on the meeting table (channel 0),7,37.1,"shipped, told the true count",6,0.38184787973578543,0.0489892650774612,0.11620813271907368,0.981
+aishell4,L_R004S03C01,far-field 8-mic circular array on the meeting table (channel 0),7,37.1,"shipped, left at the app default of 3",4,0.367112555228301,0.05302173609515611,0.12808541796835135,0.994
+aishell4,L_R004S03C01,far-field 8-mic circular array on the meeting table (channel 0),7,37.1,"incremental only, default of 3",4,0.4787086027514966,0.0825379929677721,0.24458747760820135,1.0
+aishell4,M_R003S02C01,far-field 8-mic circular array on the meeting table (channel 0),6,38.7,"shipped, told the true count",6,0.6583388762372111,0.08844085308304638,0.21872258769470673,0.971
+aishell4,M_R003S02C01,far-field 8-mic circular array on the meeting table (channel 0),6,38.7,"shipped, left at the app default of 3",2,0.7698895445515296,0.150453740153349,0.451361220460047,0.974
+aishell4,M_R003S02C01,far-field 8-mic circular array on the meeting table (channel 0),6,38.7,"incremental only, default of 3",4,0.6938636136674677,0.09718472530651613,0.26633756961479127,1.0
+aishell4,M_R003S04C01,far-field 8-mic circular array on the meeting table (channel 0),6,37.6,"shipped, told the true count",6,0.3854106030845899,0.048125571975098085,0.10124398010599112,0.974
+aishell4,M_R003S04C01,far-field 8-mic circular array on the meeting table (channel 0),6,37.6,"shipped, left at the app default of 3",3,0.4596825305272711,0.08684357785890967,0.14244003263343705,0.998
+aishell4,M_R003S04C01,far-field 8-mic circular array on the meeting table (channel 0),6,37.6,"incremental only, default of 3",4,0.4603013356437775,0.084905756833685,0.24325900767770756,1.0
+aishell4,S_R003S01C01,far-field 8-mic circular array on the meeting table (channel 0),5,37.0,"shipped, told the true count",5,0.0813632775648079,0.010249964499491653,0.02562491124872912,0.991
+aishell4,S_R003S01C01,far-field 8-mic circular array on the meeting table (channel 0),5,37.0,"shipped, left at the app default of 3",5,0.0813632775648079,0.010249964499491653,0.02562491124872912,0.985
+aishell4,S_R003S01C01,far-field 8-mic circular array on the meeting table (channel 0),5,37.0,"incremental only, default of 3",4,0.16602557449284525,0.039539106533666386,0.08660074848826915,1.0
+aishell4,S_R004S02C01,far-field 8-mic circular array on the meeting table (channel 0),5,38.7,"shipped, told the true count",5,0.139030761859197,0.026166498780280288,0.04823708573235211,0.986
+aishell4,S_R004S02C01,far-field 8-mic circular array on the meeting table (channel 0),5,38.7,"shipped, left at the app default of 3",6,0.16288041256079872,0.023758665882141,0.05885230022323354,0.994
+aishell4,S_R004S02C01,far-field 8-mic circular array on the meeting table (channel 0),5,38.7,"incremental only, default of 3",5,0.2020847274946315,0.04000304344588802,0.061966903056403344,1.0
+ami,ES2002a.Array1-01,"far-field ceiling-mounted array, one channel",4,21.2,"shipped, told the true count",4,0.4933542722012148,0.03534844676329188,0.06614595128130685,0.976
+ami,ES2002a.Array1-01,"far-field ceiling-mounted array, one channel",4,21.2,"shipped, left at the app default of 3",3,0.4800625412298219,0.0405743919282562,0.08114878385651243,0.982
+ami,ES2002a.Array1-01,"far-field ceiling-mounted array, one channel",4,21.2,"incremental only, default of 3",4,0.5094743247313861,0.04865867491869228,0.061956220746082015,1.0
+ami,ES2002a.Mix-Headset,close-talk headset mixdown,4,21.2,"shipped, told the true count",3,0.33102845102737677,0.05302363022461359,0.10604726044922717,0.99
+ami,ES2002a.Mix-Headset,close-talk headset mixdown,4,21.2,"shipped, left at the app default of 3",2,0.3273096796513557,0.06952594609951311,0.11771140114011969,0.995
+ami,ES2002a.Mix-Headset,close-talk headset mixdown,4,21.2,"incremental only, default of 3",4,0.31943063275492917,0.02557497696603732,0.048355276322448175,1.0
+ami,ES2003a.Array1-01,"far-field ceiling-mounted array, one channel",4,19.0,"shipped, told the true count",4,0.48214100959459183,0.06075620023047619,0.11145805747117249,0.985
+ami,ES2003a.Array1-01,"far-field ceiling-mounted array, one channel",4,19.0,"shipped, left at the app default of 3",3,0.4210970138025847,0.07952335773243815,0.15592772694021922,0.985
+ami,ES2003a.Array1-01,"far-field ceiling-mounted array, one channel",4,19.0,"incremental only, default of 3",4,0.5578229904489861,0.12289412579937263,0.19568902526793358,1.0
+ami,ES2003a.Mix-Headset,close-talk headset mixdown,4,19.0,"shipped, told the true count",5,0.21203388862181238,0.024412303523869614,0.09764921409547855,0.985
+ami,ES2003a.Mix-Headset,close-talk headset mixdown,4,19.0,"shipped, left at the app default of 3",4,0.19997875732141437,0.027023359475672477,0.04970320298830083,0.987
+ami,ES2003a.Mix-Headset,close-talk headset mixdown,4,19.0,"incremental only, default of 3",4,0.28372366893174517,0.008537968705623681,0.010516280536566433,1.0
+ami,ES2004a.Array1-01,"far-field ceiling-mounted array, one channel",4,17.5,"shipped, told the true count",5,0.4258746861651985,0.040457502516335064,0.11251598016900004,0.978
+ami,ES2004a.Array1-01,"far-field ceiling-mounted array, one channel",4,17.5,"shipped, left at the app default of 3",2,0.5510584765428616,0.2034539021220486,0.29289243781914653,0.987
+ami,ES2004a.Array1-01,"far-field ceiling-mounted array, one channel",4,17.5,"incremental only, default of 3",3,0.5539949569946135,0.1831653820364918,0.28854946620134114,1.0
+ami,ES2004a.Mix-Headset,close-talk headset mixdown,4,17.5,"shipped, told the true count",4,0.25405874186180727,0.024070171448359177,0.0481403428967184,0.983
+ami,ES2004a.Mix-Headset,close-talk headset mixdown,4,17.5,"shipped, left at the app default of 3",4,0.25405874186180727,0.024070171448359177,0.0481403428967184,0.988
+ami,ES2004a.Mix-Headset,close-talk headset mixdown,4,17.5,"incremental only, default of 3",4,0.3397197891373942,0.060341281531874916,0.1206825630637498,1.0
+ami,IS1000a.Array1-01,"far-field ceiling-mounted array, one channel",4,26.4,"shipped, told the true count",4,0.3551663907865361,0.01616540621066353,0.027766585803786437,0.978
+ami,IS1000a.Array1-01,"far-field ceiling-mounted array, one channel",4,26.4,"shipped, left at the app default of 3",3,0.40320139434066665,0.07654292779950778,0.14231941634948028,0.983
+ami,IS1000a.Array1-01,"far-field ceiling-mounted array, one channel",4,26.4,"incremental only, default of 3",3,0.4178822990745443,0.0745957394822575,0.13209490328475632,1.0
+ami,IS1000a.Mix-Headset,close-talk headset mixdown,4,26.4,"shipped, told the true count",5,0.2803969179810017,0.03243526030564407,0.045394358849728866,0.988
+ami,IS1000a.Mix-Headset,close-talk headset mixdown,4,26.4,"shipped, left at the app default of 3",4,0.2743466132837633,0.02335159614657708,0.04670319229315412,0.988
+ami,IS1000a.Mix-Headset,close-talk headset mixdown,4,26.4,"incremental only, default of 3",4,0.3490227309305846,0.07298768184919568,0.10814758349757815,1.0
+ami,IS1001a.Array1-01,"far-field ceiling-mounted array, one channel",4,15.2,"shipped, told the true count",3,0.4365052285650186,0.096622839662233,0.193245679324466,0.991
+ami,IS1001a.Array1-01,"far-field ceiling-mounted array, one channel",4,15.2,"shipped, left at the app default of 3",3,0.4365052285650186,0.096622839662233,0.193245679324466,0.982
+ami,IS1001a.Array1-01,"far-field ceiling-mounted array, one channel",4,15.2,"incremental only, default of 3",3,0.386129412286545,0.1289003292593499,0.2578006585186998,1.0
+ami,IS1001a.Mix-Headset,close-talk headset mixdown,4,15.2,"shipped, told the true count",3,0.3259737584881082,0.05962649939000992,0.08642213934873567,0.987
+ami,IS1001a.Mix-Headset,close-talk headset mixdown,4,15.2,"shipped, left at the app default of 3",3,0.3259737584881082,0.05962649939000992,0.08642213934873567,0.995
+ami,IS1001a.Mix-Headset,close-talk headset mixdown,4,15.2,"incremental only, default of 3",3,0.30622638403083713,0.0693059065368139,0.1386118130736278,1.0
+ami,IS1003a.Array1-01,"far-field ceiling-mounted array, one channel",4,15.2,"shipped, told the true count",3,0.5386511817236823,0.0876265864985725,0.14216961446540033,0.99
+ami,IS1003a.Array1-01,"far-field ceiling-mounted array, one channel",4,15.2,"shipped, left at the app default of 3",2,0.5203040688213766,0.16092294145337532,0.3218458829067506,0.991
+ami,IS1003a.Array1-01,"far-field ceiling-mounted array, one channel",4,15.2,"incremental only, default of 3",3,0.5149710600667675,0.12110459170006523,0.2024450256046475,1.0
+ami,IS1003a.Mix-Headset,close-talk headset mixdown,4,15.2,"shipped, told the true count",4,0.4212063323190985,0.05504727342282979,0.11009454684565957,0.99
+ami,IS1003a.Mix-Headset,close-talk headset mixdown,4,15.2,"shipped, left at the app default of 3",2,0.4901733687268319,0.1575040351755997,0.3105983940855856,0.985
+ami,IS1003a.Mix-Headset,close-talk headset mixdown,4,15.2,"incremental only, default of 3",4,0.4845075165123332,0.14147586717101257,0.25135910823289437,1.0
+ami,TS3003a.Array1-01,"far-field ceiling-mounted array, one channel",4,25.1,"shipped, told the true count",3,0.6553177237485727,0.07291373528129994,0.106533296598601,0.952
+ami,TS3003a.Array1-01,"far-field ceiling-mounted array, one channel",4,25.1,"shipped, left at the app default of 3",2,0.591504243307041,0.05496314881605768,0.07861452876078687,0.994
+ami,TS3003a.Array1-01,"far-field ceiling-mounted array, one channel",4,25.1,"incremental only, default of 3",4,0.7678577781910029,0.13915193800564038,0.27830387601128076,1.0
+ami,TS3003a.Mix-Headset,close-talk headset mixdown,4,25.1,"shipped, told the true count",3,0.30146044778521386,0.03760788755836568,0.06250452468776588,0.953
+ami,TS3003a.Mix-Headset,close-talk headset mixdown,4,25.1,"shipped, left at the app default of 3",2,0.3006815904564057,0.0549631488160577,0.08800406791092608,0.996
+ami,TS3003a.Mix-Headset,close-talk headset mixdown,4,25.1,"incremental only, default of 3",3,0.293469549071895,0.051697514523042734,0.07169431287362371,1.0
+ami,TS3004a.Array1-01,"far-field ceiling-mounted array, one channel",4,22.4,"shipped, told the true count",3,0.5067646937134078,0.08840016334347703,0.15282904071248363,0.976
+ami,TS3004a.Array1-01,"far-field ceiling-mounted array, one channel",4,22.4,"shipped, left at the app default of 3",3,0.5067646937134078,0.08840016334347703,0.15282904071248363,0.988
+ami,TS3004a.Array1-01,"far-field ceiling-mounted array, one channel",4,22.4,"incremental only, default of 3",4,0.545836356965448,0.06074888366140596,0.1214977673228119,1.0
+ami,TS3004a.Mix-Headset,close-talk headset mixdown,4,22.4,"shipped, told the true count",4,0.405447205078831,0.04757330332093185,0.06239825131898802,0.994
+ami,TS3004a.Mix-Headset,close-talk headset mixdown,4,22.4,"shipped, left at the app default of 3",3,0.5024789158095543,0.08004212408356286,0.15889978487570694,0.996
+ami,TS3004a.Mix-Headset,close-talk headset mixdown,4,22.4,"incremental only, default of 3",4,0.4205662151290191,0.026573926255087324,0.05314785251017465,1.0
+ami,TS3005a.Array1-01,"far-field ceiling-mounted array, one channel",4,22.0,"shipped, told the true count",4,0.3403335101565144,0.049801028041826255,0.09960205608365252,0.974
+ami,TS3005a.Array1-01,"far-field ceiling-mounted array, one channel",4,22.0,"shipped, left at the app default of 3",3,0.37561531279939375,0.10867767959918934,0.1668492926649767,0.978
+ami,TS3005a.Array1-01,"far-field ceiling-mounted array, one channel",4,22.0,"incremental only, default of 3",4,0.42467631217104634,0.08313406503218558,0.15612557029596208,1.0
+ami,TS3005a.Mix-Headset,close-talk headset mixdown,4,22.0,"shipped, told the true count",5,0.2661529622518167,0.05893951813045062,0.10662261753494282,0.979
+ami,TS3005a.Mix-Headset,close-talk headset mixdown,4,22.0,"shipped, left at the app default of 3",4,0.2342968514650499,0.038553912679170056,0.0771078253583401,0.985
+ami,TS3005a.Mix-Headset,close-talk headset mixdown,4,22.0,"incremental only, default of 3",4,0.3612883264118249,0.08207659621302638,0.1463968933182174,1.0
+icsi,Bed003,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",5,74.1,"shipped, told the true count",6,0.40446356959162755,0.02742811621581497,0.0795441004742499,0.995
+icsi,Bed003,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",5,74.1,"shipped, left at the app default of 3",4,0.39570220985036936,0.020939450830524894,0.028563365375632144,0.991
+icsi,Bed003,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",5,74.1,"incremental only, default of 3",4,0.6203145682617935,0.09346804183392507,0.23367010458481274,1.0
+icsi,Bmr009,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",5,50.0,"shipped, told the true count",5,0.166017689040142,0.02773679944464507,0.046173147044462265,0.997
+icsi,Bmr009,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",5,50.0,"shipped, left at the app default of 3",5,0.166017689040142,0.02773679944464507,0.046173147044462265,0.995
+icsi,Bmr009,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",5,50.0,"incremental only, default of 3",4,0.38059532919081684,0.12378034035284143,0.1727578548698807,1.0
+icsi,Bmr013,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",7,48.5,"shipped, told the true count",6,0.15577590439248665,0.011388118822065479,0.02974465643379716,0.988
+icsi,Bmr013,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",7,48.5,"shipped, left at the app default of 3",5,0.19534906905215046,0.03072241341483412,0.07588340938623298,0.994
+icsi,Bmr013,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",7,48.5,"incremental only, default of 3",5,0.3247530734299726,0.05738429625661894,0.16294788397934332,1.0
+icsi,Bns002,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",6,102.6,"shipped, told the true count",5,0.45775925561197167,0.11499411194672422,0.31373330275308775,0.949
+icsi,Bns002,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",6,102.6,"shipped, left at the app default of 3",2,0.15611182262298853,0.026654518336973698,0.06475657204460017,1.0
+icsi,Bns002,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",6,102.6,"incremental only, default of 3",4,0.158319953223117,0.015790839598890407,0.034431369331603866,1.0
+icsi,Bro010,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",6,48.4,"shipped, told the true count",6,0.1510735294238866,0.008346599676045325,0.01919903096937911,0.981
+icsi,Bro010,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",6,48.4,"shipped, left at the app default of 3",3,0.3000606294916031,0.06224160490665606,0.11848509693428672,0.992
+icsi,Bro010,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",6,48.4,"incremental only, default of 3",5,0.33660719085522556,0.054852936860406654,0.10742605649974211,1.0
+icsi,Btr001,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",7,66.3,"shipped, told the true count",6,0.3013986233471082,0.023935963061752236,0.047725840494745264,0.99
+icsi,Btr001,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",7,66.3,"shipped, left at the app default of 3",3,0.4390099162865619,0.10229653952073327,0.25671244977527974,0.985
+icsi,Btr001,"close-talk headset mixdown (ICSI 'Headset mix'), analogous to AMI Mix-Headset",7,66.3,"incremental only, default of 3",5,0.3384224570969521,0.04987647668066207,0.08638442031679375,1.0
+libricss,0L_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.27265875977613074,0.018794214944539128,0.045811895693613436,0.98
+libricss,0L_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",6,0.26992446607470055,0.03482072709503438,0.05887040631428536,0.976
+libricss,0L_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",3,0.7626674004138797,0.1491316115935491,0.5443408946082046,1.0
+libricss,0S_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"shipped, told the true count",7,0.14380001914384508,0.02985471352727246,0.09977725255479417,0.967
+libricss,0S_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"shipped, left at the app default of 3",4,0.3592057938974981,0.082195507643128,0.16258582484461884,0.986
+libricss,0S_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"incremental only, default of 3",4,0.39570442487524843,0.08371034689192378,0.16390035598325883,1.0
+libricss,0S_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.2,"shipped, told the true count",8,0.16352884765431697,0.02629571962524712,0.07995812956096404,0.977
+libricss,0S_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.2,"shipped, left at the app default of 3",5,0.279598815595397,0.066528475282883,0.1530306275997887,0.971
+libricss,0S_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.2,"incremental only, default of 3",4,0.38320505108738057,0.09518497978903037,0.29239284471946225,1.0
+libricss,OV10_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.24772883646744429,0.035045706751224454,0.1270620980438962,0.953
+libricss,OV10_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",4,0.48636651440061446,0.10708641099248459,0.22982535738230622,0.98
+libricss,OV10_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",3,0.5795777252439177,0.14084120891526627,0.42587775387400273,1.0
+libricss,OV20_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.20461123104167722,0.0203773349741073,0.0669114400260612,0.966
+libricss,OV20_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",6,0.24663838757143441,0.04348331429093623,0.09490001721751617,0.966
+libricss,OV20_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",4,0.5459511144978694,0.1180989223429109,0.27297847614957554,1.0
+libricss,OV20_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"shipped, told the true count",7,0.19626194027796776,0.03282467429473777,0.13091586160584834,0.966
+libricss,OV20_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"shipped, left at the app default of 3",3,0.4491502186926224,0.11131205836118614,0.31771892769384,0.95
+libricss,OV20_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"incremental only, default of 3",4,0.5854403560303701,0.1304738559606154,0.4749576929167792,1.0
+libricss,OV30_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.2509347772695184,0.021364712584301733,0.08545885033720695,0.956
+libricss,OV30_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",4,0.3779014258624355,0.07642765135251181,0.13070546579858142,0.97
+libricss,OV30_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",4,0.5609715559355068,0.13256077783568102,0.25763655400351804,1.0
+libricss,OV40_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.29427096105430955,0.023802403006668943,0.053354475164054976,0.968
+libricss,OV40_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",4,0.43789179363464886,0.08157381240748217,0.1431570448122729,0.988
+libricss,OV40_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",4,0.5644707406401652,0.11675348830035762,0.21377469117926462,1.0

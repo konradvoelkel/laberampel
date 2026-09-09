@@ -10,6 +10,20 @@ data/**/audio/
 data/**/annotations/*.zip
 data/**/annotations/extracted/
 
+# Corpora fetched by scripts/fetch_{aishell4,icsi,libricss}.py (DEVELOPMENT_PLAN.md §30) keep
+# their bulk under data/<corpus>/{raw,audio}, which on the owner's machine are *symlinks* to a
+# second disk -- so these patterns have to match symlinks too, hence no trailing slash. The
+# derived rttm/ labels and index.json are regenerable from raw/, and AISHELL-4's licence is
+# share-alike, so neither is committed either; PROVENANCE.md + SHA256SUMS.txt are, as for AMI.
+data/**/raw
+data/**/audio
+data/**/rttm/
+data/*/index.json
+
+# Embedding caches for those corpora (scripts/evaluate_external_corpora.py), same reasoning as
+# the AMI/composed caches below.
+data/cache/external_embeddings/
+
 # Same reasoning for larger model files -- silero_vad.onnx (1.8MB) is small enough to just
 # commit, but nemo_en_titanet_small.onnx (~40MB) isn't; PROVENANCE_titanet.md + checksum +
 # scripts/fetch_titanet_model.sh are tracked instead.

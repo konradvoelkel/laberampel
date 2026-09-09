@@ -90,9 +90,14 @@ PYTHONPATH=src .venv/bin/python -m pytest tests/ -v
 - [x] Labeled multi-speaker test data — AMI Corpus, 9 meetings x 2 mic conditions (CC BY 4.0,
       674MB, not committed to git): the original 3-meeting pilot (`scripts/fetch_ami_pilot.sh`)
       plus 6 more via `scripts/fetch_ami_extended.sh` (2026-09-05). See `data/ami/PROVENANCE.md`
-      for exact sourcing/checksums. VoxConverse and
-      CHiME-6 were considered too (licensing checked, both usable) but not pulled yet; self-
-      recorded pilot sessions still need this project's own consent process, separate from AMI's.
+      for exact sourcing/checksums. Self-recorded pilot sessions still need this project's own
+      consent process, separate from AMI's.
+- [x] **Three further corpora, chosen to break AMI's two structural limits** — always four
+      speakers, and a *ceiling* array standing in for a phone on a table (2026-09-09, see
+      "Corpora beyond AMI" below and `DEVELOPMENT_PLAN.md` §30): ICSI (real 5–7 person meetings),
+      AISHELL-4 (real far-field table array, 5–7 speakers) and LibriCSS (loudspeaker replay into a
+      real room, exact labels). All three are fetched by Python-only scripts, converted to one
+      uniform index, and scored by one script with the AMI baseline alongside them.
 - [x] AMI's NXT-XML segment annotations converted to RTTM (`results/rttm/`) and a frame-level
       speech/silence reference array, via `src/laberampel_research/ami_labels.py`.
 - [x] First VAD evaluation run against the AMI pilot: `src/laberampel_research/evaluate_vad.py`,
@@ -337,3 +342,64 @@ TitaNet embedding model the app already ships -- as an upper bound on what bette
 could buy. Offline and whole-recording, so it is a ceiling, not a shippable design. Model
 provenance: `models/PROVENANCE_pyannote_segmentation.md`, fetched by
 `scripts/fetch_pyannote_segmentation.sh`.
+
+## Corpora beyond AMI, and a Python-only way to fetch them (2026-09-09)
+
+`DEVELOPMENT_PLAN.md` §30. AMI carried every number this project ever published, and it has two
+structural limits no amount of extra AMI meetings can fix: **every scenario meeting has exactly
+four participants**, and its far-field condition is a *ceiling-mounted* array in a purpose-built
+instrumented room, which §29.7 already suspected might be the wrong proxy for a phone lying on a
+table. Three corpora were added to break both limits, each covering a different axis:
+
+| corpus | what it adds | condition | speakers | pulled |
+|---|---|---|---|---|
+| **ICSI** | real conversation at the target group size | close-talk headset mixdown | 5–7 | 6 meetings, 6.5 h |
+| **AISHELL-4** | a real microphone array *on a meeting table* | far-field, 3 room sizes | 5–7 | 6 sessions, 3.8 h |
+| **LibriCSS** | §29.4 W0.3's replay experiment, already done | far-field, loudspeaker replay in a real room | 8 | 8 sessions, 1.3 h |
+
+Each has a `data/<corpus>/PROVENANCE.md` recording source, licence (CC BY 4.0 for ICSI and
+LibriCSS's LibriSpeech lineage, CC BY-SA 4.0 for AISHELL-4), what was pulled and why, and — the
+part worth reading before quoting any number — the caveats. In short: ICSI is *clean*, so an ICSI
+number says nothing about far-field; AISHELL-4 is *Mandarin*, and TitaNet-small is an English
+model; LibriCSS is *replayed read speech*, an acoustic test rather than a behavioural one.
+
+### Fetching, with Python and nothing else
+
+`src/laberampel_research/dataset_fetch.py` is standard library only — no `requests`, no
+`huggingface_hub`, no `curl` subprocess — so every corpus is obtainable on a machine that has this
+repo and a network connection:
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/fetch_icsi.py       # ~750 MB
+PYTHONPATH=src .venv/bin/python scripts/fetch_aishell4.py   # ~1.5 GB
+PYTHONPATH=src .venv/bin/python scripts/fetch_libricss.py   # ~470 MB transferred out of a 6 GB archive
+PYTHONPATH=src .venv/bin/python scripts/index_ami.py        # no download; describes AMI the same way
+```
+
+Downloads resume, are checksummed into `SHA256SUMS.txt`, and **fail loudly on a short read** —
+that last one is not decoration: the first version of `download()` renamed a truncated file into
+place without complaint, which `tests/test_dataset_fetch.py` caught by cutting a response off
+mid-transfer. A truncated WAV does not crash anything; it just quietly scores as a worse pipeline.
+
+`HttpFile`/`open_remote_zip` make a remote zip seekable over HTTP range requests, so
+`fetch_libricss.py` pulls 8 sessions out of a 6 GB archive by transferring the members it wants
+plus bounded read-ahead. The test asserts on bytes actually served, not just on correctness.
+
+### One index, one scorer
+
+Each fetcher writes `data/<corpus>/index.json` (session, wav, rttm, speaker count, duration,
+**condition**), with audio normalised to the app's own format — mono, 16 kHz, 16-bit — and ground
+truth normalised to RTTM from whatever the corpus shipped (AISHELL-4 already RTTM, ICSI's NXT XML
+via `icsi_labels.py`, LibriCSS's TSV via the fetcher). `corpus_index.py` reads that, so
+`scripts/evaluate_external_corpora.py` scores AMI, ICSI, AISHELL-4 and LibriCSS identically —
+the app's 2 s display filter, then identity-matched per-speaker share error, plus DER. Adding a
+fifth corpus (VoxConverse and DiPCo were checked and are usable) costs a fetcher and nothing else.
+
+Multi-channel corpora keep **one channel**, never a mix: a phone has one microphone, and averaging
+an array is a crude beamformer that would flatter exactly the condition this data exists to
+measure honestly.
+
+Results: `results/external_corpora.md` (all four corpora, the shipped policies) and
+`results/external_corpora_ceiling.md` (the offline pyannote-segmentation ceiling on the two
+far-field corpora — run separately because it costs roughly twenty times as much compute as
+everything else in the sweep, and see `DEVELOPMENT_PLAN.md` §30.6 for what it settled).

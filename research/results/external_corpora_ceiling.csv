@@ -1,0 +1,57 @@
+corpus,session,condition,true_speakers,duration_min,policy,shown_speakers,der_collar_0.25,share_err_mean,share_err_worst,label_stability
+aishell4,L_R004S01C01,far-field 8-mic circular array on the meeting table (channel 0),7,36.6,"shipped, told the true count",7,0.5545590325044566,0.07257120042794317,0.14524076619133708,0.974
+aishell4,L_R004S01C01,far-field 8-mic circular array on the meeting table (channel 0),7,36.6,"shipped, left at the app default of 3",2,0.6508903665049985,0.08290481465644399,0.29016685129755404,0.982
+aishell4,L_R004S01C01,far-field 8-mic circular array on the meeting table (channel 0),7,36.6,"incremental only, default of 3",3,0.679145184373781,0.05462728654172703,0.12479326337475427,1.0
+aishell4,L_R004S01C01,far-field 8-mic circular array on the meeting table (channel 0),7,36.6,"pyannote segmentation, offline (ceiling)",6,0.18094326063774244,0.04395921616271155,0.1161628239883731,1.0
+aishell4,L_R004S03C01,far-field 8-mic circular array on the meeting table (channel 0),7,37.1,"shipped, told the true count",6,0.38184787973578543,0.0489892650774612,0.11620813271907368,0.981
+aishell4,L_R004S03C01,far-field 8-mic circular array on the meeting table (channel 0),7,37.1,"shipped, left at the app default of 3",4,0.367112555228301,0.05302173609515611,0.12808541796835135,0.994
+aishell4,L_R004S03C01,far-field 8-mic circular array on the meeting table (channel 0),7,37.1,"incremental only, default of 3",4,0.4787086027514966,0.0825379929677721,0.24458747760820135,1.0
+aishell4,L_R004S03C01,far-field 8-mic circular array on the meeting table (channel 0),7,37.1,"pyannote segmentation, offline (ceiling)",7,0.13851687614417388,0.02287587733725511,0.0575082542762784,1.0
+aishell4,M_R003S02C01,far-field 8-mic circular array on the meeting table (channel 0),6,38.7,"shipped, told the true count",6,0.6583388762372111,0.08844085308304638,0.21872258769470673,0.971
+aishell4,M_R003S02C01,far-field 8-mic circular array on the meeting table (channel 0),6,38.7,"shipped, left at the app default of 3",2,0.7698895445515296,0.150453740153349,0.451361220460047,0.974
+aishell4,M_R003S02C01,far-field 8-mic circular array on the meeting table (channel 0),6,38.7,"incremental only, default of 3",4,0.6938636136674677,0.09718472530651613,0.26633756961479127,1.0
+aishell4,M_R003S02C01,far-field 8-mic circular array on the meeting table (channel 0),6,38.7,"pyannote segmentation, offline (ceiling)",6,0.28593408645645085,0.07357872170512186,0.19503754952347033,1.0
+aishell4,M_R003S04C01,far-field 8-mic circular array on the meeting table (channel 0),6,37.6,"shipped, told the true count",6,0.3854106030845899,0.048125571975098085,0.10124398010599112,0.974
+aishell4,M_R003S04C01,far-field 8-mic circular array on the meeting table (channel 0),6,37.6,"shipped, left at the app default of 3",3,0.4596825305272711,0.08684357785890967,0.14244003263343705,0.998
+aishell4,M_R003S04C01,far-field 8-mic circular array on the meeting table (channel 0),6,37.6,"incremental only, default of 3",4,0.4603013356437775,0.084905756833685,0.24325900767770756,1.0
+aishell4,M_R003S04C01,far-field 8-mic circular array on the meeting table (channel 0),6,37.6,"pyannote segmentation, offline (ceiling)",6,0.4719523351189108,0.11565115574758557,0.2845433211180364,1.0
+aishell4,S_R003S01C01,far-field 8-mic circular array on the meeting table (channel 0),5,37.0,"shipped, told the true count",5,0.0813632775648079,0.010249964499491653,0.02562491124872912,0.991
+aishell4,S_R003S01C01,far-field 8-mic circular array on the meeting table (channel 0),5,37.0,"shipped, left at the app default of 3",5,0.0813632775648079,0.010249964499491653,0.02562491124872912,0.985
+aishell4,S_R003S01C01,far-field 8-mic circular array on the meeting table (channel 0),5,37.0,"incremental only, default of 3",4,0.16602557449284525,0.039539106533666386,0.08660074848826915,1.0
+aishell4,S_R003S01C01,far-field 8-mic circular array on the meeting table (channel 0),5,37.0,"pyannote segmentation, offline (ceiling)",4,0.13531164352518632,0.051764511677612056,0.12469964449149168,1.0
+aishell4,S_R004S02C01,far-field 8-mic circular array on the meeting table (channel 0),5,38.7,"shipped, told the true count",5,0.139030761859197,0.026166498780280288,0.04823708573235211,0.986
+aishell4,S_R004S02C01,far-field 8-mic circular array on the meeting table (channel 0),5,38.7,"shipped, left at the app default of 3",6,0.16288041256079872,0.023758665882141,0.05885230022323354,0.994
+aishell4,S_R004S02C01,far-field 8-mic circular array on the meeting table (channel 0),5,38.7,"incremental only, default of 3",5,0.2020847274946315,0.04000304344588802,0.061966903056403344,1.0
+aishell4,S_R004S02C01,far-field 8-mic circular array on the meeting table (channel 0),5,38.7,"pyannote segmentation, offline (ceiling)",4,0.36651246864862386,0.13018539914883842,0.2983122912770183,1.0
+libricss,0L_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.27265875977613074,0.018794214944539128,0.045811895693613436,0.98
+libricss,0L_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",6,0.26992446607470055,0.03482072709503438,0.05887040631428536,0.976
+libricss,0L_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",3,0.7626674004138797,0.1491316115935491,0.5443408946082046,1.0
+libricss,0L_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"pyannote segmentation, offline (ceiling)",7,0.14849227201756363,0.03108487198471285,0.06242533108159194,1.0
+libricss,0S_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"shipped, told the true count",7,0.14380001914384508,0.02985471352727246,0.09977725255479417,0.967
+libricss,0S_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"shipped, left at the app default of 3",4,0.3592057938974981,0.082195507643128,0.16258582484461884,0.986
+libricss,0S_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"incremental only, default of 3",4,0.39570442487524843,0.08371034689192378,0.16390035598325883,1.0
+libricss,0S_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"pyannote segmentation, offline (ceiling)",6,0.2618552809068811,0.05486591338425645,0.1402882440652989,1.0
+libricss,0S_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.2,"shipped, told the true count",8,0.16352884765431697,0.02629571962524712,0.07995812956096404,0.977
+libricss,0S_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.2,"shipped, left at the app default of 3",5,0.279598815595397,0.066528475282883,0.1530306275997887,0.971
+libricss,0S_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.2,"incremental only, default of 3",4,0.38320505108738057,0.09518497978903037,0.29239284471946225,1.0
+libricss,0S_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.2,"pyannote segmentation, offline (ceiling)",7,0.20742627596341148,0.043572156564299996,0.10519070641955412,1.0
+libricss,OV10_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.24772883646744429,0.035045706751224454,0.1270620980438962,0.953
+libricss,OV10_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",4,0.48636651440061446,0.10708641099248459,0.22982535738230622,0.98
+libricss,OV10_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",3,0.5795777252439177,0.14084120891526627,0.42587775387400273,1.0
+libricss,OV10_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"pyannote segmentation, offline (ceiling)",7,0.37934839021026584,0.08079559414532951,0.12179524206240538,1.0
+libricss,OV20_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.20461123104167722,0.0203773349741073,0.0669114400260612,0.966
+libricss,OV20_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",6,0.24663838757143441,0.04348331429093623,0.09490001721751617,0.966
+libricss,OV20_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",4,0.5459511144978694,0.1180989223429109,0.27297847614957554,1.0
+libricss,OV20_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"pyannote segmentation, offline (ceiling)",7,0.2612008901195325,0.03846810247948018,0.07087880909214123,1.0
+libricss,OV20_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"shipped, told the true count",7,0.19626194027796776,0.03282467429473777,0.13091586160584834,0.966
+libricss,OV20_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"shipped, left at the app default of 3",3,0.4491502186926224,0.11131205836118614,0.31771892769384,0.95
+libricss,OV20_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"incremental only, default of 3",4,0.5854403560303701,0.1304738559606154,0.4749576929167792,1.0
+libricss,OV20_session1,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.0,"pyannote segmentation, offline (ceiling)",8,0.2887422382649494,0.06272881143254128,0.1361688993668982,1.0
+libricss,OV30_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.2509347772695184,0.021364712584301733,0.08545885033720695,0.956
+libricss,OV30_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",4,0.3779014258624355,0.07642765135251181,0.13070546579858142,0.97
+libricss,OV30_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",4,0.5609715559355068,0.13256077783568102,0.25763655400351804,1.0
+libricss,OV30_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"pyannote segmentation, offline (ceiling)",8,0.40343111358404915,0.07456671288690409,0.13536333142792903,1.0
+libricss,OV40_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, told the true count",8,0.29427096105430955,0.023802403006668943,0.053354475164054976,0.968
+libricss,OV40_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"shipped, left at the app default of 3",4,0.43789179363464886,0.08157381240748217,0.1431570448122729,0.988
+libricss,OV40_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"incremental only, default of 3",4,0.5644707406401652,0.11675348830035762,0.21377469117926462,1.0
+libricss,OV40_session0,"far-field 7-mic table array in a real room, loudspeaker replay (channel 0)",8,10.1,"pyannote segmentation, offline (ceiling)",7,0.23205795832159018,0.030787607423405326,0.075080734389833,1.0

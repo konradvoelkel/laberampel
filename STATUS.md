@@ -129,7 +129,37 @@ group session; hiding the rotary knob and VAD sensitivity under "Advanced"):
 - **The speaker list no longer flickers**, plus an honest "Learning voices…" warm-up state and a
   highlight on whoever is speaking now; the screen stays on during a session.
 
-Test counts: 53 unit, 18 instrumented (all passing on the API 36 emulator), 31 research-harness.
+**2026-09-09 -- three new evaluation corpora, and the first numbers that are not AMI's**
+(`DEVELOPMENT_PLAN.md` §30). Every accuracy claim in this project's history came from AMI, which
+has four participants in every scenario meeting and a *ceiling-mounted* array standing in for a
+phone on a table -- a proxy §29.7 itself flagged as possibly wrong. Three corpora were fetched with
+Python-only scripts (`research/scripts/fetch_{icsi,aishell4,libricss}.py`), normalised into one
+index format, and scored by one script alongside a re-indexed AMI so the comparison is like for
+like: **ICSI** (6 real 5-7 person meetings, CC BY 4.0), **AISHELL-4** (6 sessions of a real 8-mic
+array *on a meeting table*, 5-7 speakers, CC BY-SA 4.0) and **LibriCSS** (8 sessions of
+loudspeaker replay into a real room, 8 speakers, exact labels -- §29.4 W0.3's experiment already
+performed by someone else). 38 sessions, 17.7 h.
+
+The headline is reassuring and specific: on a *real* table array with 5-7 people, told the count,
+the app scores **4.9 pp** mean per-speaker share error against AMI's ceiling-array **5.2 pp** with
+only four people -- so the far-field penalty earlier numbers kept measuring is not a general
+property of far-field audio. Room size, not clustering, is the strongest predictor on that set
+(1.0-2.6 pp in small rooms, 4.8-8.8 pp in medium and large ones). Overlap moves DER but barely
+moves the product metric (LibriCSS 0-40 % overlap: 1.9-3.5 pp share error, DER 0.144 -> 0.294),
+which is the second independent piece of evidence against §29.4 W1.2's premise. Periodic
+re-clustering earns its place most where the group is largest (LibriCSS at the default estimate:
+12.1 pp -> 7.5 pp). Full tables, caveats and the per-corpus provenance are in §30 --
+**the caveats matter**: ICSI is a clean close-talk mixdown, AISHELL-4 is Mandarin scored with an
+English embedding model, and LibriCSS is replayed read speech, not conversation.
+
+The fetch layer is standard library only (no `requests`, no `huggingface_hub`, no `curl`), with
+resumable checksummed downloads and a remote-zip reader that pulls 8 LibriCSS sessions out of a
+6 GB archive over HTTP range requests. Its own tests caught a real defect on the first run:
+`download()` renamed a **truncated** file into place when a connection closed early, which would
+have shown up only as slightly worse accuracy numbers, forever.
+
+Test counts: 53 unit, 18 instrumented (all passing on the API 36 emulator), **45 research-harness**
+(up from 31).
 
 ## What exists in the app
 
