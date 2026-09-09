@@ -2121,3 +2121,72 @@ VAD modes are described by room, not by aggressiveness. The knob and the sensiti
 visible, per the owner's decision in §29.6(d).
 
 Still untouched from W3's spec: optional per-speaker names typed before a session starts.
+
+### 30.9 The embedding model swapped, on the owner's go-ahead (2026-09-09)
+
+§30.8 measured 3D-Speaker's ERes2Net as better than the shipped TitaNet-small and recorded it as an
+owner decision because of the migration it forces. **The owner said do it.** What that took, in the
+order it had to happen:
+
+**§27 Phase 0's licence gate: passes.** The 3D-Speaker repository is Apache 2.0 (fetched from its
+own `LICENSE`), and the checkpoint is trained on VoxCeleb2-dev. That lineage is not new exposure:
+NVIDIA's own model card for the TitaNet family lists `VOXCELEB-1, VOXCELEB-2, FISHER, switchboard,
+librispeech_asr, SRE` as training data, so **the app has been shipping a VoxCeleb-trained model
+since Phase 2**. The swap moves the model licence from CC-BY-4.0 to Apache-2.0, both permissive and
+commercial-use-friendly with attribution, which is what §9's public-distribution goal needs.
+Attribution updated in `app/src/main/assets/open_source_notices.txt` (the in-app licences screen),
+`app/THIRD_PARTY_PROVENANCE.md`, and `app/scripts/fetch_vendored_deps.sh`.
+
+**The threshold did not change, and that was measured too.** ERes2Net's optimum was swept at
+0.25-0.50 (`results/embedding_threshold_zoom.csv`): it is markedly *less* threshold-sensitive than
+TitaNet (4.2-5.1 pp across the whole range on AISHELL-4, where TitaNet spans 4.5-6.5), and 0.40 --
+what already ships, and what the owner has been tuning by feel -- is the best compromise across
+corpora and both speaker-count hints. Changing a second constant on the same day, for a difference
+inside the noise, would have made the swap unmeasurable.
+
+**Remembered speakers are migrated, not silently broken.** `SpeakerProfile` now carries
+`embeddingModelId`, and `SpeakerProfileStore.purgeForeignModel()` (called once per launch, next to
+`sweepExpired`) deletes profiles written by any other model; profiles predating the stamp are
+attributed to TitaNet and therefore removed. `MainActivity` shows a one-time explanation of what
+happened and what it costs -- these profiles exist only because someone consented to them, so
+losing them silently would have been the worse surprise. Keeping them would have been worse still:
+cosine similarity between two models' embeddings is noise, so a remembered "Anna" would eventually
+match a stranger *under her name*. Two new instrumented tests cover both halves.
+
+**A model difference that would have been a serious production bug.** The harness's own
+`test_too_short_segment_returns_none` failed immediately on the swap: TitaNet refused a too-short
+segment via `is_ready`, while **ERes2Net returns 192 NaNs** for one. A single NaN embedding reaching
+`OnlineClusterer` is not "slightly wrong" -- every cosine comparison against it is NaN, the
+best-match search then falls to slot 0, and every later speaker in the session collapses into that
+slot. Both wrappers now reject non-finite embeddings, with a new instrumented `SpeakerEmbedderTest`
+as the on-device half of that check. `SegmentAccumulator`'s minimum length should mean it never
+happens; "should" is how silent failures ship.
+
+**And a shipped decision reversed by the swap: whole-session re-clustering is now off by default.**
+`DiarizationAccuracyTest` failed on the new model -- re-clustering scored 0.811 against the
+incremental pass's 0.915 on the same fixture -- which prompted
+`scripts/compare_reclustering_windows.py` (`results/reclustering_windows.md`), 20 sessions at four
+elapsed-time windows, scored the way the UI shows it:
+
+| corpus | speakers | window | incremental | re-clustered |
+|---|---|---|---|---|
+| AISHELL-4 (real table array) | 5-7 | 150 s | **5.1 pp** | 13.5 pp |
+| | | 600 s | **5.4 pp** | 11.0 pp |
+| ICSI (close-talk) | 5-7 | 150 s | **6.6 pp** | 9.4 pp |
+| | | 600 s | **4.1 pp** | 5.9 pp |
+| LibriCSS (replay) | 8 | 300 s | 4.0 pp | **1.5 pp** |
+| | | 600 s | 4.0 pp | **1.1 pp** |
+
+§29.4 W2's case for re-clustering was built on TitaNet, whose early mistakes it existed to repair.
+ERes2Net largely does not make them, and re-clustering's own K-selection then *creates* error at
+the group sizes this app is for -- roughly double the share error on AISHELL-4 at every window. It
+still wins clearly at eight speakers, so `AudioCaptureService.RECLUSTER_WHOLE_SESSION` is a
+`false` default rather than a deletion: `SessionClusterer`, its unit tests and the on-device
+exercise all stay. **This is the one part of the swap the owner should sanity-check**, since it
+reverses something §29.7 shipped deliberately; flipping it back is one line, and the honest way to
+have both would be a runtime signal for "more speakers than the estimate", which does not exist yet.
+
+**Net effect on what people see** (all measured on the API 36 emulator, same fixtures as before):
+the on-device five-speaker share error improved 6.4 -> 5.4 pp mean and 8.0 -> 6.9 pp worst; the AMI
+four-speaker overlap improved 0.893 -> 0.915; the release APK shrank from 238 MB to 215 MB. 53 unit,
+**24 instrumented** and 45 research-harness tests pass.

@@ -35,10 +35,16 @@ Source: https://github.com/microsoft/onnxruntime
 COMPONENTS UNDER THE APACHE LICENSE, VERSION 2.0
 ===============================================================================
 
-sherpa-onnx (native library and Kotlin bindings; TitaNet embedding extraction
-and its ONNX Runtime build)
+sherpa-onnx (native library and Kotlin bindings; speaker-embedding feature
+extraction and its ONNX Runtime build)
 Copyright (c) k2-fsa
 Source: https://github.com/k2-fsa/sherpa-onnx
+
+ERes2Net speaker embedding model
+(3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx)
+Copyright (c) Alibaba Group / ModelScope 3D-Speaker
+Source: https://github.com/modelscope/3D-Speaker
+Trained on VoxCeleb2; ONNX conversion distributed by k2-fsa/sherpa-onnx.
 
 AndroidX / Jetpack libraries (core-ktx, appcompat, activity, constraintlayout,
 coordinatorlayout, lifecycle-runtime-ktx, security-crypto, and their test
@@ -63,14 +69,18 @@ Source: https://github.com/Dhaval2404/ColorPicker
 COMPONENTS UNDER CREATIVE COMMONS ATTRIBUTION 4.0 (CC BY 4.0)
 ===============================================================================
 
-TitaNet-small speaker embedding model (nemo_en_titanet_small.onnx)
-Copyright (c) NVIDIA Corporation
-Model card: https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/titanet_small
+AMI Meeting Corpus excerpts (test fixtures only, not shipped in the app)
+Copyright (c) University of Edinburgh
+Source: https://groups.inf.ed.ac.uk/ami/corpus/
 License: https://creativecommons.org/licenses/by/4.0/
 
 CC BY 4.0 requires attribution, which this notice provides, and permits
 commercial use and redistribution. It does not require reproducing the full
 legal code here; see the link above for the complete license terms.
+
+(NVIDIA's TitaNet-small model, also CC BY 4.0, was the speaker-embedding model
+up to and including v0.1.0-alpha. It was replaced by the ERes2Net model listed
+under Apache 2.0 above, and is no longer part of this app.)
 
 
 ===============================================================================

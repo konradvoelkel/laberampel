@@ -19,7 +19,7 @@ import simpleder
 
 from laberampel_research.diarize_embedding import diarize
 from laberampel_research.evaluate_diarization import MEETINGS, STREAMS, reference_tuples
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 
 RESEARCH_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = RESEARCH_DIR / "data" / "ami"
@@ -30,7 +30,7 @@ MAX_SPEAKERS_VALUES = {"true_count_4": 4, "app_default_3": 3, "old_cap_6": 6}
 COLLARS = [0.25, 0.0]
 
 
-def run_one(meeting: str, stream: str, max_speakers: int, embedder: TitaNetEmbedder) -> dict:
+def run_one(meeting: str, stream: str, max_speakers: int, embedder: SpeakerEmbedder) -> dict:
     wav_path = DATA_DIR / "audio" / f"{meeting}.{stream}.wav"
     vad_model_path = RESEARCH_DIR / "models" / "silero_vad.onnx"
     hypothesis = diarize(
@@ -50,7 +50,7 @@ def run_one(meeting: str, stream: str, max_speakers: int, embedder: TitaNetEmbed
 
 def main() -> None:
     RESULTS_DIR.mkdir(exist_ok=True)
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     rows = []
     for meeting in MEETINGS:
         for stream in STREAMS:

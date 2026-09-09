@@ -61,6 +61,7 @@
     <string name="remember_speaker_confirm">Remember</string>
     <string name="remember_speaker_limit_reached">You already have %1$d remembered speakers, the limit for this version. Wipe one in Settings first.</string>
     <string name="ok">OK</string>
+    <string name="remembered_speakers_model_changed_title">Voices need remembering again</string>
     <string name="settings_remembered_speakers_label">Remembered speakers</string>
     <string name="settings_remembered_speakers_count">%1$d of %2$d used</string>
     <string name="settings_wipe_remembered_speakers">Wipe remembered speakers</string>
@@ -73,4 +74,13 @@
     <string name="settings_audio_source_label">Microphone path (debug builds only)</string>
     <string name="settings_profiling_toggle">Log battery/thermal data for this session (debug builds only)</string>
     <string name="navigate_up">Navigate up</string>
+
+    <!-- DEVELOPMENT_PLAN.md §30.9: the app's voice recognition was upgraded, and saved voices from
+         the old version can't be compared with the new one, so they were deleted. Deliberately
+         says what happened and what it costs the person, without the words "model" or
+         "embedding" (§29.4 W3's copy pass). -->
+    <plurals name="remembered_speakers_model_changed_body">
+        <item quantity="one">This update improves how well Laberampel tells voices apart. The one voice you had remembered couldn\'t be carried over, so it has been deleted — you can remember that person again in your next session.</item>
+        <item quantity="other">This update improves how well Laberampel tells voices apart. The %1$d voices you had remembered couldn\'t be carried over, so they have been deleted — you can remember those people again in your next session.</item>
+    </plurals>
 </resources>

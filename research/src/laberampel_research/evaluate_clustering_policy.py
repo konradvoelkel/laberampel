@@ -20,7 +20,7 @@ import simpleder
 import laberampel_research.diarize_baseline as baseline
 import laberampel_research.diarize_embedding as embedding
 from laberampel_research.evaluate_diarization import MEETINGS, STREAMS, reference_tuples
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 
 RESEARCH_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = RESEARCH_DIR / "data" / "ami"
@@ -56,7 +56,7 @@ def run_candidate_b(meeting: str, stream: str, merge_threshold: float | None) ->
     return score(hypothesis, reference_tuples(meeting))
 
 
-def run_candidate_c(meeting: str, stream: str, merge_threshold: float | None, embedder: TitaNetEmbedder) -> dict:
+def run_candidate_c(meeting: str, stream: str, merge_threshold: float | None, embedder: SpeakerEmbedder) -> dict:
     wav_path = DATA_DIR / "audio" / f"{meeting}.{stream}.wav"
     vad_model_path = RESEARCH_DIR / "models" / "silero_vad.onnx"
     hypothesis = embedding.diarize(
@@ -80,7 +80,7 @@ def main() -> None:
                 rows.append({"candidate": "B", "meeting": meeting, "stream": stream,
                              "merge_threshold": merge_threshold, **r})
 
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     for meeting in MEETINGS:
         for stream in STREAMS:
             for merge_threshold in MERGE_THRESHOLDS_C:

@@ -104,6 +104,20 @@ the W3 remainder (count chips, before/after states, landscape, dimming, plain-la
 five-speaker on-device share-error test, and a debug-only capture-source switch so W1.4's on-device
 half needs no new build. 20 instrumented tests, 53 unit, 45 research-harness.
 
+**2026-09-09, third pass -- the embedding model changed** (§30.9). The app bundles 3D-Speaker's
+ERes2Net now, not TitaNet-small: better on far-field, 12 MB smaller, on-device five-speaker share
+error 6.4 -> 5.4 pp. Four consequences a fresh session must know. (1) **Remembered speakers are
+stamped with the model that produced them** and purged on mismatch -- never compare embeddings
+across models, and never "restore" old profiles. (2) **ERes2Net returns NaNs for too-short
+segments** where TitaNet refused; both wrappers reject non-finite vectors and there are tests, so
+don't remove those guards. (3) **`AudioCaptureService.RECLUSTER_WHOLE_SESSION` is now false** --
+whole-session re-clustering roughly doubles share error at 5-7 speakers with this model, though it
+still wins at eight; the owner has been asked to sanity-check this reversal of §29.4 W2. (4) The
+clustering threshold stayed 0.4, measured, because ERes2Net is much less threshold-sensitive. The
+harness follows the app: `speaker_embedding.py` (was `titanet_embedding.py`) defaults to the shipped
+model and embedding caches are keyed by model name -- a flat cache would silently serve the old
+model's vectors.
+
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
 updated after real progress was made. A later revision separately claimed the repo had gone public

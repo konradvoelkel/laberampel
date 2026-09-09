@@ -189,8 +189,31 @@ that were still open:
   restores it, switchable in Settings), and a copy pass that removed the last internal vocabulary
   from the product UI.
 
-Test counts: 53 unit, **20 instrumented** (all passing on the API 36 emulator), **45
-research-harness** (up from 31).
+**2026-09-09, third pass -- the embedding model was swapped** at the owner's go-ahead
+(`DEVELOPMENT_PLAN.md` §30.9). The app now bundles 3D-Speaker's ERes2Net instead of NeMo's
+TitaNet-small. On-device, the five-speaker share error improved from 6.4 to **5.4 pp** mean (worst
+8.0 -> 6.9), the AMI four-speaker overlap from 0.893 to **0.915**, and the release APK shrank from
+238 MB to **215 MB**. Four things the swap dragged in, all of them worth knowing:
+
+- **Licensing (§27 Phase 0) passes.** 3D-Speaker is Apache 2.0; the checkpoint is VoxCeleb2-trained,
+  which is not new exposure -- NVIDIA's own card lists VoxCeleb1+2 among TitaNet's training data, so
+  the app has shipped a VoxCeleb-trained model since Phase 2. Attribution updated in the in-app
+  licences screen, `THIRD_PARTY_PROVENANCE.md` and the vendored-deps fetch script.
+- **Remembered speakers migrate rather than break.** Profiles now carry the model that produced
+  them; ones from another model are deleted at launch and the person is told once, because keeping
+  them would eventually match a stranger *under a remembered name*. Two new instrumented tests.
+- **A model difference that would have been a real bug**: ERes2Net returns 192 NaNs for a
+  too-short segment where TitaNet refused outright, and one NaN embedding would have collapsed
+  every speaker into slot 0 for the rest of a session. Caught by the harness's own test on the
+  first run; both wrappers now reject non-finite vectors.
+- **Whole-session re-clustering is off by default now**, reversing part of §29.4 W2: an on-device
+  test failed, and 20 sessions of follow-up measurement showed re-clustering roughly doubles share
+  error on 5-7 speaker table-mic audio with the new model, while still winning at eight speakers.
+  `RECLUSTER_WHOLE_SESSION = false` is a default, not a deletion -- **this is the part the owner
+  should sanity-check.**
+
+Test counts: 53 unit, **24 instrumented** (all passing on the API 36 emulator), **45
+research-harness**.
 
 ## What exists in the app
 

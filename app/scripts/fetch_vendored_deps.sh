@@ -7,9 +7,13 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."  # app/
 
-TITANET_ONNX="src/main/assets/nemo_en_titanet_small.onnx"
-TITANET_SHA256="ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e"
-TITANET_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/nemo_en_titanet_small.onnx"
+# The speaker-embedding model. 3D-Speaker's ERes2Net since 2026-09-09 (DEVELOPMENT_PLAN.md §30.9):
+# measurably better than the TitaNet-small it replaced on far-field audio, and 12MB smaller. Old
+# checkouts will still have the TitaNet file sitting in assets/ -- delete it, or the APK carries a
+# 40MB model nothing loads.
+EMBEDDING_ONNX="src/main/assets/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
+EMBEDDING_SHA256="c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
+EMBEDDING_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
 
 # The static-link-onnxruntime variant, NOT the plain "android" one: the plain variant ships its
 # own libonnxruntime.so per ABI, which collides (same filename) with the libonnxruntime.so already
@@ -27,15 +31,15 @@ SHERPA_LIBS=(libsherpa-onnx-jni.so)
 SHERPA_ABIS=(arm64-v8a armeabi-v7a x86_64)
 
 mkdir -p src/main/assets
-if [[ -f "$TITANET_ONNX" ]]; then
-  echo "skip (exists): $TITANET_ONNX"
+if [[ -f "$EMBEDDING_ONNX" ]]; then
+  echo "skip (exists): $EMBEDDING_ONNX"
 else
-  echo "fetching TitaNet-small ONNX model..."
-  curl -fsSL -o "$TITANET_ONNX" "$TITANET_URL"
+  echo "fetching ERes2Net speaker-embedding ONNX model..."
+  curl -fsSL -o "$EMBEDDING_ONNX" "$EMBEDDING_URL"
 fi
-actual=$(sha256sum "$TITANET_ONNX" | cut -d' ' -f1)
-[[ "$actual" == "$TITANET_SHA256" ]] || { echo "CHECKSUM MISMATCH for $TITANET_ONNX" >&2; exit 1; }
-echo "checksum OK: $TITANET_ONNX"
+actual=$(sha256sum "$EMBEDDING_ONNX" | cut -d' ' -f1)
+[[ "$actual" == "$EMBEDDING_SHA256" ]] || { echo "CHECKSUM MISMATCH for $EMBEDDING_ONNX" >&2; exit 1; }
+echo "checksum OK: $EMBEDDING_ONNX"
 
 already_have_all_libs=true
 for abi in "${SHERPA_ABIS[@]}"; do

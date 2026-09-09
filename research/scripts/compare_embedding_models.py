@@ -48,7 +48,7 @@ import evaluate_session_reclustering as shipped  # noqa: E402
 
 from laberampel_research.corpus_index import load_corpus  # noqa: E402
 from laberampel_research.dataset_fetch import download  # noqa: E402
-from laberampel_research.titanet_embedding import TitaNetEmbedder  # noqa: E402
+from laberampel_research.speaker_embedding import SpeakerEmbedder  # noqa: E402
 
 MODELS_DIR = RESEARCH_DIR / "models"
 CACHE_DIR = RESEARCH_DIR / "data" / "cache" / "embedding_models"
@@ -91,7 +91,7 @@ def embeddings_for(session, label: str) -> tuple[np.ndarray, np.ndarray]:
     chunks = np.load(segments)["chunks"]
 
     audio, rate = sf.read(session.wav, dtype="int16")
-    embedder = TitaNetEmbedder(model_path(MODELS[label]))
+    embedder = SpeakerEmbedder(model_path(MODELS[label]))
     kept, embs = [], []
     for start_s, end_s in chunks:
         emb = embedder.embed(audio[int(round(start_s * rate)) : int(round(end_s * rate))], rate)
@@ -201,6 +201,14 @@ def main() -> None:
         "incumbent and whichever challenger the cheap sweep favoured",
     )
     parser.add_argument("--out", default="embedding_model_sweep", help="results basename under results/")
+    parser.add_argument(
+        "--thresholds",
+        nargs="*",
+        type=float,
+        default=None,
+        help="override the threshold grid; used to zoom in on a chosen model's optimum once the "
+        "coarse sweep has picked a winner",
+    )
     parser.add_argument("--workers", type=int, default=max(1, min(8, (os.cpu_count() or 2) // 2)))
     args = parser.parse_args()
 
@@ -214,6 +222,9 @@ def main() -> None:
             raise SystemExit(f"no model label matches {args.models}; known: {list(MODELS)}")
         MODELS.clear()
         MODELS.update(selected)
+    if args.thresholds:
+        THRESHOLDS.clear()
+        THRESHOLDS.extend(args.thresholds)
     ensure_models()
     names = args.corpora or ["aishell4", "icsi", "libricss"]
     sessions = [session for name in names for session in load_corpus(name)]

@@ -14,14 +14,14 @@ from pathlib import Path
 
 from laberampel_research.clustering import OnlineClusterer, relabel_with_merge
 from laberampel_research.diarize_baseline import split_into_chunks
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 from laberampel_research.vad_pipeline import SAMPLE_RATE, compute_speech_frames, speech_intervals
 
 
 def diarize(
     wav_path: Path,
     vad_model_path: Path,
-    embedder: TitaNetEmbedder,
+    embedder: SpeakerEmbedder,
     similarity_threshold: float,
     max_speakers: int,
     merge_threshold: float | None = None,

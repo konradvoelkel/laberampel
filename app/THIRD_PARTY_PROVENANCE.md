@@ -5,15 +5,23 @@ Large binaries don't belong in version control (same policy as `research/data/` 
 the precedent). This file documents what's vendored here, why, and how to reproduce it exactly.
 Run `app/scripts/fetch_vendored_deps.sh` to fetch everything below with checksum verification.
 
-## `app/src/main/assets/nemo_en_titanet_small.onnx`
+## `app/src/main/assets/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx`
 
-Identical file to `research/models/nemo_en_titanet_small.onnx` — see
-`research/models/PROVENANCE_titanet.md` for full provenance (source, CC-BY-4.0 license,
-checksum, why this exact model). Not a symlink/copy of the research one at build time; fetched
-independently by the script below so the app module doesn't depend on `research/` existing.
+The speaker-embedding model. Identical file to the same name under `research/models/` — see
+`research/models/PROVENANCE_embedding_candidates.md` for full provenance (source, Apache-2.0
+licence, checksum, and the measurements behind choosing it). Not a symlink/copy of the research one
+at build time; fetched independently by the script below so the app module doesn't depend on
+`research/` existing.
 
-- SHA-256: `ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e`
-- Source: `https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/nemo_en_titanet_small.onnx`
+**This replaced NeMo's `nemo_en_titanet_small.onnx` on 2026-09-09** (`DEVELOPMENT_PLAN.md` §30.9):
+measurably better per-speaker share accuracy on far-field audio (LibriCSS 2.6 → 1.5 pp, DER
+0.222 → 0.143), better on all three evaluation corpora in the realistic case where nobody changes
+the speaker-count default, and 12 MB smaller. The old file's provenance stays in
+`research/models/PROVENANCE_titanet.md` because the research harness keeps it to reproduce
+pre-swap results.
+
+- SHA-256: `c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5`
+- Source: `https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx`
 - Placed directly in `assets/` (not a subdirectory) — required by
   `com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor`'s asset-loading code, see the vendored
   `Speaker.kt` below for the comment explaining why.

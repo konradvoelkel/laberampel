@@ -21,6 +21,15 @@ data class SpeakerProfile(
     val createdAtMs: Long,
     val lastSeenAtMs: Long,
     val preferredColor: Int? = null,
+    /**
+     * Which embedding model produced [embedding] (DEVELOPMENT_PLAN.md §30.9). Embeddings from two
+     * different models are not comparable on any scale, so a profile written by one model is not
+     * data the next model can use -- it is data that would confidently match the wrong person.
+     * Defaults to the model this build ships, which is only correct for profiles being *written*;
+     * profiles read back carry whatever was stored, and [SpeakerProfileStore.purgeForeignModel]
+     * removes the ones that no longer apply.
+     */
+    val embeddingModelId: String = SpeakerEmbedder.MODEL_ID,
 )
 
 /**
@@ -91,6 +100,9 @@ class SpeakerProfileStore(context: Context) {
         embedding: FloatArray,
         now: Long = System.currentTimeMillis(),
         preferredColor: Int? = null,
+        // Only ever passed explicitly by tests covering the migration: real callers are saving a
+        // vector this build's model just produced.
+        embeddingModelId: String = SpeakerEmbedder.MODEL_ID,
     ): String? {
         val profiles = loadAll()
         if (profiles.size >= MAX_PROFILES) return null
@@ -101,6 +113,7 @@ class SpeakerProfileStore(context: Context) {
             createdAtMs = now,
             lastSeenAtMs = now,
             preferredColor = preferredColor,
+            embeddingModelId = embeddingModelId,
         )
         writeAll(profiles + profile)
         return profile.id
@@ -126,6 +139,27 @@ class SpeakerProfileStore(context: Context) {
         if (ids.isEmpty()) return
         val profiles = loadAll()
         writeAll(profiles.map { if (it.id in ids) it.copy(lastSeenAtMs = now) else it })
+    }
+
+    /**
+     * Deletes every profile whose embedding came from a different model than this build uses, and
+     * returns how many were removed (DEVELOPMENT_PLAN.md §30.9).
+     *
+     * This is the migration that makes an embedding-model change safe. The alternative -- keeping
+     * the old vectors and comparing them against new ones -- does not fail loudly: cosine
+     * similarity between embeddings from two unrelated models is just noise, so a remembered
+     * "Anna" would sometimes match a stranger and be shown under her name. Dropping the profiles
+     * costs the person one re-remember each and cannot mislabel anybody.
+     *
+     * Meant to run once per app launch, next to [sweepExpired]. The count is surfaced to the person
+     * (MainActivity), because a consent-gated store silently losing its contents would be a worse
+     * surprise than being told why.
+     */
+    fun purgeForeignModel(currentModelId: String = SpeakerEmbedder.MODEL_ID): Int {
+        val profiles = loadAll()
+        val kept = profiles.filter { it.embeddingModelId == currentModelId }
+        if (kept.size != profiles.size) writeAll(kept)
+        return profiles.size - kept.size
     }
 
     /** Deletes any profile not seen within [retentionMs] of [now]. Returns how many were removed.
@@ -160,6 +194,7 @@ class SpeakerProfileStore(context: Context) {
         put("id", id)
         put("name", name)
         put("embedding", JSONArray(embedding.map { it.toDouble() }))
+        put("embeddingModelId", embeddingModelId)
         put("createdAtMs", createdAtMs)
         put("lastSeenAtMs", lastSeenAtMs)
         // JSONObject.put silently omits a null value entirely (rather than storing JSON null),
@@ -179,11 +214,24 @@ class SpeakerProfileStore(context: Context) {
             // Absent for any profile saved before this field existed, or one saved without a
             // color choice.
             preferredColor = if (obj.has("preferredColor")) obj.getInt("preferredColor") else null,
+            // Absent only for profiles written before the stamp existed, which by definition came
+            // from the TitaNet model this build no longer contains -- named explicitly rather than
+            // defaulted to the current model, which would claim they are still usable.
+            embeddingModelId = if (obj.has("embeddingModelId")) {
+                obj.getString("embeddingModelId")
+            } else {
+                LEGACY_UNSTAMPED_MODEL_ID
+            },
         )
     }
 
     companion object {
         private const val FILE_NAME = "speaker_profiles.enc"
+
+        /** Stand-in id for profiles stored before [SpeakerProfile.embeddingModelId] existed: every
+         * one of those was written by TitaNet-small, the only model this app ever shipped before
+         * 2026-09-09. */
+        const val LEGACY_UNSTAMPED_MODEL_ID = "titanet-small-unstamped"
 
         // Free-tier cap, per the owner's explicit direction: "enough to accommodate a friends
         // group" -- a larger cap is deliberately left for a not-yet-built commercial tier, not

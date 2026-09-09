@@ -29,7 +29,7 @@ import simpleder
 
 from laberampel_research.clustering import OnlineClusterer
 from laberampel_research.evaluate_diarization import STREAMS, reference_tuples
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 from laberampel_research.vad_pipeline import SAMPLE_RATE, compute_speech_frames, speech_intervals
 
 RESEARCH_DIR = Path(__file__).resolve().parents[1]
@@ -75,7 +75,7 @@ def split_into_chunks(intervals: list[tuple[float, float]]) -> list[tuple[float,
 def diarize(
     wav_path: Path,
     vad_model_path: Path,
-    embedder: TitaNetEmbedder,
+    embedder: SpeakerEmbedder,
     similarity_threshold: float,
 ) -> list[tuple[str, float, float]]:
     detected, frames = compute_speech_frames(wav_path, vad_model_path)
@@ -99,7 +99,7 @@ def diarize(
     return hypothesis
 
 
-def run_one(meeting: str, stream: str, similarity_threshold: float, embedder: TitaNetEmbedder) -> dict:
+def run_one(meeting: str, stream: str, similarity_threshold: float, embedder: SpeakerEmbedder) -> dict:
     wav_path = DATA_DIR / "audio" / f"{meeting}.{stream}.wav"
     vad_model_path = RESEARCH_DIR / "models" / "silero_vad.onnx"
     hypothesis = diarize(wav_path, vad_model_path, embedder, similarity_threshold)
@@ -121,7 +121,7 @@ def run_one(meeting: str, stream: str, similarity_threshold: float, embedder: Ti
 
 def main() -> None:
     RESULTS_DIR.mkdir(exist_ok=True)
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     rows = []
     for similarity_threshold in SIMILARITY_THRESHOLD_VALUES:
         for meeting in MEETINGS:

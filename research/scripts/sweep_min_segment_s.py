@@ -29,7 +29,7 @@ import simpleder
 
 from laberampel_research.clustering import OnlineClusterer
 from laberampel_research.evaluate_diarization import MEETINGS, STREAMS, reference_tuples
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 from laberampel_research.vad_pipeline import SAMPLE_RATE, compute_speech_frames, speech_intervals
 
 RESEARCH_DIR = Path(__file__).resolve().parents[1]
@@ -66,7 +66,7 @@ def split_into_chunks(intervals: list[tuple[float, float]], min_segment_s: float
     return chunks
 
 
-def diarize(wav_path: Path, vad_model_path: Path, embedder: TitaNetEmbedder, min_segment_s: float) -> list[tuple[str, float, float]]:
+def diarize(wav_path: Path, vad_model_path: Path, embedder: SpeakerEmbedder, min_segment_s: float) -> list[tuple[str, float, float]]:
     detected, frames = compute_speech_frames(wav_path, vad_model_path)
     frame_size = frames.shape[1] if frames.size else 0
     intervals = speech_intervals(detected, frame_size or 1, SAMPLE_RATE.value)
@@ -88,7 +88,7 @@ def diarize(wav_path: Path, vad_model_path: Path, embedder: TitaNetEmbedder, min
     return hypothesis
 
 
-def run_one(meeting: str, stream: str, min_segment_s: float, embedder: TitaNetEmbedder) -> dict:
+def run_one(meeting: str, stream: str, min_segment_s: float, embedder: SpeakerEmbedder) -> dict:
     wav_path = DATA_DIR / "audio" / f"{meeting}.{stream}.wav"
     vad_model_path = RESEARCH_DIR / "models" / "silero_vad.onnx"
     hypothesis = diarize(wav_path, vad_model_path, embedder, min_segment_s)
@@ -110,7 +110,7 @@ def run_one(meeting: str, stream: str, min_segment_s: float, embedder: TitaNetEm
 
 def main() -> None:
     RESULTS_DIR.mkdir(exist_ok=True)
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     rows = []
     for min_segment_s in MIN_SEGMENT_S_VALUES:
         for meeting in MEETINGS:

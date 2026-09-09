@@ -434,3 +434,20 @@ Three findings worth knowing before reading any of them:
 `compare_embedding_models.py` downloads its candidates on first run (~80 MB, gitignored,
 provenance in `models/PROVENANCE_embedding_candidates.md`). `analyze_session_drift.py --from-csv`
 re-renders its tables without recomputing hours of clustering.
+
+## The embedding model changed (2026-09-09)
+
+The app and this harness both use **3D-Speaker's ERes2Net** now, not TitaNet-small
+(`DEVELOPMENT_PLAN.md` §30.9). Practical consequences for anyone running these scripts:
+
+- `laberampel_research.speaker_embedding` (was `titanet_embedding`) defaults to the shipped model.
+  `models/nemo_en_titanet_small.onnx` stays so pre-swap results remain reproducible.
+- **Embedding caches are keyed by model name.** `data/cache/external_embeddings/<model>/...` --
+  a flat cache would silently serve the previous model's vectors after a swap, and every number
+  downstream would be quietly wrong.
+- Every result file written before 2026-09-09 was measured with TitaNet-small. That includes
+  `external_corpora.md`, `external_corpora_ceiling.md`, `session_drift.md` and everything older.
+  `reclustering_windows.md` and `embedding_model_confirmation.csv` are the ERes2Net ones.
+- `compare_reclustering_windows.py` is why `RECLUSTER_WHOLE_SESSION` is now off by default: with
+  this model, whole-session re-clustering roughly doubles share error at 5-7 speakers, while still
+  winning at eight.

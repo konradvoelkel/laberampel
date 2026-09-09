@@ -43,7 +43,7 @@ from evaluate_session_reclustering import incremental_prior, periodic_reclusteri
 
 from laberampel_research.corpus_index import CorpusSession, available_corpora, load_corpus  # noqa: E402
 from laberampel_research.diarize_baseline import split_into_chunks  # noqa: E402
-from laberampel_research.titanet_embedding import TitaNetEmbedder  # noqa: E402
+from laberampel_research.speaker_embedding import DEFAULT_MODEL_PATH, SpeakerEmbedder  # noqa: E402
 from laberampel_research.vad_pipeline import SAMPLE_RATE, compute_speech_frames, speech_intervals  # noqa: E402
 
 CACHE_DIR = RESEARCH_DIR / "data" / "cache" / "external_embeddings"
@@ -53,8 +53,13 @@ APP_DEFAULT_HINT = 3  # AudioCaptureService.DEFAULT_EXPECTED_SPEAKERS
 
 
 def embeddings_for(session: CorpusSession) -> tuple[np.ndarray, np.ndarray]:
-    """VAD -> segment -> TitaNet, cached per session; the app's own front end, unchanged."""
-    cache = CACHE_DIR / session.corpus / f"{session.session}.npz"
+    """VAD -> segment -> embedding, cached per session; the app's own front end, unchanged.
+
+    The cache path includes the model name: embeddings from two models are not comparable, so a
+    flat cache would silently serve the previous model's vectors after a swap and every number
+    downstream would be quietly wrong (DEVELOPMENT_PLAN.md §30.9).
+    """
+    cache = CACHE_DIR / DEFAULT_MODEL_PATH.stem / session.corpus / f"{session.session}.npz"
     if cache.exists():
         stored = np.load(cache)
         return stored["chunks"], stored["emb"]
@@ -64,7 +69,7 @@ def embeddings_for(session: CorpusSession) -> tuple[np.ndarray, np.ndarray]:
     detected, frames = compute_speech_frames(session.wav, MODELS_DIR / "silero_vad.onnx")
     intervals = speech_intervals(detected, frames.shape[1], SAMPLE_RATE.value)
     flat = frames.reshape(-1)
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     chunks, embs = [], []
     for start_s, end_s in split_into_chunks(intervals):
         audio = flat[int(round(start_s * SAMPLE_RATE.value)) : int(round(end_s * SAMPLE_RATE.value))]
@@ -92,7 +97,10 @@ def pyannote_hypothesis(session: CorpusSession) -> list[tuple[str, float, float]
                 model=str(MODELS_DIR / "sherpa-onnx-pyannote-segmentation-3-0" / "model.onnx"),
             ),
         ),
-        embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(MODELS_DIR / "nemo_en_titanet_small.onnx")),
+        # The same embedding model the app ships, so this measures what better *segmentation*
+        # would buy on top of the shipped front end. §30.6's published table predates the
+        # 2026-09-09 model swap and was measured with TitaNet-small.
+        embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(DEFAULT_MODEL_PATH)),
         clustering=sherpa_onnx.FastClusteringConfig(num_clusters=session.num_speakers),
         min_duration_on=0.3,
         min_duration_off=0.5,

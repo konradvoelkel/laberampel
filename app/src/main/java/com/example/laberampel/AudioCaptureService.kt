@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
  * requirement for any sustained microphone use. Audio is read into a small bounded
  * [AudioRingBuffer] — never a file — and gated by Silero VAD for the live speech/silence
  * indicator. Speech frames also feed [SegmentAccumulator]; each completed segment goes through
- * [TitaNetEmbedder] → [OnlineClusterer] → [SpeakerTimeAggregator], the same VAD→embedding→
+ * [SpeakerEmbedder] → [OnlineClusterer] → [SpeakerTimeAggregator], the same VAD→embedding→
  * clustering→aggregation pipeline validated in `research/` (candidate C), ported 1:1 where
  * possible — see the Phase 2 plan in `DEVELOPMENT_PLAN.md` §4 for what's a direct port vs. new
  * streaming-specific code.
@@ -114,7 +114,7 @@ class AudioCaptureService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
     private var audioRecord: AudioRecord? = null
     private var ringBuffer: AudioRingBuffer? = null
-    private var titaNetEmbedder: TitaNetEmbedder? = null
+    private var speakerEmbedder: SpeakerEmbedder? = null
     private lateinit var profileStore: SpeakerProfileStore
 
     // Held for the running session's lifetime so a live Settings change can reach it (see
@@ -228,8 +228,8 @@ class AudioCaptureService : Service() {
         val activeSessionClusterer = SessionClusterer(expectedSpeakers = expectedSpeakers)
         sessionClusterer = activeSessionClusterer
         speakerTimeAggregator.reset()
-        val embedder = TitaNetEmbedder(applicationContext)
-        titaNetEmbedder = embedder
+        val embedder = SpeakerEmbedder(applicationContext)
+        speakerEmbedder = embedder
 
         // Seed the clusterer with remembered speakers (DEVELOPMENT_PLAN.md §11.2), most-recently-
         // seen first so a truncation (more stored profiles than this session's speaker cap) drops
@@ -303,7 +303,9 @@ class AudioCaptureService : Service() {
                                 activeSessionClusterer.add(embedding, durationMs, speakerSlot)
 
                                 val now = System.currentTimeMillis()
-                                if (now - lastReclusterAtMs >= SessionClusterer.RECLUSTER_INTERVAL_MS) {
+                                if (RECLUSTER_WHOLE_SESSION &&
+                                    now - lastReclusterAtMs >= SessionClusterer.RECLUSTER_INTERVAL_MS
+                                ) {
                                     val rechooseK = now - lastKChoiceAtMs >= SessionClusterer.RECHOOSE_K_INTERVAL_MS
                                     if (rechooseK) lastKChoiceAtMs = now
                                     lastReclusterAtMs = now
@@ -400,7 +402,7 @@ class AudioCaptureService : Service() {
         batteryThermalProfiler = null
         audioRecord = null
         ringBuffer = null
-        titaNetEmbedder = null
+        speakerEmbedder = null
         _isSpeechDetected.value = false
         // Reset a matched remembered profile's 5-day retention clock (DEVELOPMENT_PLAN.md §11.2)
         // -- only for profiles whose slot actually got real speech this session, not every
@@ -467,6 +469,25 @@ class AudioCaptureService : Service() {
         // shown as a row in the UI, so it could never have been tapped/renamed by the user either
         // -- reassigning it can't silently overwrite a name or color someone actually set. See
         // DEVELOPMENT_PLAN.md §28 for how this fits alongside the other diarization/slot tunables.
+        /**
+         * Whether whole-session re-clustering replaces the incremental assignment every few
+         * seconds (DEVELOPMENT_PLAN.md §29.4 W2 shipped it; §30.9 turned it off).
+         *
+         * **Off since the 2026-09-09 embedding-model swap, on measurement.** W2's case for it was
+         * built on TitaNet embeddings, where re-deriving the whole session fixed early mistakes.
+         * With ERes2Net those early mistakes are largely not made, and re-clustering now *loses*
+         * on the group sizes this app is for -- on AISHELL-4's real table-mic sessions with 5-7
+         * people it is roughly twice as wrong as the incremental prior at every point in a session
+         * (5.4 pp against 11.0 pp of mean per-speaker share error at the ten-minute mark), and it
+         * is behind on ICSI too. It still wins clearly on LibriCSS's eight-speaker sessions
+         * (4.0 pp -> 1.1 pp), so this is a default, not a deletion: [SessionClusterer] and its
+         * tests stay, and the numbers are in `research/results/reclustering_windows.md`.
+         *
+         * Flipping this back is one line, and the owner may well want it back for larger groups
+         * once there is a way to tell the two cases apart at runtime.
+         */
+        const val RECLUSTER_WHOLE_SESSION = false
+
         const val EVICTABLE_SLOT_DURATION_MS = 2000L
 
         // Silero VAD requires 16kHz mono 16-bit PCM input (also what Phase 2's embedding models

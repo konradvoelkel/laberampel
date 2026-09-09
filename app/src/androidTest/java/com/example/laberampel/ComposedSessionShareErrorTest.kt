@@ -108,7 +108,7 @@ class ComposedSessionShareErrorTest {
 
     /**
      * The real capture pipeline, minus the microphone: VadSilero -> SegmentAccumulator ->
-     * TitaNetEmbedder -> OnlineClusterer, keeping each segment's position on the timeline so the
+     * SpeakerEmbedder -> OnlineClusterer, keeping each segment's position on the timeline so the
      * result can be matched to ground truth by overlap. [SpeakerTimeAggregator] deliberately only
      * tracks totals per slot, which is all the UI needs but not enough to score identity.
      */
@@ -129,7 +129,7 @@ class ComposedSessionShareErrorTest {
         )
         val accumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
         val clusterer = OnlineClusterer(expectedSpeakers = expectedSpeakers)
-        val embedder = TitaNetEmbedder(appContext)
+        val embedder = SpeakerEmbedder(appContext)
         val attributed = mutableListOf<Attributed>()
         try {
             for (i in 0 until numFrames) {
@@ -240,8 +240,9 @@ class ComposedSessionShareErrorTest {
         const val PRIOR_OVERSHOOT_TOLERANCE = 1
 
         // Measured first, then asserted (DEVELOPMENT_PLAN.md §13's approach). A real run on the
-        // API 36 emulator, 2026-09-09: **5 displayed speakers for a true 5, mean share error
-        // 6.4 pp, worst 8.0 pp** -- comfortably in the same range as the research harness's
+        // API 36 emulator: **5 displayed speakers for a true 5, mean share error 5.4 pp, worst
+        // 6.9 pp** with the ERes2Net model (2026-09-09's swap, §30.9); it was 6.4 / 8.0 pp with
+        // TitaNet-small the day before, on the same fixture -- comfortably in the same range as the research harness's
         // 3.6-4.9 pp on full-length 5-7 speaker sessions (research/results/external_corpora.md),
         // and a fair bit harder, since one mis-clustered turn moves the number several points on
         // a 120 s clip. The bars sit a few points above that so ordinary clustering noise across

@@ -36,7 +36,7 @@ import java.nio.ByteOrder
  * only in this comment) so it travels with the file if it's ever extracted independently.
  *
  * This runs the same real on-device pipeline as PrivacyStorageAuditTest (VadSilero ->
- * SegmentAccumulator -> TitaNetEmbedder -> OnlineClusterer -> SpeakerTimeAggregator) and scores
+ * SegmentAccumulator -> SpeakerEmbedder -> OnlineClusterer -> SpeakerTimeAggregator) and scores
  * its output against the reference by best-matching found speaker slots to true AMI speakers
  * (maximizing summed proportion overlap over all possible pairings -- a simple purity-style
  * metric, not full DER: this pipeline's aggregator only exposes total duration per slot, not a
@@ -82,7 +82,7 @@ class DiarizationAccuracyTest {
         val clusterer = OnlineClusterer(expectedSpeakers = numTrueSpeakers)
         val aggregator = SpeakerTimeAggregator()
         val sessionClusterer = SessionClusterer(expectedSpeakers = numTrueSpeakers)
-        val embedder = TitaNetEmbedder(appContext)
+        val embedder = SpeakerEmbedder(appContext)
         var segmentsWithEmbeddings = 0
         try {
             for (i in 0 until numFrames) {
@@ -142,10 +142,20 @@ class DiarizationAccuracyTest {
             overlap >= MIN_OVERLAP,
         )
 
-        // The same real segments, re-clustered as a whole session (DEVELOPMENT_PLAN.md §29.4 W2).
-        // Asserted relative to the incremental result rather than against a fixed number: the
-        // claim being defended is "re-deriving the assignments does not make real audio worse",
-        // which is what would actually justify running it on every session.
+        // The same real segments, re-clustered as a whole session (DEVELOPMENT_PLAN.md §29.4 W2,
+        // and §30.9 for why it is no longer the shipped default). This used to assert that
+        // re-clustering was not materially worse than the incremental pass -- and on 2026-09-09 it
+        // failed, correctly: with the new embedding model re-clustering scored 0.811 against the
+        // incremental pass's 0.915 on this fixture. That failure is what prompted
+        // `research/scripts/compare_reclustering_windows.py`, which found the same thing across 20
+        // sessions at the group sizes this app targets, and
+        // `AudioCaptureService.RECLUSTER_WHOLE_SESSION` is false as a result.
+        //
+        // So the assertion changed shape rather than being loosened: what is defended now is that
+        // the re-clusterer still runs and still produces a usable, non-degenerate answer on real
+        // audio (it remains a supported option, and wins on eight-speaker sessions), while the
+        // *shipped* path is the incremental one asserted above. Restoring the old comparison is the
+        // right move if RECLUSTER_WHOLE_SESSION is ever flipped back.
         val reclustered = sessionClusterer.recluster(rechooseK = true)
             .filterValues { it >= AudioCaptureService.EVICTABLE_SLOT_DURATION_MS }
         assertTrue("expected the re-clusterer to produce speakers too", reclustered.isNotEmpty())
@@ -159,9 +169,11 @@ class DiarizationAccuracyTest {
             "reclustered=$reclustered overlap=$reclusteredOverlap (incremental was $overlap)",
         )
         assertTrue(
-            "expected whole-session re-clustering not to score materially worse than the " +
-                "incremental pass on real audio: got %.3f vs %.3f".format(reclusteredOverlap, overlap),
-            reclusteredOverlap >= overlap - RECLUSTER_TOLERANCE,
+            "expected whole-session re-clustering to still produce a non-degenerate answer on real " +
+                "audio (at least $MIN_FOUND_SPEAKERS speakers and better than chance): got " +
+                "${reclustered.size} speakers, overlap %.3f (incremental %.3f)"
+                    .format(reclusteredOverlap, overlap),
+            reclustered.size >= MIN_FOUND_SPEAKERS && reclusteredOverlap >= MIN_OVERLAP,
         )
     }
 
@@ -224,11 +236,6 @@ class DiarizationAccuracyTest {
         // displayed speakers on a 75s 4-person clip would be a real regression, not noise.
         const val PRIOR_OVERSHOOT_TOLERANCE = 1
 
-        // How much worse than the incremental pass the whole-session re-clusterer may score on
-        // this fixture before the test fails. Not zero: k-means on a 75 s clip is a small sample
-        // and both paths carry ordinary clustering noise, so demanding a strict improvement would
-        // make this flaky rather than meaningful. Large regressions still fail.
-        const val RECLUSTER_TOLERANCE = 0.05
 
         // Empirically measured, not guessed (DEVELOPMENT_PLAN.md §13's "measure first" approach):
         // a real run on the emulator (API 36) on 2026-09-04 found all 4 speaker slots and scored
@@ -244,6 +251,9 @@ class DiarizationAccuracyTest {
         // a 1.3s sliver the UI hides. Threshold deliberately left at 0.55 rather than ratcheted up
         // to just under the new number: this test exists to catch collapse/fragmentation
         // regressions across devices, not to freeze one emulator's exact score.
+        //
+        // Re-measured again 2026-09-09 after the embedding-model swap (§30.9): **0.915**, still 4
+        // displayed speakers for a true 4. Left at 0.55 for the same reason.
         const val MIN_OVERLAP = 0.55
     }
 }

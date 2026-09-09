@@ -22,7 +22,7 @@ from laberampel_research.evaluate_diarization import (
     STREAMS,
     reference_tuples,
 )
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 
 RESEARCH_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = RESEARCH_DIR / "data" / "ami"
@@ -32,7 +32,7 @@ SIMILARITY_THRESHOLDS = [0.2, 0.3, 0.4, 0.5]
 COLLARS = [0.25, 0.0]
 
 
-def run_one(meeting: str, stream: str, threshold: float, embedder: TitaNetEmbedder) -> dict:
+def run_one(meeting: str, stream: str, threshold: float, embedder: SpeakerEmbedder) -> dict:
     wav_path = DATA_DIR / "audio" / f"{meeting}.{stream}.wav"
     vad_model_path = RESEARCH_DIR / "models" / "silero_vad.onnx"
 
@@ -60,7 +60,7 @@ def run_one(meeting: str, stream: str, threshold: float, embedder: TitaNetEmbedd
 
 def main() -> None:
     RESULTS_DIR.mkdir(exist_ok=True)
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
 
     rows = []
     for meeting in MEETINGS:

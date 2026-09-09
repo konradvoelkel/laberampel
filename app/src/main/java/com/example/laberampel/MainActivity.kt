@@ -193,6 +193,23 @@ class MainActivity : AppCompatActivity() {
         // remembered speaker not detected again within 5 days is auto-deleted. Cheap even if this
         // runs again after a rotation recreates the Activity -- it's a no-op once already swept.
         profileStore.sweepExpired()
+        // And the one-off migration for the 2026-09-09 embedding-model change (§30.9): profiles
+        // written by the previous model cannot be compared against the new one, so they are gone,
+        // and saying so is part of the deal -- these exist only because someone explicitly
+        // consented to them. Only shown when something was actually removed, and only once, since
+        // the profiles are deleted by the same call.
+        val purgedProfiles = profileStore.purgeForeignModel()
+        if (purgedProfiles > 0 && savedInstanceState == null) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.remembered_speakers_model_changed_title)
+                .setMessage(resources.getQuantityString(
+                    R.plurals.remembered_speakers_model_changed_body,
+                    purgedProfiles,
+                    purgedProfiles,
+                ))
+                .setPositiveButton(R.string.ok, null)
+                .show()
+        }
 
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
 

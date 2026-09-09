@@ -173,6 +173,41 @@ class SpeakerProfileStoreTest {
         assertTrue(store.loadAll().isEmpty())
     }
 
+    /**
+     * The 2026-09-09 embedding-model migration (DEVELOPMENT_PLAN.md §30.9). Keeping a profile whose
+     * vector came from a different model would not fail loudly -- it would confidently match the
+     * wrong person under a remembered name -- so the store has to drop those, and only those.
+     */
+    @Test
+    fun purgeForeignModelKeepsCurrentModelProfilesAndDropsTheRest() {
+        val current = store.save("Current", floatArrayOf(1f, 0f))!!
+        val stale = store.save("Stale", floatArrayOf(0f, 1f))!!
+        // Rewrite one profile as if an older build's model had produced it. Goes through the store's
+        // own read/modify/write path (updateColor's) rather than poking the encrypted file, so the
+        // test exercises the real serialisation of the new field.
+        val rewritten = store.loadAll().map {
+            if (it.id == stale) it.copy(embeddingModelId = "some-other-model") else it
+        }
+        store.wipeAll()
+        rewritten.forEach { store.save(it.name, it.embedding, it.createdAtMs, it.preferredColor, it.embeddingModelId) }
+
+        val removed = store.purgeForeignModel()
+
+        assertEquals(1, removed)
+        assertEquals(listOf("Current"), store.loadAll().map { it.name })
+        assertEquals(0, store.purgeForeignModel()) // idempotent: nothing foreign left
+    }
+
+    @Test
+    fun profilesStoredBeforeTheModelStampExistedAreTreatedAsForeign() {
+        // Every unstamped profile was written by TitaNet-small, the only model that ever shipped
+        // before the swap, so it must not survive into a build using a different one.
+        store.save("Legacy", floatArrayOf(1f, 0f), embeddingModelId = SpeakerProfileStore.LEGACY_UNSTAMPED_MODEL_ID)
+
+        assertEquals(1, store.purgeForeignModel())
+        assertTrue(store.loadAll().isEmpty())
+    }
+
     private companion object {
         val RETENTION_PLUS_ONE_DAY = SpeakerProfileStore.RETENTION_MS + java.util.concurrent.TimeUnit.DAYS.toMillis(1)
     }

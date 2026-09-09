@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
  *
  * RECORD_AUDIO (and POST_NOTIFICATIONS on API 33+) are pre-granted via [GrantPermissionRule], so
  * starting a session here exercises the real [AudioCaptureService] -- real [VadSilero], real
- * [TitaNetEmbedder], the emulator/device's actual mic input (silence or otherwise) -- not a mock,
+ * [SpeakerEmbedder], the emulator/device's actual mic input (silence or otherwise) -- not a mock,
  * same spirit as [PrivacyStorageAuditTest].
  */
 @RunWith(AndroidJUnit4::class)

@@ -31,7 +31,7 @@ from laberampel_research.clustering import OnlineClusterer
 from laberampel_research.diarize_baseline import split_into_chunks
 from laberampel_research.evaluate_diarization import STREAMS, reference_tuples
 from laberampel_research.share_error import matched_share_error
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 from laberampel_research.vad_pipeline import SAMPLE_RATE, compute_speech_frames, speech_intervals
 
 RESEARCH_DIR = Path(__file__).resolve().parents[1]
@@ -89,7 +89,7 @@ POLICIES = {
 }
 
 
-def embeddings_for(meeting: str, stream: str, embedder: TitaNetEmbedder) -> tuple[np.ndarray, np.ndarray]:
+def embeddings_for(meeting: str, stream: str, embedder: SpeakerEmbedder) -> tuple[np.ndarray, np.ndarray]:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache = CACHE_DIR / f"{meeting}.{stream}.npz"
     if cache.exists():
@@ -112,7 +112,7 @@ def embeddings_for(meeting: str, stream: str, embedder: TitaNetEmbedder) -> tupl
 
 def main() -> None:
     RESULTS_DIR.mkdir(exist_ok=True)
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     rows = []
     for meeting in MEETINGS:
         reference = reference_tuples(meeting)

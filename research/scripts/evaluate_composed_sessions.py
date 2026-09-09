@@ -30,7 +30,7 @@ import soundfile as sf
 
 from laberampel_research.diarize_baseline import split_into_chunks
 from laberampel_research.share_error import matched_share_error
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 from laberampel_research.vad_pipeline import SAMPLE_RATE, compute_speech_frames, speech_intervals
 
 RESEARCH_DIR = Path(__file__).resolve().parents[1]
@@ -91,7 +91,7 @@ def app_embeddings(session: str) -> tuple[np.ndarray, np.ndarray]:
     detected, frames = compute_speech_frames(COMPOSED_DIR / f"{session}.wav", MODELS_DIR / "silero_vad.onnx")
     intervals = speech_intervals(detected, frames.shape[1], SAMPLE_RATE.value)
     flat = frames.reshape(-1)
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     chunks, embs = [], []
     for start_s, end_s in split_into_chunks(intervals):
         audio = flat[int(round(start_s * SAMPLE_RATE.value)) : int(round(end_s * SAMPLE_RATE.value))]

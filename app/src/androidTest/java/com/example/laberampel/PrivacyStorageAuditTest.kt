@@ -15,14 +15,14 @@ import java.nio.ByteOrder
 
 /**
  * Phase 4 privacy audit (DEVELOPMENT_PLAN.md §5, second bullet): runs the *real* production
- * pipeline -- VadSilero -> SegmentAccumulator -> TitaNetEmbedder -> OnlineClusterer ->
+ * pipeline -- VadSilero -> SegmentAccumulator -> SpeakerEmbedder -> OnlineClusterer ->
  * SpeakerTimeAggregator, the same classes AudioCaptureService wires together, not a mock -- over
  * a bundled speech fixture, and asserts that none of the app's own private storage directories
  * gained a new file or a file that grew, in a full snapshot diff.
  *
- * This also exercises whether ONNX Runtime (used by both VadSilero and TitaNetEmbedder) or
- * sherpa-onnx's asset-based model loading (TitaNetEmbedder loads straight from
- * context.assets, never copying to a File first -- see TitaNetEmbedder.kt) write anything to
+ * This also exercises whether ONNX Runtime (used by both VadSilero and SpeakerEmbedder) or
+ * sherpa-onnx's asset-based model loading (SpeakerEmbedder loads straight from
+ * context.assets, never copying to a File first -- see SpeakerEmbedder.kt) write anything to
  * disk as a side effect of running inference, which is the concrete risk called out in §5
  * ("some inference runtimes memory-map or cache intermediate tensors").
  */
@@ -60,7 +60,7 @@ class PrivacyStorageAuditTest {
         val accumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
         val clusterer = OnlineClusterer(expectedSpeakers = 3)
         val aggregator = SpeakerTimeAggregator()
-        val embedder = TitaNetEmbedder(appContext)
+        val embedder = SpeakerEmbedder(appContext)
         var segmentsWithEmbeddings = 0
         try {
             for (i in 0 until numFrames) {

@@ -2,7 +2,11 @@
 
 # Vendored large/binary deps, fetched by scripts/fetch_vendored_deps.sh -- see
 # THIRD_PARTY_PROVENANCE.md. Not committed, same policy as research/data and research/models.
+# The speaker-embedding model: vendored, not committed (app/THIRD_PARTY_PROVENANCE.md), fetched by
+# app/scripts/fetch_vendored_deps.sh. Both names listed -- the TitaNet one so old checkouts don't
+# suddenly want to commit it, the ERes2Net one because it is what ships since 2026-09-09 (§30.9).
 /src/main/assets/nemo_en_titanet_small.onnx
+/src/main/assets/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx
 /src/main/jniLibs/
 
 # Release signing (Phase 5, DEVELOPMENT_PLAN.md §4): the real keystore and its credentials must

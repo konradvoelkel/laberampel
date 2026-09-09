@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import numpy as np
 
-from laberampel_research.titanet_embedding import TitaNetEmbedder
+from laberampel_research.speaker_embedding import SpeakerEmbedder
 
 SAMPLE_RATE = 16000
 
 
 def test_embedding_shape_and_determinism():
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     assert embedder.dim == 192
 
     t = np.arange(SAMPLE_RATE * 2) / SAMPLE_RATE  # 2s, comfortably above the model's min length
@@ -23,6 +23,6 @@ def test_embedding_shape_and_determinism():
 
 
 def test_too_short_segment_returns_none():
-    embedder = TitaNetEmbedder()
+    embedder = SpeakerEmbedder()
     audio = np.zeros(160, dtype=np.int16)  # 10ms, far below what the model needs
     assert embedder.embed(audio, SAMPLE_RATE) is None
