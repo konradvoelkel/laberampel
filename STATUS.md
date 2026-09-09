@@ -300,9 +300,13 @@ physical Pixel 10 Pro (not re-run there this pass).
   `app/THIRD_PARTY_PROVENANCE.md`); VAD and everything else still works there.
 - **A friend/family test session beyond the owner's own test** — Phase 3's stated exit criterion
   is technically met by the owner's 2026-09-04 test, but an independent tester hasn't tried it yet.
-- **No release keystore exists yet** — deliberately held back this pass at the owner's request (a
-  scaffold exists, see `app/keystore.properties.example`; a Play Store checklist and a draft
-  `PRIVACY_POLICY.md` are ready for whenever this is picked up, `DEVELOPMENT_PLAN.md` §14.2).
+- ~~No release keystore exists yet~~ — **done 2026-09-07** (`DEVELOPMENT_PLAN.md` §29.7/§14.2):
+  the keystore was generated outside the repo, its properties file is gitignored, and it was
+  verified by building a signed release APK and checking `apksigner`'s certificate fingerprint
+  against `keytool`'s. **What is still outstanding is the owner backing up the `.jks` file and its
+  password** — losing them means never being able to update the app under that identity again.
+  (This bullet said "no keystore exists" for two days after one did; that is exactly the drift
+  `CLAUDE.md` warns about.)
 - **Store listing** (screenshots, privacy policy hosting, Play Console setup) — entirely
   unstarted; needs the owner's own Play Console access. `PRIVACY_POLICY.md` is a draft starting
   point, not yet reviewed or hosted anywhere.
@@ -358,9 +362,9 @@ a noise blip got tracked as a phantom speaker — root-caused and partly fixed, 
 2. **Make the repo public, or add specific friends as collaborators** — it's still private (owner's
    explicit choice, 2026-09-04); either move actually gets `v0.1.0-alpha` in front of anyone besides
    the owner.
-3. **Generate the release keystore** — either the owner runs the command in
-   `app/keystore.properties.example`, or explicitly authorizes it being run on their behalf
-   (`DEVELOPMENT_PLAN.md` §14.2). Not needed for friend-sharing a debug APK, only Play Store.
+3. ~~Generate the release keystore~~ — **done 2026-09-07**, with the owner's go-ahead
+   (`DEVELOPMENT_PLAN.md` §29.7). Signed release APKs build and verify. **Still owner-only: back
+   up the `.jks` and its password somewhere safe.**
 4. The live multi-speaker screenshot for the store listing, the on-device remember/forget flow +
    rename-dialog interaction check (§11.1/§11.2) — physical device is available, just not done yet
    — and, separately, a Google Play Developer account, hosting `PRIVACY_POLICY.md` properly, and
@@ -425,3 +429,19 @@ a noise blip got tracked as a phantom speaker — root-caused and partly fixed, 
     "Advanced", keep-screen-on) running in parallel; W4 reliability (45-min instrumented run,
     audio focus, read-error handling, second device) and W5 release/testers last. Six owner
     decisions are listed in §29.6.
+
+    **Status as of 2026-09-09** (§29.7 is the execution log, §30 the corpora pass): W0 done except
+    the owner's own far-field replay recordings and the composed-fixture assertion in
+    `DiarizationAccuracyTest`; **W1.1's gate is closed, not deferred** — three corpora and two
+    microphone geometries agree that pyannote segmentation wins on DER and loses on per-speaker
+    share, so the Android segmentation port is *not* happening for the share metric (§30.6), and
+    W1.4 (audio-source comparison) is what remains of W1; W2 shipped (count as a prior, plus
+    periodic global re-clustering); W3 partly shipped (stable rows, warm-up state, current-speaker
+    cue, keep-screen-on) with the before/after screen structure, count chips, landscape, dimmed
+    mode and the `strings.xml` copy pass still open; W4 has audio-focus/mic-loss/read-error
+    handling and a memory bound, and still needs the owner's 45-minute instrumented run and a
+    second device; W5 has the keystore and needs the Play Console.
+
+    Read item 12's §27 threads through that lens: Thread B (joint segmentation model) is what
+    §30.6 just closed, Thread C stays parked, and Thread A (embedding-model swap) is the one still
+    worth an afternoon.
