@@ -2251,3 +2251,72 @@ left as an explicit open question rather than built on the spot: the app could *
 a session where the best-match similarities cluster just above the threshold is exactly the
 signature of two people being folded together — and either say so or adapt. That is a design
 conversation with the owner, not a silent behaviour change.
+
+### 30.11 The app now says when a row is probably two people (2026-09-10)
+
+§30.10 ended on a question the owner answered with "build the detection and tell me when it
+happens." Built, measured first.
+
+**The statistic.** A slot holding two people is *not* one whose segments merely match its centroid
+weakly — quiet speech, short segments and someone turning away from the phone all do that to a
+single speaker. It is one whose segments fall into two internally-tight groups that do not resemble
+each other. So `BlendedSlotDetector` splits the slot's own embeddings in two and asks directly:
+
+```
+score = (how tightly each half clusters) - (how much the two halves resemble each other)
+```
+
+The subtraction is what makes it work across sessions. An absolute similarity between the halves is
+not comparable: how tightly one person's segments cluster depends on the room, the distance and the
+speaker (measured range on real slots: 0.35 to 0.91), so a fixed bar on it fires on quiet adults and
+misses loud children. Subtracting each half's own cohesion cancels most of that.
+
+**The bar was measured** (`scripts/measure_blend_detection.py` → `results/blend_detection.md`),
+against 134 genuinely-merged pairs and 73 genuinely-single slots:
+
+| bar | caught | false alarms |
+|---|---|---|
+| 0.05 | 81 % | 4 % |
+| **0.10** | **79 %** | **1 %** |
+| 0.15 | 74 % | 1 % |
+| 0.25 | 43 % | 0 % |
+
+0.10 ships. Positives come from speechocean762 child and adult pairs the shipped clusterer actually
+merged, plus real ICSI/AISHELL-4/LibriCSS slots whose ground-truth purity is ≤ 70 %; negatives are
+single speakers and real slots at ≥ 90 % purity, with the ambiguous middle excluded rather than
+forced into a class.
+
+**A methodology mistake worth recording, because it nearly killed a working feature.** The first
+version of the measurement labelled *every* slot the pipeline produced on a real session as a
+negative — assuming the pipeline was right — which filed the detector's true positives as false
+alarms and made it look useless (41 % caught at 16 % false alarms, no usable operating point). The
+ground truth was sitting in the same directory the whole time. Using it turned the same detector
+into 79 % at 1 %. **A detector can only be as good as the labels it is scored against**, and
+"assume the system under test is correct" is not a labelling scheme.
+
+**What ships.** `SessionClusterer.blendedSlots()` groups its existing segment buffer by slot and
+applies the detector — no extra memory, and it works with whole-session re-clustering off (§30.9),
+which is the shipped configuration. `AudioCaptureService` checks every 20 s and exposes
+`blendedSlots: StateFlow<Set<Int>>`; `MainActivity` shows a line on the affected row: *"Might be two
+people. If so, turn 'Telling voices apart' up in Settings."* Two deliberate choices:
+
+- **A flag is never withdrawn during a session.** A row blinking the warning on and off would be
+  worse than useless, and what it reports — that two voices were folded together earlier — stays
+  true of the totals on screen even if the newest segments look cleaner.
+- **It is advisory only.** Nothing in the pipeline reacts to it: no automatic re-clustering, no
+  threshold change. The person whose room it is can tell in one glance whether two people really
+  are sharing a row, and the app cannot.
+
+**One performance trap, avoided by measurement rather than luck.** The two-means seeding compares
+every pair, so an unbounded slot would be O(n²) inside the coroutine feeding the microphone — a
+45-minute session buffers thousands of segments per slot, i.e. tens of millions of 192-dimensional
+dot products per check. The detector judges an evenly-spread sample of at most 200 segments instead,
+and the measurement was re-run *with that cap in place* to confirm the operating point survives it
+(it does: 79 % / 1 % unchanged).
+
+Known limit, which is why the wording hedges: detection is strong when two people share a row
+roughly evenly — the reported case — and weak when one contributes only a little of the row's
+speech (the AISHELL-4 and ICSI blended slots score near zero). **A flag means "this row looks like
+two people"; the absence of one does not certify a row as clean.**
+
+53 → **60 unit tests**, 24 instrumented, 45 research-harness, all passing.

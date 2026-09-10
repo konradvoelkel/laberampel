@@ -125,6 +125,7 @@ class MainActivity : AppCompatActivity() {
     private var speechJob: Job? = null
     private var durationsJob: Job? = null
     private var centroidsJob: Job? = null
+    private var blendedSlotsJob: Job? = null
     private var healthJob: Job? = null
     private var currentSpeakerJob: Job? = null
 
@@ -135,6 +136,11 @@ class MainActivity : AppCompatActivity() {
     // across a table. Rows are now created once per slot and updated in place, in a stable order.
     private val speakerRows = mutableMapOf<Int, View>()
     private var currentSpeakerSlot: Int? = null
+
+    /** Slots the app believes hold more than one person (DEVELOPMENT_PLAN.md §30.11). Cleared only
+     * by starting a new session -- see AudioCaptureService.blendedSlots for why a flag is not
+     * withdrawn mid-session. */
+    private var blendedSlots: Set<Int> = emptySet()
 
     // Latest microphone health (DEVELOPMENT_PLAN.md §29.4 W4.2). Held here because the status
     // line has two independent inputs -- speech/silence and whether the mic is working at all --
@@ -161,6 +167,7 @@ class MainActivity : AppCompatActivity() {
             observeSpeechState()
             observeSpeakerDurations()
             observeSpeakerCentroids()
+            observeBlendedSlots()
             observeCaptureHealth()
             observeCurrentSpeaker()
         }
@@ -355,6 +362,7 @@ class MainActivity : AppCompatActivity() {
         speechJob?.cancel()
         durationsJob?.cancel()
         centroidsJob?.cancel()
+        blendedSlotsJob?.cancel()
         healthJob?.cancel()
         currentSpeakerJob?.cancel()
         currentSpeakerSlot = null
@@ -440,6 +448,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Surfaces "this row might be two people" (DEVELOPMENT_PLAN.md §30.11). Only the affected rows
+     * are re-rendered, and only when the set actually changes, so a session that never triggers it
+     * pays nothing and one that does doesn't redraw the list.
+     */
+    private fun observeBlendedSlots() {
+        val service = boundService ?: return
+        blendedSlotsJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                service.blendedSlots.collect { slots ->
+                    val newlyFlagged = slots - blendedSlots
+                    blendedSlots = slots
+                    newlyFlagged.forEach { slot ->
+                        speakerRows[slot]?.findViewById<TextView>(R.id.speakerRowBlendHint)?.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
+    }
+
     private fun observeSpeakerCentroids() {
         val service = boundService ?: return
         centroidsJob = lifecycleScope.launch {
@@ -466,6 +494,7 @@ class MainActivity : AppCompatActivity() {
         speakerListContainer.removeAllViews()
         speakerRows.clear()
         currentSpeakerSlot = null
+        blendedSlots = emptySet()
     }
 
     private fun displayNameFor(slot: Int): String =
@@ -601,8 +630,24 @@ class MainActivity : AppCompatActivity() {
             trackColor = MaterialColors.getColor(this, MaterialR.attr.colorSurfaceVariant)
         }
 
+        // "Might be two people" (DEVELOPMENT_PLAN.md §30.11). Created with every row and simply
+        // hidden, so raising it later does not relayout the list or make it flicker -- the same
+        // reason rows themselves are reused rather than rebuilt.
+        val blendHint = TextView(this).apply {
+            id = R.id.speakerRowBlendHint
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_BodySmall)
+            setTextColor(MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant))
+            text = getString(R.string.speaker_row_might_be_two_people)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+        }
+
         content.addView(header)
         content.addView(progress)
+        content.addView(blendHint)
         card.addView(content)
         return card
     }
@@ -623,6 +668,8 @@ class MainActivity : AppCompatActivity() {
             setIndicatorColor(speakerColor(slot))
             setProgressCompat((fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt(), true)
         }
+        row.findViewById<TextView>(R.id.speakerRowBlendHint).visibility =
+            if (slot in blendedSlots) View.VISIBLE else View.GONE
         applySpeakingHighlight(row, slot)
     }
 

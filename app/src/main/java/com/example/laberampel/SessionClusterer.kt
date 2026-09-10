@@ -74,6 +74,26 @@ class SessionClusterer(
     }
 
     /**
+     * Which speaker slots look like they are holding more than one person
+     * (DEVELOPMENT_PLAN.md §30.11, [BlendedSlotDetector]).
+     *
+     * Uses the segment buffer this class already keeps, grouped by the slot `OnlineClusterer`
+     * assigned -- so it costs no extra memory and stays useful even with whole-session
+     * re-clustering switched off (§30.9), which is the configuration that ships.
+     *
+     * Advisory only: nothing downstream changes what it counts or how it labels anyone. The result
+     * is shown to the person, whose room it is and who can tell in one glance whether two people
+     * really are sharing a row.
+     */
+    fun blendedSlots(): Set<Int> {
+        val bySlot = HashMap<Int, MutableList<FloatArray>>()
+        for (i in embeddings.indices) {
+            bySlot.getOrPut(onlineSlots[i]) { mutableListOf() }.add(embeddings[i])
+        }
+        return bySlot.filterValues { BlendedSlotDetector.isBlended(it) }.keys
+    }
+
+    /**
      * Re-clusters everything buffered and returns slot -> total duration.
      *
      * Slot identities are preserved: the fresh clustering is matched onto [OnlineClusterer]'s own

@@ -88,6 +88,18 @@ class AudioCaptureService : Service() {
      * up to one segment: a speaker is only known once their segment is complete and embedded. */
     val currentSpeakerSlot: StateFlow<Int?> = _currentSpeakerSlot.asStateFlow()
 
+    /**
+     * Slots that look like they hold more than one person (DEVELOPMENT_PLAN.md §30.11,
+     * [BlendedSlotDetector]). Advisory: nothing in the pipeline reacts to it, the UI just says so.
+     *
+     * A flag is never withdrawn during a session even if a later refresh would not raise it. A row
+     * that blinks "might be two people" on and off would be worse than useless, and the thing it
+     * reports -- that two voices were folded together earlier -- stays true about the totals on
+     * screen even if the newest segments happen to look cleaner.
+     */
+    private val _blendedSlots = MutableStateFlow<Set<Int>>(emptySet())
+    val blendedSlots: StateFlow<Set<Int>> = _blendedSlots.asStateFlow()
+
     private val _speakerCentroids = MutableStateFlow<Map<Int, FloatArray>>(emptyMap())
 
     /** Current running-mean embedding centroid per slot -- needed so a "remember this speaker"
@@ -260,6 +272,7 @@ class AudioCaptureService : Service() {
             val frame = ShortArray(frameSize.value)
             var consecutiveReadErrors = 0
             var lastReclusterAtMs = System.currentTimeMillis()
+        var lastBlendCheckAtMs = System.currentTimeMillis()
             var lastKChoiceAtMs = 0L
             try {
                 while (isActive) {
@@ -303,6 +316,11 @@ class AudioCaptureService : Service() {
                                 activeSessionClusterer.add(embedding, durationMs, speakerSlot)
 
                                 val now = System.currentTimeMillis()
+                                if (now - lastBlendCheckAtMs >= BLEND_CHECK_INTERVAL_MS) {
+                                    lastBlendCheckAtMs = now
+                                    // Union, never replacement: see _blendedSlots' own comment.
+                                    _blendedSlots.value = _blendedSlots.value + activeSessionClusterer.blendedSlots()
+                                }
                                 if (RECLUSTER_WHOLE_SESSION &&
                                     now - lastReclusterAtMs >= SessionClusterer.RECLUSTER_INTERVAL_MS
                                 ) {
@@ -487,6 +505,15 @@ class AudioCaptureService : Service() {
          * once there is a way to tell the two cases apart at runtime.
          */
         const val RECLUSTER_WHOLE_SESSION = false
+
+        /**
+         * How often the "is this row two people?" check runs (§30.11). Slower than the old
+         * re-clustering cadence on purpose: it is advisory, a two-way split over one slot's
+         * segments is not free, and nobody needs to be told within ten seconds -- the detector
+         * needs at least [BlendedSlotDetector.MIN_SEGMENTS] segments in a slot before it will say
+         * anything at all.
+         */
+        const val BLEND_CHECK_INTERVAL_MS = 20_000L
 
         const val EVICTABLE_SLOT_DURATION_MS = 2000L
 

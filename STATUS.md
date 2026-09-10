@@ -235,7 +235,18 @@ The 0.4 default is unchanged (it is right for adults). Left as an open design qu
 owner, not built unilaterally: the app could *detect* this signature -- best-match similarities
 sitting just above the threshold -- and say so, or adapt.
 
-Test counts: 53 unit, **24 instrumented** (all passing on the API 36 emulator), **45
+**2026-09-10, second pass -- the app now says when a row is probably two people**
+(`DEVELOPMENT_PLAN.md` §30.11), at the owner's request following the twins field report. A row whose
+segments fall into two internally-tight groups that don't resemble each other gets a line: *"Might
+be two people. If so, turn 'Telling voices apart' up in Settings."* The bar was measured against 134
+genuinely-merged pairs and 73 genuinely-single slots -- **79 % caught, 1 % false alarms** -- and the
+detector is advisory only: nothing in the pipeline reacts to it, and a flag is never withdrawn
+mid-session so the warning can't blink. Worth knowing: the first version of that measurement assumed
+every slot the pipeline produced was correct, which filed true positives as false alarms and made a
+working detector look useless (41 % / 16 %); using the ground truth that was already on disk turned
+it into 79 % / 1 %.
+
+Test counts: **60 unit**, **24 instrumented** (all passing on the API 36 emulator), **45
 research-harness**.
 
 ## What exists in the app

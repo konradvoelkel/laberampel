@@ -113,4 +113,44 @@ class SessionClustererTest {
         assertEquals(3000L, totals.values.sum())
         assertTrue("should not invent speakers from 3 segments", totals.size <= 1)
     }
+    /**
+     * [SessionClusterer.blendedSlots] groups the buffer by the slot `OnlineClusterer` assigned and
+     * asks [BlendedSlotDetector] about each one (DEVELOPMENT_PLAN.md §30.11). What this defends is
+     * the plumbing -- that a slot holding two voices is reported and a slot holding one is not,
+     * and that the answer is per slot rather than per session.
+     */
+    @Test
+    fun blendedSlotsReportsOnlyTheSlotHoldingTwoVoices() {
+        val clusterer = SessionClusterer(expectedSpeakers = 2)
+        // Slot 0: one voice. Slot 1: two clearly different voices folded together, which is the
+        // situation the owner hit with their ten-year-olds.
+        repeat(12) { clusterer.add(vectorAt(0.0, it), 1_000L, 0) }
+        repeat(6) { clusterer.add(vectorAt(1.0, it), 1_000L, 1) }
+        repeat(6) { clusterer.add(vectorAt(2.2, it), 1_000L, 1) }
+
+        assertEquals(setOf(1), clusterer.blendedSlots())
+    }
+
+    @Test
+    fun blendedSlotsIsEmptyBeforeThereIsEnoughToJudge() {
+        val clusterer = SessionClusterer(expectedSpeakers = 2)
+        repeat(4) { clusterer.add(vectorAt(0.0, it), 1_000L, 0) }
+        repeat(4) { clusterer.add(vectorAt(2.0, it), 1_000L, 0) }
+
+        assertTrue("a handful of segments must not be enough to accuse anyone", clusterer.blendedSlots().isEmpty())
+    }
+
+    /** A unit vector `index`-jittered around `angle`, so "same voice" and "different voice" are one
+     * parameter apart and a failure says which. */
+    private fun vectorAt(angle: Double, index: Int): FloatArray {
+        val jittered = angle + (index % 5 - 2) * 0.02
+        return FloatArray(16) { d ->
+            when (d) {
+                0 -> kotlin.math.cos(jittered).toFloat()
+                1 -> kotlin.math.sin(jittered).toFloat()
+                else -> 0f
+            }
+        }
+    }
+
 }

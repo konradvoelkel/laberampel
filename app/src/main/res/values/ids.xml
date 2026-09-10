@@ -7,4 +7,5 @@
     <item name="speakerRowName" type="id" />
     <item name="speakerRowDetail" type="id" />
     <item name="speakerRowBar" type="id" />
+    <item name="speakerRowBlendHint" type="id" />
 </resources>

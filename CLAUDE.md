@@ -129,6 +129,16 @@ the rate of two unrelated adults at the shipped 0.4, and mixed gender does not h
 Don't re-derive this from scratch -- `results/child_voice_separability.md` has the numbers, and
 whether the app should *detect* this case is an open design question the owner has not answered.
 
+**2026-09-10, second pass -- blended-row detection shipped** (§30.11). The app flags a speaker row
+that looks like two people ("Might be two people..."), using `BlendedSlotDetector`: split the slot's
+embeddings in two, score `(half cohesion) - (similarity between halves)`, fire above 0.10. Measured
+79 % caught / 1 % false alarms. It is **advisory only** -- nothing in the pipeline reacts, and a flag
+is never withdrawn mid-session by design. Detection is weak when one of the two people contributes
+only a little of the row, so absence of a flag certifies nothing. A methodology warning worth
+inheriting: the first measurement labelled every pipeline-produced slot as a correct negative, which
+filed true positives as false alarms -- score detectors against ground truth, never against the
+system under test.
+
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
 updated after real progress was made. A later revision separately claimed the repo had gone public

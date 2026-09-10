@@ -22,6 +22,11 @@
     <string name="increase_speaker_count">Increase expected speaker count</string>
     <string name="speaker_row_format">Speaker %1$d</string>
     <string name="speaker_row_detail_format">%1$s · %2$d%%</string>
+    <!-- DEVELOPMENT_PLAN.md §30.11: shown on a row whose voices don't match each other, which
+         usually means two people are being counted as one. Says what was noticed and what to do,
+         in the words of the control that fixes it ("Telling voices apart"), and hedges honestly:
+         the detector catches about four in five real cases and is occasionally wrong. -->
+    <string name="speaker_row_might_be_two_people">Might be two people. If so, turn “Telling voices apart” up in Settings.</string>
     <string name="speaker_empty_state">Nobody has spoken yet.</string>
     <string name="speaker_warming_up">Learning voices…</string>
     <string name="speaker_summary_label">Session summary</string>
