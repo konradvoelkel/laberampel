@@ -118,6 +118,17 @@ harness follows the app: `speaker_embedding.py` (was `titanet_embedding.py`) def
 model and embedding caches are keyed by model name -- a flat cache would silently serve the old
 model's vectors.
 
+**2026-09-10 -- children's voices are the app's hardest real case** (§30.10). A field report (the
+owner's ten-year-old twins merged into one speaker) turned up two things. First, a copy bug from
+§30.8: the threshold hint had the direction backwards. **The threshold is the bar to *join* an
+existing speaker -- up splits, down merges** -- so anyone debugging a "two people counted as one"
+report should raise it, never lower it. Second, measured on speechocean762 (CC BY 4.0, children and
+adults recorded alike, none of them twins): two unrelated ten-year-olds merge at roughly three times
+the rate of two unrelated adults at the shipped 0.4, and mixed gender does not help before puberty.
+0.5-0.55 is the band for a room of children; the 0.4 default stays because it is right for adults.
+Don't re-derive this from scratch -- `results/child_voice_separability.md` has the numbers, and
+whether the app should *detect* this case is an open design question the owner has not answered.
+
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
 updated after real progress was made. A later revision separately claimed the repo had gone public

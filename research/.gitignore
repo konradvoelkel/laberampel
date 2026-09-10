@@ -23,6 +23,7 @@ data/*/index.json
 # Embedding caches for those corpora (scripts/evaluate_external_corpora.py), same reasoning as
 # the AMI/composed caches below.
 data/cache/external_embeddings/
+data/cache/speechocean762_embeddings/
 
 # Same reasoning for larger model files -- silero_vad.onnx (1.8MB) is small enough to just
 # commit, but nemo_en_titanet_small.onnx (~40MB) isn't; PROVENANCE_titanet.md + checksum +

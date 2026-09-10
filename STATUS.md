@@ -212,6 +212,29 @@ TitaNet-small. On-device, the five-speaker share error improved from 6.4 to **5.
   `RECLUSTER_WHOLE_SESSION = false` is a default, not a deletion -- **this is the part the owner
   should sanity-check.**
 
+**2026-09-10 -- field report: two ten-year-olds counted as one person** (`DEVELOPMENT_PLAN.md`
+§30.10). The owner ran a session with their ten-year-old twins, one boy and one girl, and the app
+merged them, "even with very low threshold values."
+
+- **A copy bug of this project's own making pointed the wrong way.** §30.8's plain-language hint
+  under the threshold knob said "Turn up if one person is being split into two. Turn down if two
+  people are being merged into one" -- backwards. The threshold is the bar to *join* an existing
+  speaker, so turning it **up** splits and **down** merges. Fixed and reinstalled on the device.
+- **The substantive cause is children, not twins.** Measured on speechocean762 (CC BY 4.0, 250
+  speakers, ages 6-43, none of them twins): two *unrelated* nine-to-eleven-year-olds are about
+  three times more likely to merge at the shipped threshold than two unrelated adults (17 % of
+  pairs vs 6 %). Mixed gender does not help at that age (0.288 vs 0.293 cross-similarity) -- the
+  voice differences adults rely on mostly arrive at puberty.
+- **A threshold does exist**: no pair was unseparable, and 0.5-0.55 is the band for a room of
+  children against 0.4 for adults. The cost is quantified too -- at 0.55, 11 % of a child's own
+  utterance pairs also fall below the bar, so pushing further starts splitting one child in two.
+- Incidentally this re-validates the ERes2Net swap from another angle: it merges 48 child pairs
+  where TitaNet merged 89.
+
+The 0.4 default is unchanged (it is right for adults). Left as an open design question for the
+owner, not built unilaterally: the app could *detect* this signature -- best-match similarities
+sitting just above the threshold -- and say so, or adapt.
+
 Test counts: 53 unit, **24 instrumented** (all passing on the API 36 emulator), **45
 research-harness**.
 

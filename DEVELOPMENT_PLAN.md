@@ -2190,3 +2190,64 @@ have both would be a runtime signal for "more speakers than the estimate", which
 the on-device five-speaker share error improved 6.4 -> 5.4 pp mean and 8.0 -> 6.9 pp worst; the AMI
 four-speaker overlap improved 0.893 -> 0.915; the release APK shrank from 238 MB to 215 MB. 53 unit,
 **24 instrumented** and 45 research-harness tests pass.
+
+### 30.10 Field report: two ten-year-olds counted as one person (2026-09-10)
+
+The owner ran a real session with their ten-year-old twins, one boy and one girl, and the app
+merged them into a single speaker — "even with very low threshold values."
+
+**First, a bug in this project's own copy, which pointed the owner the wrong way.** §30.8's copy
+pass added a plain-language hint under the threshold knob reading *"Turn up if one person is being
+split into two. Turn down if two people are being merged into one."* That is backwards.
+`OnlineClusterer.similarityThreshold` is the bar a segment must **clear to join** an existing
+speaker: raising it makes joining harder and therefore splits, lowering it merges everything. So
+the person trying to separate two similar voices was told to turn the knob in the direction that
+merges them harder. Fixed; the string now reads *"Turn up if two people are being counted as one.
+Turn down if one person is being counted as two."* Worth stating plainly because it is the second
+time in this project that a *description* of a mechanism, rather than the mechanism, produced a bad
+result — §28's consent-dialog retention wording was the first.
+
+**Second, the substantive question, which the copy bug does not answer**: is this about *twins*
+being unusually alike, or about *children* being outside what an adult-trained embedding model can
+separate? Those lead to opposite next steps, so it was measured rather than argued.
+speechocean762 (openslr.org/101, CC BY 4.0 — `data/speechocean762/PROVENANCE.md`) is the control
+group: 250 speakers reading English under one recording setup, ages 6–43, age and gender per
+speaker, 20 utterances each, **none of them twins**.
+`scripts/measure_child_voice_separability.py` → `results/child_voice_separability.md`:
+
+| model | group | within-speaker | between-speaker | gap | merged at the shipped 0.4 |
+|---|---|---|---|---|---|
+| ERes2Net (shipped) | children 9–11 | 0.667 | 0.293 | 0.375 | **48/276 pairs** |
+| ERes2Net (shipped) | children 9–11, mixed gender | 0.669 | 0.288 | 0.381 | 43/253 pairs |
+| ERes2Net (shipped) | adults 20+ | 0.691 | 0.202 | 0.490 | 17/276 pairs |
+| TitaNet-small (previous) | children 9–11 | 0.718 | 0.341 | 0.377 | 89/276 pairs |
+| TitaNet-small (previous) | adults 20+ | 0.731 | 0.193 | 0.538 | 24/276 pairs |
+
+Three things follow:
+
+1. **It is mostly about children, not twins.** Two *unrelated* ten-year-olds are about three times
+   more likely to be merged at the shipped threshold than two unrelated adults (17 % of pairs
+   against 6 %). Being twins can only make that worse; the app would have struggled with any two
+   children that age.
+2. **Mixed gender does not help at ten.** Boy/girl child pairs score 0.288 against same-gender
+   children's 0.293 — indistinguishable. The voice differences adults rely on largely arrive at
+   puberty, so "one boy, one girl" is not the easy case it would be with adults.
+3. **No pair was fundamentally unseparable** (0/276 in every group): cross-speaker similarity never
+   exceeded within-speaker similarity, so a threshold *does* exist — it is just higher than the
+   default. For children the 95th percentile of cross-speaker similarity is **0.52**, against a
+   within-speaker mean of 0.67, so **0.5–0.55 is the band to try for a room of children**, where
+   0.4 is right for adults. The cost is honest and quantified: at 0.55, 11 % of a child's own
+   utterance pairs also fall below the bar, so pushing too far starts splitting one child into two
+   rows (the app compares against a running-mean centroid rather than another single segment, which
+   softens this, but does not remove it).
+
+Incidentally this also re-validates yesterday's swap from the other direction: ERes2Net merges 48
+child pairs where TitaNet-small merged 89, so the new model is markedly *better* on children too,
+not the cause of the field report.
+
+**Not changed: the 0.4 default.** It is right for adults, and the measurement gives no support for
+moving a global default to suit one room's age profile. What the data does support, and what is
+left as an explicit open question rather than built on the spot: the app could *notice* this case —
+a session where the best-match similarities cluster just above the threshold is exactly the
+signature of two people being folded together — and either say so or adapt. That is a design
+conversation with the owner, not a silent behaviour change.

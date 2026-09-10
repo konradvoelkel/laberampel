@@ -36,7 +36,7 @@
     <string name="settings_threshold_label">Telling voices apart</string>
     <string name="settings_applies_next_session">Changes apply the next time you start a session.</string>
     <string name="settings_threshold_applies_live">Applies immediately to the running session.</string>
-    <string name="settings_threshold_hint">Turn up if one person is being split into two. Turn down if two people are being merged into one.</string>
+    <string name="settings_threshold_hint">Turn up if two people are being counted as one. Turn down if one person is being counted as two.</string>
     <string name="rotary_knob_value_description">Telling voices apart, %1$d percent</string>
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
