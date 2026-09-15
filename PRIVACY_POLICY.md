@@ -1,7 +1,7 @@
 # Laberampel Privacy Policy
 
 _Draft, prepared 2026-09-04 as prep for a future Play Store listing (see `DEVELOPMENT_PLAN.md`
-§14.2). Not yet reviewed by the app's owner. A designed version of this same text is published at
+§14.2). **Reviewed and approved by the app's owner on 2026-09-15.** A designed version of this same text is published at
 https://claude.ai/code/artifact/747474eb-60c1-4cc8-8985-58303301462c as a starting point for a real
 hosting location — **that link is private until shared from the page's own share menu**, so it is
 not yet usable as a Play Console privacy policy URL. Either share it and use that link, or move
@@ -45,6 +45,10 @@ that same voice automatically in a future session without you re-entering their 
   voice hasn't been recognized again within 5 days.
 - **You can delete it all at any time**, immediately, from Settings → "Wipe remembered speakers."
 - **There's a limit of 8 remembered speakers** at a time in this version of the app.
+- **An update that changes how the app analyses voices deletes them too.** A remembered voice is
+  only meaningful to the version of the analysis that produced it, so if an app update replaces
+  that analysis, every remembered speaker is deleted on first launch and the app tells you so.
+  You can remember them again, with their consent, as before.
 
 ## What we (the developer) can see
 

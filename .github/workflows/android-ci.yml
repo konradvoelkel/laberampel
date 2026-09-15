@@ -68,8 +68,12 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+      # Since the ABI splits (DEVELOPMENT_PLAN.md §30.12) there is no single app-debug.apk: the
+      # build produces one slice per ABI plus the universal fallback. Upload all of them -- the
+      # arm64 slice is what a phone wants, the universal is what runs anywhere.
+      - name: Upload debug APKs
+        uses: actions/upload-artifact@v5
         with:
           name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
