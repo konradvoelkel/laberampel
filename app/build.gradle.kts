@@ -56,7 +56,16 @@ android {
             buildConfigField("boolean", "ENABLE_PROFILING", "true")
         }
         release {
-            isMinifyEnabled = false
+            // R8 on (2026-09-15, DEVELOPMENT_PLAN.md §30.12): the two dex files were 12 MB of a
+            // release APK, most of it library code the app never calls. The JNI surface that R8
+            // must not touch is pinned in proguard-rules.pro; the release build is smoke-tested on
+            // the emulator (model load + a full capture session) before it is trusted, since the
+            // instrumented suite runs against debug and would not catch a stripped JNI class.
+            isMinifyEnabled = true
+            // Resource shrinking deliberately off: AGP cannot combine it with ABI splits and an
+            // app bundle in one configuration (issuetracker.google.com/402800800), and this app's
+            // resources are a few hundred kilobytes next to 50 MB of native libraries per ABI.
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasReleaseSigningConfig) {
                 signingConfig = signingConfigs.getByName("release")
@@ -85,6 +94,25 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = false
+        }
+    }
+
+    // Per-ABI APKs for the sideload path (DEVELOPMENT_PLAN.md §30.12). The universal APK carries
+    // four ABIs' native libraries -- 177 MB of a 215 MB release build -- and a phone uses exactly
+    // one of them. Play solves this with the App Bundle (§12); anyone installing an APK directly
+    // (the owner, over wireless debugging; testers before Play) gets a slice a quarter the size
+    // instead. The universal APK is still produced, as the fallback that runs anywhere.
+    //
+    // x86 (32-bit) is deliberately absent from the split list: no sherpa-onnx build is vendored
+    // for it (app/THIRD_PARTY_PROVENANCE.md), so its only native content would be 33 MB of
+    // onnxruntime serving VAD alone. It stays inside the universal APK, so nothing that worked
+    // before stops working; it just does not get an APK of its own.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
         }
     }
 }

@@ -2320,3 +2320,47 @@ speech (the AISHELL-4 and ICSI blended slots score near zero). **A flag means "t
 two people"; the absence of one does not certify a row as clean.**
 
 53 → **60 unit tests**, 24 instrumented, 45 research-harness, all passing.
+
+## 30.12 APK size: per-ABI slices and R8 (2026-09-15)
+
+The universal release APK was 215 MB, of which **177 MB was native libraries for four ABIs** and a
+phone uses exactly one; 33 MB of that was x86 (32-bit) onnxruntime with no sherpa-onnx build to
+drive it. §12 already had the Play-side answer (the App Bundle, which lets Play serve one slice).
+What was missing was the sideload path -- the owner over wireless debugging, testers before Play --
+and the two cheap wins that apply to both.
+
+**Done.** `app/build.gradle.kts`:
+
+- **ABI splits** (`splits.abi`) for `arm64-v8a`, `armeabi-v7a`, `x86_64`, plus the universal APK
+  as the runs-anywhere fallback. x86 gets no slice of its own but stays inside the universal, so
+  nothing that worked before stops working -- see `THIRD_PARTY_PROVENANCE.md` for why no sherpa
+  build exists for it.
+- **R8 code shrinking on release** (`isMinifyEnabled = true`). The dex went from 11.6 MB to
+  1.6 MB. The rules in `proguard-rules.pro` pin what R8 must never touch: the vendored
+  `com.k2fsa.sherpa.onnx.**` bindings (the JNI side looks up classes, fields and constructors by
+  name, so a renamed field fails at *model-load time*, not build time), `ai.onnxruntime.**` and
+  the Silero wrapper for the same reason, and `-dontwarn` for two compile-only annotation classes
+  Tink references. **Resource shrinking is deliberately off**: AGP cannot combine it with ABI splits
+  and a bundle in one configuration (issuetracker.google.com/402800800), and resources are a few
+  hundred kilobytes here.
+
+| artifact | before | after |
+|---|---|---|
+| release, arm64-v8a (what a Pixel installs) | 215 MB (universal only) | **78 MB** |
+| release, universal | 215 MB | 205 MB |
+| debug, arm64-v8a | 230 MB (universal only) | 91 MB |
+| App Bundle (`bundleRelease`) | 116 MB | 96 MB |
+
+**Verified, not assumed -- and with the right build.** The instrumented suite runs against
+*debug*, so it cannot catch a JNI class that R8 stripped from *release*. The minified x86_64
+release APK was therefore installed on the emulator and driven by hand: the capture session
+started, `libsherpa-onnx-jni.so` loaded, the `SpeakerEmbeddingExtractorConfig` was read through
+reflection with the right model name, the UI reached "Listening -- silence" / "Learning voices…",
+the session stopped cleanly, and Settings opened with the encrypted profile store reporting
+"0 of 8 used" (the Tink path) and the debug-only microphone selector correctly absent. Zero
+exceptions in logcat. The split debug build then passed all 24 instrumented tests, and the
+release slice verifies against the release certificate.
+
+What this does not change: the 25 MB embedding model and the ~50 MB of arm64 native code are the
+floor. A smaller model (§23 / §27 Thread C territory) or a trimmed sherpa-onnx build are the only
+ways below ~70 MB, and neither is on the table.

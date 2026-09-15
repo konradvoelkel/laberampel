@@ -249,6 +249,12 @@ it into 79 % / 1 %.
 Test counts: **60 unit**, **24 instrumented** (all passing on the API 36 emulator), **45
 research-harness**.
 
+**2026-09-15 -- APK size** (`DEVELOPMENT_PLAN.md` §30.12): per-ABI splits and R8 take the APK a
+Pixel actually installs from 215 MB to **78 MB** (release) / 91 MB (debug); the App Bundle is
+96 MB. The R8-minified release was verified by driving it on the emulator (session, model load
+through JNI, Settings), not just by the debug-variant test suite. Install the `app-arm64-v8a-*`
+slice on a phone; the universal APK still exists as the fallback.
+
 ## What exists in the app
 
 `app/src/main/java/com/example/laberampel/`:

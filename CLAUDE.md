@@ -139,6 +139,13 @@ inheriting: the first measurement labelled every pipeline-produced slot as a cor
 filed true positives as false alarms -- score detectors against ground truth, never against the
 system under test.
 
+**2026-09-15 -- APK size** (§30.12): release is R8-minified and split per ABI. Install
+`app/build/outputs/apk/{debug,release}/app-arm64-v8a-*.apk` on the Pixel (78 MB release, 91 MB
+debug), not the 205 MB universal. `proguard-rules.pro` keeps `com.k2fsa.sherpa.onnx.**` and
+`ai.onnxruntime.**` whole because the JNI side resolves them by name -- don't "tidy" those rules,
+and remember the instrumented suite tests *debug*, so any change to R8 rules needs the release
+build driven on the emulator again (the procedure is in §30.12).
+
 **Read this reminder before repeating it**: an earlier revision of this file sat stale for about a
 day, telling readers to redo Phase 0 work that had already happened, because the file wasn't
 updated after real progress was made. A later revision separately claimed the repo had gone public
