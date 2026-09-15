@@ -69,11 +69,15 @@ jobs:
         run: ./gradlew assembleDebug
 
       # Since the ABI splits (DEVELOPMENT_PLAN.md §30.12) there is no single app-debug.apk: the
-      # build produces one slice per ABI plus the universal fallback. Upload all of them -- the
-      # arm64 slice is what a phone wants, the universal is what runs anywhere.
-      - name: Upload debug APKs
+      # build produces one slice per ABI plus the universal fallback. Only the arm64 slice is
+      # uploaded -- it is the one any real phone installs -- and it is kept for a week, not the
+      # default 90 days: by 2026-09-15 fifteen superseded 113 MB universal APKs had filled the
+      # account's artifact storage quota outright and every upload failed. Anything older is
+      # reproducible from its commit; a CI artifact is a convenience, not a record.
+      - name: Upload debug APK (arm64)
         uses: actions/upload-artifact@v5
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: app-arm64-v8a-debug
+          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
           if-no-files-found: error
+          retention-days: 7
