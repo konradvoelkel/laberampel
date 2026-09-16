@@ -26,11 +26,16 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.example.laberampel"
+        // The Play Store identity. Deliberately different from `namespace` (the Kotlin package,
+        // still com.example.laberampel): Play Console refuses com.example.* IDs, and this one is
+        // permanent from the first upload onward -- never change it again. Data directories and
+        // the instrumented-test package (`<applicationId>.test`) follow this value, not namespace.
+        applicationId = "de.konradvoelkel.laberampel"
         minSdk = 29
         targetSdk = 36
+        // versionCode must strictly increase with every Play upload, even within closed testing.
         versionCode = 1
-        versionName = "1.0"
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

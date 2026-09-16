@@ -48,10 +48,10 @@ cd .. && JAVA_HOME=<jdk17> ./gradlew assembleDebug assembleDebugAndroidTest
 adb -s <device> install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s <device> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb -s <device> shell am instrument -w -e class com.example.laberampel.VadSileroParityTest \
-    com.example.laberampel.test/androidx.test.runner.AndroidJUnitRunner
+    de.konradvoelkel.laberampel.test/androidx.test.runner.AndroidJUnitRunner
 
 # 3. Pull the on-device result and diff
-adb -s <device> pull /sdcard/Android/data/com.example.laberampel/files/vad_parity_android_result.json \
+adb -s <device> pull /sdcard/Android/data/de.konradvoelkel.laberampel/files/vad_parity_android_result.json \
     research/results/vad_parity_android_result.json
 cd research && PYTHONPATH=src .venv/bin/python scripts/check_parity_result.py
 ```

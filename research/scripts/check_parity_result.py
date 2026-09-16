@@ -2,7 +2,7 @@
 VadSileroParityTest) against the Python port's reference sequence for the same fixture.
 
 Usage:
-  adb pull /sdcard/Android/data/com.example.laberampel/files/vad_parity_android_result.json \
+  adb pull /sdcard/Android/data/de.konradvoelkel.laberampel/files/vad_parity_android_result.json \
       research/results/vad_parity_android_result.json
   PYTHONPATH=src .venv/bin/python research/scripts/check_parity_result.py
 """

@@ -1,9 +1,17 @@
 # Laberampel — Play Store listing draft
 
-_Draft, prepared 2026-09-04 as launch prep (`DEVELOPMENT_PLAN.md` §14.2). Ready to copy into Play
-Console once the owner has a developer account set up — nothing here has been submitted anywhere.
-Character counts are checked against Play Console's current limits at time of writing; re-verify
-if those limits have changed by the time this is actually used._
+_Draft, prepared 2026-09-04 as launch prep (`DEVELOPMENT_PLAN.md` §14.2); updated 2026-09-16 when
+the owner got a Play developer account (§14.2 has the 2026-09-16 state). Ready to copy into Play
+Console — nothing here has been submitted anywhere yet. Character counts are checked against Play
+Console's current limits at time of writing; re-verify if those limits have changed by the time
+this is actually used._
+
+## Package name
+
+**`de.konradvoelkel.laberampel`** (`applicationId` in `app/build.gradle.kts`, set 2026-09-16). Play
+Console refuses `com.example.*`, which is what the app had until then. The Kotlin `namespace` is
+still `com.example.laberampel` on purpose; only the Play identity changed. Permanent from the
+first upload onward.
 
 ## App name
 
@@ -68,11 +76,17 @@ likely honest answers given what this app actually does:
 
 ## Data safety form — answers based on actual app behavior
 
-- **Does your app collect or share any of the required user data types?** Collects: audio (via
-  microphone), processed transiently for the app's core function, never leaves the device, no
-  option to share it, deleted when the app is closed. One additional, narrower case: if a user
-  explicitly opts in per-speaker (see above), a derived voice-embedding value is stored locally
-  (never raw audio, never transmitted) until deleted or auto-expired.
+- **Does your app collect or share any of the required user data types?** Probably **No** — and
+  this is a correction (2026-09-16) of the earlier draft, which answered "collects: audio". Play's
+  Data safety form defines *collection* as transmitting data off the device; data processed only
+  in memory ("ephemeral processing") and data stored only on the device, never sent anywhere,
+  are explicitly *not* collection under that definition. Laberampel has no `INTERNET` permission,
+  so nothing can leave the device — the audio is processed in memory, and the opt-in
+  remembered-speaker embeddings are stored on-device only. Declaring "collects audio" would put
+  a "This app collects audio" label on the listing, which would be false under Play's own
+  definition. **Re-read the form's definitions when actually filling it in** and answer from
+  them, not from this note; the microphone permission itself is declared in the manifest and
+  needs no extra declaration here.
 - **Is data encrypted in transit?** Not applicable — no data transmission occurs; the app has no
   `INTERNET` permission.
 - **Can users request data deletion?** Yes — everything is deleted by closing the app (ordinary
@@ -84,15 +98,21 @@ likely honest answers given what this app actually does:
 
 ## Privacy policy URL
 
-Source text: `PRIVACY_POLICY.md` (repo root). A designed page of the same content is published at
-https://claude.ai/code/artifact/747474eb-60c1-4cc8-8985-58303301462c — **currently private**; it
-needs to be shared from the page's own share menu (or the content moved to a more permanent host
-like GitHub Pages) before it's usable as this field's value, and still needs the owner's own
-review of the wording first either way.
+**https://laberampel.konradvoelkel.de/privacy** — the owner's chosen permanent host (decided
+2026-09-16, not yet live as of that date; the owner hosts it themselves, deliberately not GitHub
+Pages). Source text: `PRIVACY_POLICY.md` (repo root), owner-reviewed 2026-09-15. Play requires
+this field for any track, closed testing included, because `RECORD_AUDIO` is a sensitive
+permission — the page has to be reachable before the first release can be rolled out.
 
 ## Screenshots
 
-`store_listing/screenshots/` (from the emulator, API 36, 2026-09-04):
+`store_listing/screenshots/` (from the emulator, API 36, 2026-09-04; reformatted 2026-09-16 to
+1344x2680 24-bit RGB — Play requires no alpha channel and a longest side no more than twice the
+shortest, and the raw 1344x2992 RGBA captures failed both. The height was reduced by removing
+verified-blank bands, not by cropping content, so nothing is cut off. **They show the pre-W3 UI**
+(flat threshold slider, old copy) — the shipped app has the rotary knob, count chips and the
+plain-language copy from §19/§30.8, so these should be retaken on the emulator before the listing
+goes to anyone who will compare them with the app):
 - `01_main_empty_light.png` — empty state, light theme
 - `02_main_listening_light.png` — a live session ("Listening — silence"; the emulator has no real
   mic, so this doesn't show live multi-speaker bars — that screenshot needs the physical device
@@ -100,9 +120,10 @@ review of the wording first either way.
 - `03_settings_light.png` — Settings, including the remembered-speakers section
 - `04_main_empty_dark.png` — empty state, dark theme
 
-Still needed before submission: a real live-session screenshot with actual multi-speaker bars
-(needs the physical device + real speech), and ideally a larger-screen/tablet screenshot per
-Play's current screenshot requirements at submission time.
+Still needed before submission: retaking the four above against the current UI; a real
+live-session screenshot with actual multi-speaker bars (needs the physical device + real speech);
+and ideally a larger-screen/tablet screenshot per Play's current screenshot requirements at
+submission time. Play's hard minimum is two phone screenshots, which the four above satisfy.
 
 ## Graphic assets
 
@@ -120,3 +141,10 @@ fit (Play no longer uses the literal "Alpha/Beta" track names, but Closed testin
 successor: a defined list of testers via email list or Google Group, not publicly listed). Needs
 from the owner: the tester list/group, and a decision on whether to also set up **Internal
 testing** first (fastest review, good for the very first upload before inviting anyone).
+
+Worth knowing when choosing the tester list (2026-09-16): personal developer accounts created
+after November 2023 must run a closed test with **at least 12 opted-in testers for 14 continuous
+days** before they can apply for production access. Irrelevant to the closed beta itself, but it
+sets the floor on how many people to invite if the app is ever to leave testing. The first
+closed-testing release is reviewed by Google before it reaches testers (hours to days), and
+`versionCode` must go up with every upload, including within the same track.

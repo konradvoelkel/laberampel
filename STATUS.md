@@ -401,9 +401,13 @@ physical Pixel 10 Pro (not re-run there this pass).
   password** — losing them means never being able to update the app under that identity again.
   (This bullet said "no keystore exists" for two days after one did; that is exactly the drift
   `CLAUDE.md` warns about.)
-- **Store listing** (screenshots, privacy policy hosting, Play Console setup) — entirely
-  unstarted; needs the owner's own Play Console access. `PRIVACY_POLICY.md` is a draft starting
-  point, not yet reviewed or hosted anywhere.
+- **Store listing / Play Console** — as of 2026-09-16 the owner has a developer account, the
+  repo side is ready (`applicationId` `de.konradvoelkel.laberampel`, signed AAB, Play-conformant
+  screenshots, `store_listing/LISTING.md` text incl. a corrected data-safety answer,
+  `PRIVACY_POLICY.md` owner-reviewed 2026-09-15). Still owner-side: back up the keystore, host the
+  policy at `laberampel.konradvoelkel.de/privacy`, create the app and the closed-testing track in
+  Play Console, upload, invite testers. Screenshots should be retaken against the current UI
+  first (they show the pre-W3 slider). Details: `DEVELOPMENT_PLAN.md` §14.2's 2026-09-16 block.
 - **The on-device remember/forget tap-through for §11.2** — the owner's own quick check on the
   physical device already caught one real bug (Settings' "Wipe remembered speakers" left the old
   name showing, "looks like wiping didn't work" — fixed same day, see `DEVELOPMENT_PLAN.md` §11.2's
@@ -461,8 +465,9 @@ a noise blip got tracked as a phantom speaker — root-caused and partly fixed, 
    up the `.jks` and its password somewhere safe.**
 4. The live multi-speaker screenshot for the store listing, the on-device remember/forget flow +
    rename-dialog interaction check (§11.1/§11.2) — physical device is available, just not done yet
-   — and, separately, a Google Play Developer account, hosting `PRIVACY_POLICY.md` properly, and
-   the actual Play Console submission.
+   — and, separately, ~~a Google Play Developer account~~ (exists since 2026-09-16), hosting
+   `PRIVACY_POLICY.md` at `laberampel.konradvoelkel.de/privacy`, and the actual Play Console
+   submission (repo side done 2026-09-16: `applicationId`, signed AAB, screenshots; §14.2).
 5. A friend/family test session beyond the owner's own test — still needs #2 above.
 6. Battery/thermal profiling across a full real session (`DEVELOPMENT_PLAN.md` §14.1) — the
    logging mechanism itself now works and is verified (§20); the actual field-test pass is still

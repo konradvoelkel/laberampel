@@ -11,7 +11,7 @@ was drafted. Don't re-ask about anything already resolved in §9's decisions log
 subsection below — check there first, including whether something already marked "done" has an
 open verification caveat attached (several do; that's not the same as "not done").
 
-## Where things actually stand (last updated 2026-09-09)
+## Where things actually stand (last updated 2026-09-16)
 
 Phases 0–5 each have a first pass done and verified with real on-device testing (both an
 emulator and the owner's physical Pixel 10 Pro), plus several substantial waves of work beyond the
@@ -139,6 +139,14 @@ inheriting: the first measurement labelled every pipeline-produced slot as a cor
 filed true positives as false alarms -- score detectors against ground truth, never against the
 system under test.
 
+**2026-09-16 -- Play Console prep** (§14.2, 2026-09-16 block): the owner now has a Play developer
+account. Three things Play would have rejected were fixed: `applicationId` (was `com.example.*`,
+now `de.konradvoelkel.laberampel` — permanent, `namespace` unchanged), the store screenshots
+(now 24-bit RGB, under 2:1 — but they still show the pre-W3 UI and should be retaken), and
+`versionName` (`0.1.0`, was `1.0`). `store_listing/LISTING.md`'s data-safety draft was corrected:
+by Play's definition on-device-only processing/storage is *not* "collection", so the honest answer
+is most likely "does not collect". `versionCode` must increase with every upload from here on.
+
 **2026-09-15 -- APK size** (§30.12): release is R8-minified and split per ABI. Install
 `app/build/outputs/apk/{debug,release}/app-arm64-v8a-*.apk` on the Pixel (78 MB release, 91 MB
 debug), not the 205 MB universal. `proguard-rules.pro` keeps `com.k2fsa.sherpa.onnx.**` and
@@ -162,9 +170,13 @@ is the one being kept current — this is a compressed pointer, not the authorit
   itself now exists, is release-excluded, and is verified to actually write its CSV file/header on
   a real emulator (§20, `BatteryThermalProfilerTest`, 2026-09-05) — but no field-test session has
   actually been logged and analyzed yet; procedure is in `DEVELOPMENT_PLAN.md` §14.1.
-- No release keystore generated yet (deliberately deferred, owner's explicit choice — a scaffold
-  exists, see `app/keystore.properties.example`, and a Play Store checklist + a draft
-  `PRIVACY_POLICY.md` are ready for whenever this is picked up, see §14.2).
+- ~~No release keystore generated yet~~ — it exists since 2026-09-07 (§14.2), and since
+  2026-09-16 the owner has a Play developer account, the `applicationId` is
+  `de.konradvoelkel.laberampel` (Play refuses `com.example.*`; the Kotlin `namespace` stays
+  `com.example.laberampel` on purpose), and a signed AAB builds. What's left is owner-side: back
+  up the keystore, host the privacy policy at `laberampel.konradvoelkel.de/privacy`, and drive
+  Play Console — the exact remaining list is in §14.2's 2026-09-16 block. **Never change the
+  `applicationId` again** once anything has been uploaded.
 - An emulator **is** available and usable in this environment — an AVD (`Pixel_9_Pro_XL`, API 36,
   `google_apis_playstore/x86_64`) already exists under `~/.android/avd`;
   `/home/konrad/Android/Sdk/emulator/emulator -avd Pixel_9_Pro_XL -no-window -no-audio

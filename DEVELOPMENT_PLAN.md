@@ -440,7 +440,7 @@ adb shell dumpsys batterystats --reset
 # ... run a real ~45 min live multi-speaker session on the physical device ...
 
 # Pull the app-specific battery attribution
-adb shell dumpsys batterystats com.example.laberampel > batterystats.txt
+adb shell dumpsys batterystats de.konradvoelkel.laberampel > batterystats.txt
 
 # Thermal status before/during/after (repeat during the session to see if/when it climbs)
 adb shell dumpsys thermalservice | grep -A5 "Current temperatures"
@@ -454,7 +454,65 @@ visible. Record results as a new `research/results/battery_profile_<date>.md` (o
 matching this repo's existing pattern of checked-in, dated result files rather than only a verbal
 report — see `research/results/` for the shape other benchmark write-ups already use.
 
-### 14.2 Release keystore + Play Console — most prep done 2026-09-04, keystore still blocked
+### 14.2 Release keystore + Play Console — most prep done 2026-09-04, keystore done 2026-09-07, repo side done 2026-09-16
+
+**2026-09-16 — the owner has a Play developer account; what changed and what is left.** Three
+things in the repo would have been rejected at upload and were fixed:
+
+1. **`applicationId` was `com.example.laberampel`** — Play Console refuses `com.example.*` outright.
+   Now **`de.konradvoelkel.laberampel`** (owner's choice). Only `applicationId` changed; the Kotlin
+   `namespace` and every package/class name stay `com.example.laberampel` — the AAB's manifest
+   confirms `de.konradvoelkel.laberampel` as the package with fully-qualified
+   `com.example.laberampel.MainActivity` etc. as components, which is fine. Consequences: the
+   instrumented-test package is now `de.konradvoelkel.laberampel.test`, the on-device data dirs
+   moved (`research/README.md`, `check_parity_result.py`, §14.1 and §20 paths updated), and a
+   device with the old package installed gets a *second* app rather than an upgrade — uninstall
+   the `com.example` one. **Permanent from the first upload; never change it again.**
+2. **Store screenshots** were 1344x2992 RGBA. Play's phone-screenshot rules: 24-bit PNG/JPEG with
+   no alpha, each side 320–3840 px, longest side at most twice the shortest (9:16 exactly is only
+   needed for *featuring* eligibility). Now 1344x2680 RGB, reduced by removing bands verified to be
+   uniform background (asserted pixel-wise, not eyeballed) so no content was cut; checked visually
+   on a contact sheet afterwards — the first attempt, cropping the bottom, took the Start button
+   with it. They still depict the pre-W3 UI (flat slider, old copy) and should be retaken.
+3. **`versionName`** `1.0` → `0.1.0` to match `v0.1.0-alpha`. `versionCode` stays 1 and must
+   strictly increase with every Play upload from now on, closed-testing uploads included.
+
+Also corrected in `store_listing/LISTING.md`: the data-safety draft answered "collects: audio",
+but Play defines collection as transmission off the device; ephemeral in-memory processing and
+on-device-only storage are explicitly excluded. With no `INTERNET` permission the honest answer
+is most likely "does not collect or share user data" — the draft would have put a false "collects
+audio" label on a privacy-first app. The owner should still answer from the form's own
+definitions at submission time.
+
+**Verified**: `./gradlew bundleRelease` (JDK 25) produces a signed
+`app/build/outputs/bundle/release/app-release.aab` (101 MB; contains all four ABIs including x86,
+which Play never serves to a phone — Dynamic Delivery hands each device only its own), package
+`de.konradvoelkel.laberampel`, `versionName` 0.1.0, `jarsigner -verify` reports the §14.2 key's
+`CN=Konrad Voelkel, O=Laberampel, C=DE`.
+
+**Owner-side, in order** (none of this can be done from a session):
+1. Back up `~/.android-signing/laberampel/laberampel-release.jks` and the password from
+   `app/keystore.properties`. On first upload this becomes the Play *upload key* for good (Play App
+   Signing is mandatory for new apps — accept "let Google generate the app signing key").
+2. Put `PRIVACY_POLICY.md`'s text live at **https://laberampel.konradvoelkel.de/privacy** (owner's
+   decision, self-hosted, not GitHub Pages — which would not work on a private free-plan repo
+   anyway). Required before any track can roll out, since `RECORD_AUDIO` is a sensitive
+   permission.
+3. Play Console → Create app (Laberampel, App, Free — "free" is irreversible, which is intended).
+4. Dashboard "Set up your app": privacy policy URL; App access = all functionality available
+   without special access; Ads = no; Content rating questionnaire; Target audience = 13+ or 18+
+   (**not** under-13 — that triggers the Families policy; children appearing as *speakers* is not
+   the same as targeting them as users); News app = no; Data safety (see the correction above);
+   Store listing from `LISTING.md` + `store_listing/assets/` + at least two screenshots.
+5. Testing → Closed testing → create a track, testers by email list or Google Group (Google
+   accounts required), upload the AAB, roll out. The first closed-testing release is reviewed by
+   Google before testers can see it (hours to days). Send testers the track's opt-in link.
+6. Personal accounts created after November 2023 need **≥12 opted-in testers for 14 continuous
+   days** of closed testing before production access can be requested — size the tester list with
+   that in mind if the app is ever to leave testing.
+
+Earlier state of this section follows.
+
 **Keystore**: ~~still not generated~~ **DONE 2026-09-07**, at the owner's explicit request. An
 earlier attempt (2026-09-04) was refused by the harness's own permission classifier; the owner's
 direct instruction this time resolved that. What exists now:
@@ -785,7 +843,7 @@ project's `minSdk` with no version gate needed).
 
 **Extraction**: no `FileProvider` exists in the manifest, and none was added for this -- a debug
 build is debuggable by definition, so `adb pull
-/data/data/com.example.laberampel/no_backup/profiling/` on the device used for a field test is the
+/data/data/de.konradvoelkel.laberampel/no_backup/profiling/` on the device used for a field test is the
 documented extraction path. Revisit only if a field tester without `adb` access ever actually needs
 this, not preemptively.
 
