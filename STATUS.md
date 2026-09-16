@@ -406,8 +406,7 @@ physical Pixel 10 Pro (not re-run there this pass).
   screenshots, `store_listing/LISTING.md` text incl. a corrected data-safety answer,
   `PRIVACY_POLICY.md` owner-reviewed 2026-09-15). Still owner-side: back up the keystore, host the
   policy at `laberampel.konradvoelkel.de/privacy`, create the app and the closed-testing track in
-  Play Console, upload, invite testers. Screenshots should be retaken against the current UI
-  first (they show the pre-W3 slider). Details: `DEVELOPMENT_PLAN.md` §14.2's 2026-09-16 block.
+  Play Console, upload, invite testers. Details: `DEVELOPMENT_PLAN.md` §14.2's 2026-09-16 block.
 - **The on-device remember/forget tap-through for §11.2** — the owner's own quick check on the
   physical device already caught one real bug (Settings' "Wipe remembered speakers" left the old
   name showing, "looks like wiping didn't work" — fixed same day, see `DEVELOPMENT_PLAN.md` §11.2's

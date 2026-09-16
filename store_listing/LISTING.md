@@ -106,13 +106,15 @@ permission — the page has to be reachable before the first release can be roll
 
 ## Screenshots
 
-`store_listing/screenshots/` (from the emulator, API 36, 2026-09-04; reformatted 2026-09-16 to
-1344x2680 24-bit RGB — Play requires no alpha channel and a longest side no more than twice the
-shortest, and the raw 1344x2992 RGBA captures failed both. The height was reduced by removing
-verified-blank bands, not by cropping content, so nothing is cut off. **They show the pre-W3 UI**
-(flat threshold slider, old copy) — the shipped app has the rotary knob, count chips and the
-plain-language copy from §19/§30.8, so these should be retaken on the emulator before the listing
-goes to anyone who will compare them with the app):
+`store_listing/screenshots/` — retaken 2026-09-16 on the emulator (API 36, release build,
+`de.konradvoelkel.laberampel`) against the **current** UI (count chips, rotary knob, plain-language
+copy). Captured as real renders with no pixel editing: the emulator display was set to 1344x2680
+(`wm size`, under Play's 2:1 ceiling) at density 432 (`wm density`, Android's own "display size"
+notch — at the stock 480 the Settings dialog no longer fits a 2:1 screen and scrolls), with
+SystemUI demo mode for a clean status bar (10:00, wifi, full battery). Saved as 24-bit RGB, which
+Play requires. The procedure is repeatable: boot the AVD, `adb install` the release x86_64 APK,
+`pm grant ... RECORD_AUDIO`, apply the `wm`/demo-mode settings, `screencap` each state, then
+`wm size reset`/`wm density reset`.
 - `01_main_empty_light.png` — empty state, light theme
 - `02_main_listening_light.png` — a live session ("Listening — silence"; the emulator has no real
   mic, so this doesn't show live multi-speaker bars — that screenshot needs the physical device
@@ -120,8 +122,7 @@ goes to anyone who will compare them with the app):
 - `03_settings_light.png` — Settings, including the remembered-speakers section
 - `04_main_empty_dark.png` — empty state, dark theme
 
-Still needed before submission: retaking the four above against the current UI; a real
-live-session screenshot with actual multi-speaker bars (needs the physical device + real speech);
+Still needed before submission: a real live-session screenshot with actual multi-speaker bars (needs the physical device + real speech);
 and ideally a larger-screen/tablet screenshot per Play's current screenshot requirements at
 submission time. Play's hard minimum is two phone screenshots, which the four above satisfy.
 

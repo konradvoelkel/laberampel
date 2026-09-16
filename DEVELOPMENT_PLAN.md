@@ -473,7 +473,11 @@ things in the repo would have been rejected at upload and were fixed:
    needed for *featuring* eligibility). Now 1344x2680 RGB, reduced by removing bands verified to be
    uniform background (asserted pixel-wise, not eyeballed) so no content was cut; checked visually
    on a contact sheet afterwards — the first attempt, cropping the bottom, took the Start button
-   with it. They still depict the pre-W3 UI (flat slider, old copy) and should be retaken.
+   with it. ~~They still depict the pre-W3 UI and should be retaken.~~ **Retaken the same day**
+   against the current UI on the emulator (release build, real package) as unedited renders: the
+   emulator display was set to 1344x2680 (`wm size`) at density 432 (`wm density`) — at the
+   stock 480 the taller knob-bearing Settings dialog scrolls and clips on a 2:1 screen — with
+   SystemUI demo mode for a clean status bar. `store_listing/LISTING.md` has the procedure.
 3. **`versionName`** `1.0` → `0.1.0` to match `v0.1.0-alpha`. `versionCode` stays 1 and must
    strictly increase with every Play upload from now on, closed-testing uploads included.
 

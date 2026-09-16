@@ -142,7 +142,7 @@ system under test.
 **2026-09-16 -- Play Console prep** (§14.2, 2026-09-16 block): the owner now has a Play developer
 account. Three things Play would have rejected were fixed: `applicationId` (was `com.example.*`,
 now `de.konradvoelkel.laberampel` — permanent, `namespace` unchanged), the store screenshots
-(now 24-bit RGB, under 2:1 — but they still show the pre-W3 UI and should be retaken), and
+(retaken the same day against the current UI as unedited emulator renders at 1344x2680, 24-bit RGB), and
 `versionName` (`0.1.0`, was `1.0`). `store_listing/LISTING.md`'s data-safety draft was corrected:
 by Play's definition on-device-only processing/storage is *not* "collection", so the honest answer
 is most likely "does not collect". `versionCode` must increase with every upload from here on.
