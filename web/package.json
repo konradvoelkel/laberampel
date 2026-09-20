@@ -1,0 +1,12 @@
+{
+  "name": "laberampel-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser version of Laberampel: on-device speaking-time balance, no network, no storage of audio.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "serve": "python3 -m http.server 8765 --bind 127.0.0.1"
+  },
+  "license": "MIT"
+}

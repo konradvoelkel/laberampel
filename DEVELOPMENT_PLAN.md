@@ -157,6 +157,10 @@ by `app/scripts/fetch_vendored_deps.sh` with checksums (`app/THIRD_PARTY_PROVENA
 12. **Cutesy default speaker names**: deferred by the owner (2026-09-05); don't build unprompted.
 13. **`applicationId` is `de.konradvoelkel.laberampel` forever** (2026-09-16); `namespace` stays
     `com.example.laberampel`.
+14-20. See §34.1 (2026-09-20): group presets; turns shown with seconds; loudness and a
+    level-only mode (decision 5 narrowed to the fairness display); the browser app is a
+    first-class target; in-house colour picker; session-only enrolment and an adult/child mode;
+    the repo goes public later under a licence still to be chosen (§34.10).
 
 ## 10. UI testing, Material 3 redesign, launcher icon (2026-09-04)
 
@@ -900,3 +904,332 @@ Lärmampeln.
 5. Adult/child classifier plus wait time in the harness; then the educator edition as a build
    flavour without "Remember".
 6. WebAssembly demo page, for Elternabende and iPhones.
+
+## 34. Work order after §33 (owner, 2026-09-20): the shared specification
+
+_The owner's decisions on §33, and the one specification the Android app, the browser app and
+the research harness implement against. Everything numeric here is a default; the harness
+measurements in 34.9 may move the enrolment length and the classifier threshold before release.
+Agents working on one stream must not edit this file; report back and it gets integrated here._
+
+### 34.1 Decisions taken (also appended to §9)
+
+14. **Group presets** (Adults / Mixed / Children) ship; the knob stays as the fine control.
+15. **Turns are recorded and shown next to seconds**, with a rationale page (34.7).
+16. **Loudness is measured per speaker**, and a **level-only mode** exists for the school market
+    with no speaker discrimination at all. Decision 5 (never a traffic light) is narrowed to the
+    *fairness* display: the level-only mode may use the classic Lärmampel colours, because that
+    is what a Kita expects from a Lärmampel and there is no person behind the colour.
+17. **The browser app is a first-class target with feature parity**, not a preview: teachers
+    have laptops and beamers, not work phones. The "no iOS" non-goal (§1) now means "no native
+    iOS app"; the browser app runs on iPhones and iPads.
+18. **The colour picker is in-house** (regain code control, drop the 2021 JitPack library).
+19. **Session-only enrolment ("say your name")** ships; **adult/child classification** ships as
+    a mode once the harness has measured it.
+20. **The repository will be made public at some point** under a licence still to be chosen
+    (34.8 has the analysis); the current MIT stays until then.
+
+### 34.2 Modes
+
+A session runs in exactly one mode, chosen on the setup screen and stored in settings:
+
+| mode | pipeline | display | who it is for |
+|---|---|---|---|
+| **Voices** (default) | VAD → segments → embedding → clustering → per-slot time, turns, loudness | one row/arc per voice | families, meetings |
+| **Adults vs children** | VAD → segments → embedding → adult/child classifier (no clustering, no identity) | two bars: adults, children; turns and wait time later | Kita, Klassenrat, educator self-reflection |
+| **Level only** | VAD + frame RMS, embedder never loaded | a level meter with a "too loud" line; classic Lärmampel colours | classrooms; the no-discrimination mode |
+
+No mode persists anything new. Enrolment embeddings live in RAM only (34.4).
+
+### 34.3 Group presets
+
+`groupPreset ∈ {ADULTS, MIXED, CHILDREN, CUSTOM}` → similarity threshold 0.40 / 0.50 / 0.55 /
+the knob's value (§30.10's measured band). Selecting a preset sets the knob; touching the knob
+sets the preset to CUSTOM. The preset chips sit on the setup screen under the count chips
+("Who's talking? Adults / Mixed / Children"); the knob stays in Settings (decision 8). Applies
+live like the knob.
+
+### 34.4 Session-only enrolment ("say your name")
+
+- Setup screen, Voices mode: under the count chips, one tile per expected speaker (2-8):
+  colour swatch, name field, a microphone button. Tapping the button captures until **3.0 s of
+  VAD speech** have accumulated or **8 s** have elapsed (whichever first), embeds the speech in
+  ≤ 2 s chunks exactly as the session pipeline does, and stores the **mean of the chunk
+  embeddings** as that tile's seed. The tile shows a check mark; tapping again re-records.
+- Seeds and names go to the service at Start as Intent extras (192 floats each, ≤ 8) and seed
+  the clusterer first, in tile order, count 1 each (same mechanics as remembered profiles).
+  Remembered profiles are seeded after them; a remembered profile whose cosine similarity to any
+  enrolment seed is ≥ the active threshold is skipped (same person, no second slot). Enrolled
+  slots are protected from eviction like remembered slots.
+- Lifetime: same as names today (in memory, survives Stop → Start, cleared by "New session"
+  only if the person clears the tiles; gone when the app process ends). Never written anywhere;
+  `PrivacyStorageAuditTest` gets an enrolment step so this is checked, not asserted.
+- The harness measures the enrolment length (34.9); 3.0 s is the default until then.
+
+### 34.5 Turns and loudness
+
+**Turn**: a maximal run of segments assigned to one slot such that consecutive segments of that
+slot are separated by less than `TURN_GAP_MS = 2000` (gap = this segment's start − previous
+segment's end of the same slot, start = arrival time − duration) and no segment of another slot
+lies between them. A turn is counted when it starts. Per slot: `turns`, `longestTurnMs` (sum of
+its segments' durations), `currentTurnMs`. A backchannel from someone else ends a turn; the
+rationale page says so. Display: "12 turns · longest 1:40" under the time and share; the
+"hasn't had a turn in a while" hint fires for a slot with ≥ 1 turn that has had none for
+`TURN_SILENCE_HINT_MS = 300_000` while others have; advisory, like the blended-row hint.
+
+**Loudness**: per segment, RMS over the int16 samples → dBFS = 20·log10(rms / 32768). Per
+slot a duration-weighted mean. Shown as a relative marker only ("louder than the group by
+4 dB"), only when |difference to the duration-weighted session mean| ≥ 3 dB, and only when the
+"Show loudness" setting is on (default off for Voices, on for the school modes). Phones apply
+AGC unevenly, so the number is a hint, never a measurement; the rationale page says so.
+
+**Level-only mode**: RMS per 512-sample frame, EMA with a 300 ms time constant, in dBFS. A big
+meter, a "too loud" line the person sets by tapping "this is too loud" while the room is at
+that level (stored per device in settings as dBFS, default −18), three bands (below −6 dB of
+the line, within, above) in the classic green/amber/red. Optional short chime above the line
+(off by default). Percentage of session time above the line in the summary.
+
+### 34.6 Adult/child classifier
+
+Logistic regression on the L2-normalised ERes2Net embedding: `p(child) = σ(w·x + b)`, weights
+exported by the harness to `research/models/adult_child_logreg.json` (`model_id`, `weights[192]`,
+`bias`, `threshold`, training-set description, held-out accuracy by age band) and copied into
+the app (`assets/`) and the browser app. Per segment: class = p ≥ threshold. Adults-vs-children
+mode sums durations and turns per class straight from segments, no clustering. In Voices mode
+the classifier is not shown (a wrong "child" tag on a row is worse than nothing).
+
+### 34.7 Layout, colours, rationale page
+
+- **Table view**: a ring (custom View / canvas): one arc per slot, length ∝ share, in the slot's
+  colour, turn count as small ticks on the arc, no oriented text inside the ring, the names in a
+  legend below. Toggle "Table view" in the toolbar, persisted; landscape defaults to it.
+- **Big-screen view** (browser): fullscreen, bars or ring at beamer size, high contrast, no
+  controls visible, `F` to toggle.
+- **Colour picker**: an in-house dialog with 12 fixed swatches, the eight Okabe-Ito colours
+  first (colour-blind safe), then four more from the brand palette; `SPEAKER_COLORS` becomes
+  the same list. The JitPack `ColorPicker` dependency is removed.
+- **Rationale page**: `docs/rationale/index.html` (English) and `docs/rationale/de.html`
+  (German), static HTML with no scripts, written to be shown in a WebView from the app and
+  linked from the browser app: why share and turns are both shown, what a turn is, what
+  loudness can and cannot tell, the family use, the educator use including §87 BetrVG / MAVO
+  (voluntary, self-administered, never visible to the Leitung), the accuracy caveats with the
+  §30 numbers, and the privacy design.
+
+### 34.8 Browser app (`web/`)
+
+Static site, no build step required to run (ES modules), deployable as a folder on any host or
+opened from disk; PWA manifest and service worker so it works offline after the first load.
+Pipeline identical to Android: Silero VAD with the ported state machine (parity-checked against
+`research/results/vad_parity_reference.json`), `SegmentAccumulator`, ERes2Net via sherpa-onnx's
+WebAssembly build pinned to the app's v1.13.7 (fallback if the wasm bundle does not expose the
+embedding extractor: onnxruntime-web on the same `.onnx` with a JS fbank, accepted only with a
+parity test of cosine ≥ 0.99 against harness embeddings on a fixture), `OnlineClusterer` with
+the count prior, `BlendedSlotDetector`, turns, loudness, all three modes, presets, enrolment,
+"For the room", the rationale page, microphone device selection with a note that laptop
+microphones are poor and a USB/Bluetooth conference microphone helps, big-screen view.
+Privacy: a `Content-Security-Policy` meta tag with `connect-src 'none'` after load (the model
+and wasm are same-origin files), no analytics, no storage of audio or embeddings; `localStorage`
+only for the same settings Android keeps. Vendored binaries are fetched by
+`web/scripts/fetch_vendored_deps.sh` with checksums, mirroring the app. Tests: node's test
+runner on the ported pipeline classes, plus the VAD and embedding parity checks. Remembered
+speakers: not in the browser app for now (no Keystore equivalent; a WebCrypto-encrypted
+IndexedDB store is possible later); everything else has parity.
+
+### 34.9 Harness measurements this work needs
+
+1. **Enrolment seeding** (`scripts/evaluate_enrolment_seeding.py`): for every session in
+   AISHELL-4, LibriCSS, ICSI and the composed set, told the true count, seed each true speaker
+   from the first N ∈ {2, 3, 5, 10} s of their ground-truth speech (mean of ≤ 2 s chunk
+   embeddings), run the shipped online pipeline over the whole session, score identity-matched
+   share error and DER against unseeded at the true count and at the default of 3. Report
+   whether the count prior and the preset threshold still matter once seeds exist. Caveat to
+   record: corpus enrolment is in-session speech, real enrolment is a read sentence before it.
+2. **Adult/child classifier** (`scripts/train_adult_child_classifier.py`): speechocean762
+   (ages 6-43, children ≤ 12 vs adults ≥ 18, speakers held out by group) plus adult far-field
+   segments from AMI/ICSI/AISHELL-4 as extra negatives so the classifier is not a
+   recording-condition detector; logistic regression on L2-normalised ERes2Net embeddings;
+   report held-out accuracy per age band (6-8, 9-11, 12-14, adults) and the false-child rate on
+   far-field adult meetings; export the JSON above. Known limit: 3-6-year-olds are absent from
+   every corpus on disk; say so in the results file.
+
+### 34.10 Licence for a public repository (analysis; decision 20 is still open)
+
+The owner wants a licence that makes competition difficult while letting enthusiasts modify the
+app. The candidates, with the two constraints that bite (Prototype Fund and F-Droid both require
+an OSI/FSF-recognised open-source licence; the vendored Apache-2.0/MIT parts are compatible
+with all of them):
+
+| licence | competitors | enthusiasts | OSI | Prototype Fund / F-Droid |
+|---|---|---|---|---|
+| MIT (current) | free to take everything, including into a closed product | yes | yes | yes |
+| **AGPL-3.0** | may sell it, but must publish every modification, including for network use; no closed fork, no quiet feature theft | yes | yes | yes |
+| PolyForm Noncommercial 1.0.0 | commercial use forbidden without a separate licence from the Verein | yes (noncommercial) | no | **no** |
+| Business Source 1.1 (converts to an open licence after N years) | production use restricted until the change date | yes | no | no |
+| Elastic 2.0 / SSPL | forbids offering it as a service, otherwise open-ish | yes | no | no |
+
+Recommendation: **AGPL-3.0 plus a registered word mark on the name**, and a contributor
+licence agreement from day one so the Verein can dual-license (AGPL publicly, a commercial
+licence to a Träger that wants a white-label build). The mark, not the code, is what stops a
+competitor in the market that matters: anyone may ship an AGPL fork, nobody may call it
+Laberampel or use the icon. This keeps the Prototype Fund and F-Droid open. If the owner prefers
+the stronger PolyForm Noncommercial, the price is those two channels; that trade is the decision.
+
+## 35. Outcomes of the §34 work order (2026-09-20)
+
+### 35.1 Harness: enrolment seeding and the adult/child classifier (§34.9)
+
+Both measured on 2026-09-20; 63 harness tests pass. Results in `research/results/enrolment_seeding.md`
+and `research/results/adult_child_classifier.md`; §30.2's corpus caveats apply throughout.
+
+**Enrolment seeding** (24 sessions: AISHELL-4, LibriCSS, ICSI, composed; seeds = mean of ≤ 2 s
+chunk embeddings of each speaker's first N s of solo ground-truth speech; shipped pipeline
+otherwise):
+- Seeding roughly **halves share error**: 4.2 → 2.4 pp mean, 10.2 → 6.1 pp worst speaker, DER
+  0.326 → 0.256 (3 s seeds, told the true count). LibriCSS at eight speakers 3.9 → 0.7 pp; the
+  composed set barely moves (each voice carries its own room).
+- **Length**: identity-matched error is flat from 2 s on, but the *named* error (tile i = slot i,
+  no re-matching, which is what the person sees) is 3.5 pp at 2 s (worst 10.0), 2.6 at 3 s
+  (worst 6.7), 2.4 at 5 s, 2.3 at 10 s. **3.0 s of VAD speech stays; 5 s if the tile tolerates it;
+  never 2 s.** The 8 s cap is fine.
+- **Seeds must keep adapting**: frozen seeds are worse at every length (named 7.2 vs 3.5 pp at
+  2 s). The running mean stays.
+- **The count prior stops mattering once everyone is enrolled** (2.4 pp at the true count vs 2.2
+  at the default 3; unseeded 4.2 vs 5.9): the tiles are the count.
+- Preset 0.40 vs 0.50 is indistinguishable with seeds on these adult corpora (2.4 vs 2.3 pp);
+  the preset's value for children (§30.10) is not testable here, since no corpus with turn labels
+  has children.
+- Caveat: corpus "enrolment" is in-session speech under the session microphone; real enrolment
+  is a read sentence beforehand, possibly at a different distance. Needs the owner's recordings.
+
+**Adult/child classifier** (logistic regression, numpy + scipy L-BFGS, L2 = 1e-3 by grouped CV,
+class-balanced, on L2-normalised ERes2Net embeddings; speechocean762 split by speaker, 77 child +
+96 adult speakers to train, 27 + 32 held out, seed 20260920; plus 4 500 far-field adult segments
+from AMI table array, ICSI and AISHELL-4, with 7 held-out meeting sessions for the far-field
+false-child rate):
+- **Threshold 0.47**: held-out accuracy 97.8 % overall (81.4 % on speechocean762 alone), child
+  recall 92.2 %, child precision 73.8 %, far-field adults called child 0.2 %. Per band: 6-8
+  99.3 %, 9-11 83.0 %, 12 90.0 %, 26+ 97.8 %; 13-17 (not trained on) 45.6 % called child.
+- The literal §34.9 rule ("max child recall with far-field false-child ≤ 5 %") picks 0.20, which
+  calls 57 % of close-talk held-out adults child; the ≤ 5 % constraint was kept and the best
+  balanced accuracy within it chosen. Documented in the results file with the sweep.
+- **Known weakness: young adult women.** 18-25-year-old women are called child 44.7 % of the time
+  (18-25 men 17.5 %, 26+ 2.2 %); the training set fits no better, so it is the embedding, not the
+  fit. Kita staff are largely young women. The rationale page says so; the adults-vs-children
+  mode is to be read as a trend, not a count, until a pitch feature or a different model fixes it.
+- **3-6-year-olds are absent from every corpus on disk**; the Kita end is unmeasured, stated in
+  the results file and in the JSON's `trained_on`.
+- Exported: `research/models/adult_child_logreg.json` (`model_id` `eres2net-voxceleb-16k-v1`,
+  asserted equal to `SpeakerEmbedder.MODEL_ID` by a test; 192 weights, bias, threshold) and
+  `adult_child_logreg_examples.json` (three raw embeddings with p(child) 0.9554 / 0.2311 / 0.2296,
+  tolerance 1e-6) so the Kotlin and JS ports are checked against the same numbers.
+- New harness code: `src/laberampel_research/{enrolment,adult_child}.py`,
+  `scripts/{evaluate_enrolment_seeding,train_adult_child_classifier}.py`, 18 tests.
+
+### 35.2 Android app (§34.2-§34.7)
+
+Built 2026-09-20; verified on the API 36 emulator only (no microphone), so every real-audio
+behaviour below is unverified until the owner runs it on the Pixel. Unit tests 61 → 97 (JVM,
+Paparazzi goldens re-recorded plus four new: ring and colour picker in both themes), instrumented
+25 → 26 (the privacy audit gained an enrolment run), all green; permission allowlist unchanged.
+
+What shipped, and the decisions the spec left open:
+- **Presets** (`GroupPreset` in `SessionMode.kt`, `AppSettings.applyGroupPreset` /
+  `applyKnobThreshold`): chips "Who's talking?" on the setup screen and, because the setup screen
+  is hidden while running, mirrored in the Settings dialog next to the knob, which is the live
+  path. A knob left exactly on a preset value reads as that preset; anything else is CUSTOM with
+  a hint line rather than a fourth chip.
+- **Turns and loudness** (`TurnTracker`, `LoudnessMeter`): fed in the service next to the
+  aggregator; rows show "N turns · longest m:ss"; the loudness line only at |Δ| ≥ 3 dB with "Show
+  loudness" on, which is stored per mode (off Voices, on the school modes); the quiet-slot hint is
+  checked on the 1 s elapsed tick and requires another slot to have *started* a turn in the last
+  five minutes, so a general pause flags nobody. Turns survive rotation and appear in the summary.
+- **Modes** (`SessionMode`): chips with a one-line description. Level-only: `LevelMeter` (EMA on
+  power, 300 ms, −60…0 dBFS, frames above the line counted whether or not they are speech),
+  `LevelMeterView` with the classic three colours (only here, decision 16), "This is too loud"
+  sets the line to the current level (persisted, live), `ToneGenerator` chime on the notification
+  stream, 180 ms, ≥ 3 s apart, upward crossings only, off by default; the embedder is never
+  constructed in this mode. Adults vs children: `AdultChildClassifier` (double precision,
+  L2-normalised, `model_id` checked against `SpeakerEmbedder.MODEL_ID`, a missing or foreign
+  asset disables the chip with "not available in this build"), two fixed non-renamable rows in
+  palette colours 1-2, no clustering, no blended-row or more-than-expected hints. The harness's
+  weights are in `assets/adult_child_logreg.json`; `AdultChildClassifierTest` reproduces the
+  three harness example probabilities to 1e-6 and checks that skipping normalisation fails.
+- **Enrolment** (`EnrolmentTilesView`, `EnrolmentRecorder`, `EnrolmentSession`): tiles with
+  swatch, name, microphone/check and clear; recording stops at 3.0 s of VAD speech or 8 s
+  ("Didn't hear enough" on timeout); the mean of the chunk embeddings is held in a process-wide
+  RAM object, deliberately outside the saved-state Bundle, cleared only by the tile's ✕ or process
+  end. Seeds travel as a packed FloatArray extra; the service seeds them first (count 1, still a
+  running mean, §35.1), then remembered profiles minus any with cosine ≥ threshold to a seed;
+  enrolled slots are protected in `findEvictableSlot`. A named-but-unrecorded tile is assigned to
+  the next free slot in speaking order, the same heuristic plain names always had (open question:
+  whether it should be assigned at all).
+- **Table view** (`ShareRingView`): arcs ∝ share, per-turn ticks with a 3° minimum spacing, the
+  current speaker's arc 1.3× thicker, no text inside, TalkBack description listing every slice, a
+  legend below with tap-to-rename in Voices; toolbar toggle persisted, landscape defaults to it,
+  hidden in level-only.
+- **Colour picker** (`SpeakerColorPicker`): twelve 48 dp swatches, Okabe-Ito ×8 then #332B5C
+  #4A4290 #7B6BC4 #5F5C72, named content descriptions in both languages, `SPEAKER_COLORS =
+  PALETTE`. The `Dhaval2404:ColorPicker` dependency is gone; JitPack stays for `android-vad`;
+  notices updated. The launcher icon keeps its literal three dots.
+- **Rationale page** (`RationaleActivity`): WebView over `assets/rationale/{index,de}.html`
+  (locale-chosen), JavaScript off, `blockNetworkLoads = true` (needs no permission; only
+  *allowing* network loads would), file and content access off; `app/scripts/copy_rationale.sh`
+  copies from `docs/rationale/`, the source of truth.
+- German twins exist for every new string. `LISTING.md` unchanged; store screenshots still show
+  the old palette and need retaking.
+
+Not verified (owner's Pixel): enrolment and seeded-slot behaviour with real voices, the
+remembered-profile skip at the threshold, turn counts and the quiet hint on real speech, loudness
+markers, the level meter and the −18 dBFS default against a real room, whether the chime feeds
+back into the meter, the classifier on real children, and TalkBack on the ring.
+
+**R8 release build verified by hand** (same day, x86_64 release slice on the API 36 emulator):
+the setup screen renders with the "Adults vs children" chip enabled, which means the classifier
+asset loaded and its `model_id` matched under minification; an adults-vs-children session starts
+(embedder and classifier constructed), stops into the summary, and the rationale WebView renders
+from assets; no errors in logcat. Release slices: arm64 81.7 MB, x86_64 90.9 MB, universal 214.6 MB.
+
+### 35.3 Browser app (`web/`, §34.8)
+
+Built 2026-09-20 as a static ES-module site with no build step and no npm dependencies (runtime
+or dev); `cd web && npm test` runs 80 node tests, `web/README.md` has the serve and test commands.
+Feature parity with Android except remembered speakers (§34.8): count chips, mode chips, presets,
+enrolment tiles, microphone selector with the laptop-microphone note, Voices rows with bars,
+turns and loudness, the ring, big-screen mode (`F`/`Esc`), settings, summary, level-only with
+meter and line, adults vs children, "For the room", the rationale link, English and German
+(`?lang=`, not persisted), light and dark, PWA manifest and service worker.
+
+Verified: **VAD parity 0 mismatches over 625 frames** against `research/results/vad_parity_reference.json`,
+in node and in Chrome; **embedding parity cosine 1.000000 on five fixture clips** (bar 0.99),
+in node and in Chrome, 66-149 ms per clip single-threaded; the classifier reproduces the three
+harness example probabilities to 1e-6; the UI driven end to end in the Browser tool with
+`getUserMedia` patched to loop the AMI fixture (no microphone exists here); a privacy scan test
+(`test/no_network.test.mjs`, the analogue of `ManifestPermissionsTest`) asserts no absolute URLs,
+no network API outside three named same-origin fetches, no storage API outside `settings.js`,
+and the CSP directives present.
+
+Decisions: **sherpa-onnx's wasm was not usable**: the v1.13.7 speaker-diarization bundle exports
+only the offline diarization API with its own baked-in models, and the VAD bundle is sherpa's VAD
+state machine, not android-vad's. So the §34.8 fallback shipped: onnxruntime-web (1.29.0, the
+nearest stable to the app's 1.28.0 pin, which has no npm release; §13's telemetry-file concern
+has no counterpart in a wasm build behind the CSP) running the app's exact `silero_vad.onnx`
+(extracted from the android-vad 2.0.6 AAR) and the same ERes2Net `.onnx`, with a JS port of
+kaldi-native-fbank v1.22.3 using sherpa's options for a 3D-Speaker model (80 bins, 25/10 ms,
+Povey window, dither 0, DC removal, pre-emphasis 0.97, `snip_edges=false`, high-freq 7600 Hz,
+`FLT_EPSILON` log floor, global-mean subtraction from the model metadata), accepted only because
+parity passes. Audio runs in an AudioWorklet feeding a Worker; `numThreads = 1` (no COOP/COEP
+needed). `getUserMedia` has AGC, noise suppression and echo cancellation off, mirroring
+`VOICE_RECOGNITION`. CSP (meta tag): `default-src 'self'; script-src 'self' 'wasm-unsafe-eval';
+worker-src 'self'; connect-src 'self'; …; media-src 'none'; object-src 'none'; frame-src 'none';
+base-uri 'none'; form-action 'none'`; `connect-src 'self'` rather than `'none'` because the wasm
+and models are same-origin fetches and a policy cannot change after load; `for-the-room.html`
+uses `'none'`. A meta CSP does not govern Workers, so hosts must send the same policy as a
+header (README). Vendored into gitignored `web/vendor/` (41 MB) by
+`web/scripts/fetch_vendored_deps.sh` with checksums, listed in `web/THIRD_PARTY_PROVENANCE.md`;
+`web/models/adult_child_logreg.json` is a committed copy of the harness file.
+
+Not verified: the service worker (registration fails in the automation browser with a generic
+fetch error although `sw.js` serves correctly; check in a normal browser), real microphones and
+rooms, Safari/iOS (16 kHz AudioContext, module workers), the resampler on hardware. Open:
+`sw.js`'s `CACHE_VERSION` must be bumped by hand per release; whether a laptop in a big room
+wants noise suppression on; whether the language choice should persist.

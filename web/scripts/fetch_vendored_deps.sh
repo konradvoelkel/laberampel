@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Fetches the binary dependencies of the browser app that are deliberately not committed to git
+# (web/vendor/ is gitignored), mirroring app/scripts/fetch_vendored_deps.sh. Every file, URL and
+# checksum is recorded in web/THIRD_PARTY_PROVENANCE.md; keep the two in step. Safe to re-run:
+# skips files that already exist and verifies checksums either way. Needs curl, tar, unzip,
+# sha256sum. Run once before serving web/ for the first time (or after a clean checkout).
+set -euo pipefail
+
+cd "$(dirname "$0")/.."  # web/
+VENDOR=vendor
+mkdir -p "$VENDOR/onnxruntime-web" "$VENDOR/models"
+
+# ---------------------------------------------------------------------------------------------
+# onnxruntime-web 1.29.0 (MIT). Runs both ONNX models in the browser (and in the node tests).
+# Why 1.29.0 and not the Android app's 1.28.0: onnxruntime-web 1.28.0 was never published to npm
+# (only a 1.28.0-dev build exists between 1.27.0 and 1.29.0); 1.29.0 is the nearest stable
+# release above it. The wasm build has no filesystem and the CSP blocks every network request,
+# so the §13 telemetry-file concern with 1.29.0 on Android does not carry over.
+# Only the wasm-only ES-module entry and the single-threaded-capable SIMD wasm are vendored:
+# no WebGPU/WebGL/JSEP, no threads (numThreads=1 avoids needing COOP/COEP headers).
+# ---------------------------------------------------------------------------------------------
+ORT_VERSION="1.29.0"
+ORT_TGZ_URL="https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-${ORT_VERSION}.tgz"
+ORT_TGZ_SHA256="7a934b7811c3b050ecfb7619722e2b4de771ce6da20520e17a2018a440316ef3"
+declare -A ORT_FILES=(
+  [ort.wasm.min.mjs]="14a0a63ad1a0fe8127722929fd16fb26c2e5352ea221bc9034d12daf314d0b92"
+  [ort-wasm-simd-threaded.mjs]="5a15f1fd086b3f6c2baf1f35105b8f502653b567e165cef80028870b39748747"
+  [ort-wasm-simd-threaded.wasm]="ec8580a9d7b9476ceee52e10a7f94124e4dc71a019d666ed6d4726697c109a4d"
+)
+
+# ---------------------------------------------------------------------------------------------
+# Silero VAD ONNX (MIT). The exact bytes the Android app runs: extracted from the android-vad
+# 2.0.6 AAR on JitPack, the same way research/models/PROVENANCE.md documents. The VAD parity
+# test (test/vad_parity.test.mjs) only means something against this exact file.
+# ---------------------------------------------------------------------------------------------
+SILERO_AAR_URL="https://jitpack.io/com/github/gkonovalov/android-vad/silero/2.0.6/silero-2.0.6.aar"
+SILERO_AAR_SHA256="4a771f0f332562d008209ff32ebc2e0eb270e517889dec82109fa7758790f24d"
+SILERO_ONNX="$VENDOR/models/silero_vad.onnx"
+SILERO_ONNX_SHA256="a35ebf52fd3ce5f1469b2a36158dba761bc47b973ea3382b3186ca15b1f5af28"
+
+# ---------------------------------------------------------------------------------------------
+# 3D-Speaker ERes2Net speaker-embedding model (Apache-2.0 repository licence; the checkpoint's
+# model card is still unread, see STATUS.md). Same file and checksum as the Android app vendors.
+# ---------------------------------------------------------------------------------------------
+EMBEDDING_ONNX="$VENDOR/models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
+EMBEDDING_SHA256="c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
+EMBEDDING_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
+
+check() {  # check <file> <sha256>
+  local actual
+  actual=$(sha256sum "$1" | cut -d' ' -f1)
+  [[ "$actual" == "$2" ]] || { echo "CHECKSUM MISMATCH for $1: $actual" >&2; exit 1; }
+  echo "checksum OK: $1"
+}
+
+tmp_dir=$(mktemp -d)
+trap 'rm -rf "$tmp_dir"' EXIT
+
+# --- onnxruntime-web ---
+need_ort=false
+for f in "${!ORT_FILES[@]}"; do [[ -f "$VENDOR/onnxruntime-web/$f" ]] || need_ort=true; done
+if [[ "$need_ort" == true ]]; then
+  echo "fetching onnxruntime-web ${ORT_VERSION} from npm..."
+  curl -fsSL -o "$tmp_dir/ort.tgz" "$ORT_TGZ_URL"
+  check "$tmp_dir/ort.tgz" "$ORT_TGZ_SHA256"
+  tar xzf "$tmp_dir/ort.tgz" -C "$tmp_dir"
+  for f in "${!ORT_FILES[@]}"; do cp -v "$tmp_dir/package/dist/$f" "$VENDOR/onnxruntime-web/$f"; done
+  cp "$tmp_dir/package/README.md" "$VENDOR/onnxruntime-web/README.md" 2>/dev/null || true
+else
+  echo "skip (exists): onnxruntime-web"
+fi
+for f in "${!ORT_FILES[@]}"; do check "$VENDOR/onnxruntime-web/$f" "${ORT_FILES[$f]}"; done
+echo "$ORT_VERSION" > "$VENDOR/onnxruntime-web/VERSION"
+
+# --- Silero VAD ---
+if [[ -f "$SILERO_ONNX" ]]; then
+  echo "skip (exists): $SILERO_ONNX"
+else
+  echo "fetching android-vad silero 2.0.6 AAR (for its silero_vad.onnx)..."
+  curl -fsSL -o "$tmp_dir/silero.aar" "$SILERO_AAR_URL"
+  check "$tmp_dir/silero.aar" "$SILERO_AAR_SHA256"
+  unzip -p "$tmp_dir/silero.aar" assets/silero_vad.onnx > "$SILERO_ONNX"
+fi
+check "$SILERO_ONNX" "$SILERO_ONNX_SHA256"
+
+# --- ERes2Net ---
+if [[ -f "$EMBEDDING_ONNX" ]]; then
+  echo "skip (exists): $EMBEDDING_ONNX"
+else
+  echo "fetching ERes2Net speaker-embedding ONNX model..."
+  curl -fsSL -o "$EMBEDDING_ONNX" "$EMBEDDING_URL"
+fi
+check "$EMBEDDING_ONNX" "$EMBEDDING_SHA256"
+
+# --- adult/child classifier weights (§34.6) ---
+# Not a download and not vendored: research/models/adult_child_logreg.json is small and is
+# committed as web/models/adult_child_logreg.json. This step only refreshes the copy when the
+# harness has produced a newer file, so the two cannot drift silently.
+LOGREG_SRC="../research/models/adult_child_logreg.json"
+LOGREG_DST="models/adult_child_logreg.json"
+if [[ -f "$LOGREG_SRC" ]] && ! cmp -s "$LOGREG_SRC" "$LOGREG_DST"; then
+  mkdir -p models
+  cp -v "$LOGREG_SRC" "$LOGREG_DST"
+  echo "note: $LOGREG_DST refreshed from the harness; commit it"
+fi
+
+echo "done."

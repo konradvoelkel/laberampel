@@ -1,0 +1,11 @@
+<!-- Toolbar icon for the "Table view" toggle (DEVELOPMENT_PLAN.md §34.7): a ring with one gap,
+     i.e. the share ring itself in miniature. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10c3.17,0 6,-1.48 7.83,-3.79l-2.37,-1.83C16.09,18.16 14.16,19 12,19c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7c3.53,0 6.43,2.61 6.92,6L22,11c-0.5,-5.05 -4.77,-9 -10,-9z" />
+</vector>

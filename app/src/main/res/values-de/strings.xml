@@ -97,4 +97,76 @@
         <item quantity="one">Mit diesem Update unterscheidet Laberampel Stimmen besser. Die eine gemerkte Stimme konnte dabei nicht übernommen werden und wurde gelöscht — du kannst die Person in der nächsten Sitzung wieder merken.</item>
         <item quantity="other">Mit diesem Update unterscheidet Laberampel Stimmen besser. Die %1$d gemerkten Stimmen konnten dabei nicht übernommen werden und wurden gelöscht — du kannst diese Personen in der nächsten Sitzung wieder merken.</item>
     </plurals>
+
+    <!-- §34 (2026-09-20): Modi, Voreinstellungen, „Sag deinen Namen“, Redebeiträge, Lautstärke,
+         Tischansicht. Entwurf einer Session, vom Owner zu prüfen. -->
+    <string name="setup_mode_label">Was soll das Handy messen?</string>
+    <string name="mode_voices">Stimmen</string>
+    <string name="mode_adults_vs_children">Erwachsene vs. Kinder</string>
+    <string name="mode_level_only">Nur Lautstärke</string>
+    <string name="mode_voices_description">Ein Balken pro Stimme: wer wie lange und wie oft gesprochen hat.</string>
+    <string name="mode_adults_vs_children_description">Zwei Balken, Erwachsene und Kinder. Niemand wird einzeln unterschieden.</string>
+    <string name="mode_level_only_description">Nur, wie laut es im Raum ist. Stimmen werden gar nicht unterschieden.</string>
+    <string name="mode_adults_vs_children_unavailable">„Erwachsene vs. Kinder“ ist in dieser Version nicht verfügbar.</string>
+    <string name="class_adults">Erwachsene</string>
+    <string name="class_children">Kinder</string>
+
+    <string name="setup_preset_label">Wer redet?</string>
+    <string name="preset_adults">Erwachsene</string>
+    <string name="preset_mixed">Gemischt</string>
+    <string name="preset_children">Kinder</string>
+    <string name="preset_custom_hint">Von Hand eingestellt unter Einstellungen › Stimmen unterscheiden.</string>
+
+    <string name="enrolment_label">Sag deinen Namen (optional)</string>
+    <string name="enrolment_hint">Tippe auf das Mikrofon und lass jede Person ein paar Sekunden reden. So bleibt der richtige Name eher bei der richtigen Stimme. Nichts wird gespeichert — beim Schließen der App ist es weg.</string>
+    <string name="enrolment_name_hint">Name</string>
+    <string name="enrolment_record_description">Stimme von %1$s aufnehmen</string>
+    <string name="enrolment_redo_description">Stimme von %1$s aufgenommen. Tippen, um es zu wiederholen.</string>
+    <string name="enrolment_clear_description">%1$s löschen</string>
+    <string name="enrolment_recording">Hört zu … weiterreden</string>
+    <string name="enrolment_done">Passt</string>
+    <string name="enrolment_failed">Zu wenig gehört. Versuch es noch einmal, etwas näher am Handy.</string>
+    <string name="enrolment_permission_needed">Zum Aufnehmen einer Stimme wird das Mikrofon gebraucht.</string>
+
+    <plurals name="speaker_row_turns">
+        <item quantity="one">%1$d Redebeitrag · längster %2$s</item>
+        <item quantity="other">%1$d Redebeiträge · längster %2$s</item>
+    </plurals>
+    <string name="speaker_row_quiet_hint">Schon eine Weile nicht mehr zu Wort gekommen.</string>
+    <string name="speaker_row_louder_format">Um %1$d dB lauter als die Gruppe</string>
+    <string name="speaker_row_quieter_format">Um %1$d dB leiser als die Gruppe</string>
+    <string name="settings_show_loudness_toggle">Lautstärke anzeigen</string>
+    <string name="settings_show_loudness_hint">Ein Hinweis, wer wen übertönen könnte, keine Messung — Handys regeln ihr Mikrofon selbst nach.</string>
+    <string name="settings_chime_toggle">Ton, wenn es im Raum zu laut wird (nur bei „Nur Lautstärke“)</string>
+
+    <string name="level_setup_hint">Das Handy zeigt, wie laut es im Raum ist. Tippe während der Sitzung auf „Das ist zu laut“, wenn der Raum so laut ist, wie du es nicht möchtest.</string>
+    <string name="level_band_below">In Ordnung</string>
+    <string name="level_band_near">Wird laut</string>
+    <string name="level_band_above">Zu laut</string>
+    <string name="level_meter_description">Lautstärke im Raum: %1$s</string>
+    <string name="level_too_loud_button">Das ist zu laut</string>
+    <string name="level_too_loud_set">Die Linie liegt jetzt bei der aktuellen Lautstärke.</string>
+    <string name="elapsed_caption_level_summary">Sitzungsdauer · davon %1$d %% über der Linie</string>
+
+    <string name="action_table_view">Tischansicht</string>
+    <string name="action_list_view">Listenansicht</string>
+    <string name="ring_description_item">%1$s: %2$d Prozent, %3$d Redebeiträge</string>
+    <string name="ring_description_empty">Noch hat niemand gesprochen.</string>
+
+    <string name="rationale_title">Warum Anteil und Redebeiträge?</string>
+
+    <string-array name="speaker_color_names">
+        <item>Orange</item>
+        <item>Himmelblau</item>
+        <item>Grün</item>
+        <item>Gelb</item>
+        <item>Blau</item>
+        <item>Zinnoberrot</item>
+        <item>Rosa</item>
+        <item>Grau</item>
+        <item>Dunkles Indigo</item>
+        <item>Indigo</item>
+        <item>Helles Indigo</item>
+        <item>Grauviolett</item>
+    </string-array>
 </resources>

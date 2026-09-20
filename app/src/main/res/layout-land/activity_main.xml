@@ -4,6 +4,7 @@
   five people is usually turned sideways, and the portrait layout wastes that shape by stacking a
   short list under a tall header. Here the setup/status column sits beside the speaker list, so
   more rows are visible at once and the percentages stay large enough to read from a metre away.
+  Since §34.7 landscape also defaults to the table view (the share ring) in the right column.
 
   Same view ids as the portrait layout: MainActivity finds views by id and knows nothing about
   which one it inflated, so the Espresso tests exercise both.
@@ -58,30 +59,21 @@
                     android:orientation="vertical">
 
                     <TextView
-                        android:id="@+id/tvSetupHeadline"
+                        android:id="@+id/tvModeLabel"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/setup_headline"
-                        android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-
-                    <TextView
-                        android:id="@+id/tvSetupHint"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="@string/setup_hint"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:text="@string/setup_mode_label"
+                        android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                     <HorizontalScrollView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:clipToPadding="false"
                         android:scrollbars="none">
 
                         <com.google.android.material.chip.ChipGroup
-                            android:id="@+id/speakerCountChips"
+                            android:id="@+id/modeChips"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             app:chipSpacingHorizontal="8dp"
@@ -90,6 +82,119 @@
                             app:singleSelection="true" />
 
                     </HorizontalScrollView>
+
+                    <TextView
+                        android:id="@+id/tvModeDescription"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/mode_voices_description"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <LinearLayout
+                        android:id="@+id/voicesSetup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvSetupHeadline"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/setup_headline"
+                            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+
+                        <TextView
+                            android:id="@+id/tvSetupHint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/setup_hint"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:clipToPadding="false"
+                            android:scrollbars="none">
+
+                            <com.google.android.material.chip.ChipGroup
+                                android:id="@+id/speakerCountChips"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:chipSpacingHorizontal="8dp"
+                                app:selectionRequired="true"
+                                app:singleLine="true"
+                                app:singleSelection="true" />
+
+                        </HorizontalScrollView>
+
+                        <TextView
+                            android:id="@+id/tvPresetLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            android:text="@string/setup_preset_label"
+                            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/presetChips"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            app:chipSpacingHorizontal="8dp"
+                            app:singleLine="true"
+                            app:singleSelection="true" />
+
+                        <TextView
+                            android:id="@+id/tvPresetCustomHint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/preset_custom_hint"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tvEnrolmentLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="20dp"
+                            android:text="@string/enrolment_label"
+                            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                        <TextView
+                            android:id="@+id/tvEnrolmentHint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/enrolment_hint"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        <com.example.laberampel.EnrolmentTilesView
+                            android:id="@+id/enrolmentTiles"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvLevelSetupHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/level_setup_hint"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:visibility="gone" />
 
                 </LinearLayout>
 
@@ -177,6 +282,38 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
+                <LinearLayout
+                    android:id="@+id/levelBlock"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <com.example.laberampel.LevelMeterView
+                        android:id="@+id/levelMeter"
+                        android:layout_width="match_parent"
+                        android:layout_height="72dp"
+                        android:contentDescription="@string/level_meter_description" />
+
+                    <TextView
+                        android:id="@+id/tvLevelBand"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:textAppearance="?attr/textAppearanceHeadlineMedium"
+                        tools:text="@string/level_band_below" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTooLoud"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/level_too_loud_button" />
+
+                </LinearLayout>
+
                 <TextView
                     android:id="@+id/tvListLabel"
                     android:layout_width="wrap_content"
@@ -186,6 +323,30 @@
                     android:visibility="gone"
                     tools:text="@string/speaker_summary_label"
                     tools:visibility="visible" />
+
+                <LinearLayout
+                    android:id="@+id/ringBlock"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <com.example.laberampel.ShareRingView
+                        android:id="@+id/shareRing"
+                        android:layout_width="220dp"
+                        android:layout_height="220dp"
+                        android:contentDescription="@string/ring_description_empty" />
+
+                    <LinearLayout
+                        android:id="@+id/ringLegend"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical" />
+
+                </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/speakerListContainer"

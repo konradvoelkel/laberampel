@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laberampel – why share and turns</title>
+<!-- Static page, no scripts, no external resources. Shown inside the app (WebView, JavaScript
+     off, network off) and linked from the browser app. German version: de.html. Source of
+     truth for the numbers: DEVELOPMENT_PLAN.md §30 and §34; keep them in step. -->
+<style>
+  :root { color-scheme: light dark; --ink:#1b1b1f; --muted:#5b5b66; --accent:#332B5C; --bg:#fbfaff; --rule:#d9d6e6; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#e6e3f2; --muted:#a9a6b8; --accent:#c4b8ff; --bg:#141320; --rule:#3a3750; } }
+  body { margin:0; padding:1.5rem 1.25rem 3rem; background:var(--bg); color:var(--ink); font:18px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width:42rem; margin-inline:auto; }
+  h1 { font-size:1.9rem; line-height:1.2; margin:0 0 .5rem; color:var(--accent); }
+  h2 { font-size:1.25rem; margin:2rem 0 .5rem; color:var(--accent); }
+  p, li { margin:.6rem 0; }
+  .lede { color:var(--muted); }
+  .note { border-left:4px solid var(--accent); padding:.25rem 0 .25rem 1rem; color:var(--muted); }
+  table { border-collapse:collapse; width:100%; font-size:.95rem; margin:.75rem 0; }
+  th, td { text-align:left; padding:.35rem .5rem; border-bottom:1px solid var(--rule); vertical-align:top; }
+  a { color:var(--accent); }
+  nav { font-size:.95rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<nav><a href="de.html">Deutsch</a></nav>
+<h1>Why share and turns</h1>
+<p class="lede">What Laberampel measures, what the numbers can and cannot tell you, and why it is built the way it is.</p>
+
+<h2>Two numbers, not one</h2>
+<p>Every voice gets two figures: its <strong>share</strong> of all speaking time, and its number of <strong>turns</strong>. Share answers "who filled the room". Turns answer "who got to speak at all".</p>
+<p>The research points at turns. When Anita Woolley and colleagues measured what made groups good at solving problems together (<em>Science</em>, 2010), the strongest signal was how evenly people took turns, not how much anyone said. When Rachel Romeo and colleagues counted what happened at home between small children and adults (<em>Psychological Science</em>, 2018), the number of back-and-forth turns predicted the children's language, and the raw number of words did not. A four-year-old's fair share of a dinner conversation is not a quarter of the seconds. It is a turn whenever they want one.</p>
+<p>Share still matters, because a room where one person takes every second turn but talks for a minute each time is not balanced either. So both are shown, and the family, the group or the class decides which "fair" it means tonight.</p>
+
+<h2>What counts as a turn</h2>
+<p>A turn begins when a voice starts speaking after someone else, or after it has itself been quiet for two seconds. It ends when another voice speaks. Under each name you see how many turns that voice took and how long the longest one lasted.</p>
+<p class="note">A short "mhm" from someone else ends a turn, so a person who is interrupted a lot will show more, shorter turns. That is a feature: it is what interruption looks like in numbers.</p>
+<p>If someone who has already spoken has had no turn for five minutes while others kept talking, the app says so on their row. It is a hint to the adult at the table, never a verdict, and it never singles out the person who talks most.</p>
+
+<h2>Loudness</h2>
+<p>When "Show loudness" is on, a row can say that a voice is louder or quieter than the group, by a few decibels. Treat this loosely. Phones and laptops adjust their microphone gain on their own, and someone sitting closer to the device sounds louder without speaking louder. Differences under three decibels are not shown at all.</p>
+<p>The <strong>level-only</strong> mode is different: it measures the loudness of the room and nothing else. No voices are told apart. It is the app's version of the classic classroom noise light, with a line you set yourself by tapping "this is too loud" while the room is at that level.</p>
+
+<h2>How accurate this is</h2>
+<p>Telling voices apart from one microphone on a table is approximate, and the app says so on every screen. Measured on public meeting recordings (a real table array with five to seven people, and replayed speech with eight), each voice's share is typically off by <strong>two to five percentage points</strong>, and in a large room by up to nine. The first minute of any session is unreliable while the app is still learning the voices.</p>
+<p>Two things move the number more than any setting: <strong>distance</strong> (put the device in the middle of the table) and <strong>age</strong>. Children's voices are harder to tell apart: two unrelated ten-year-olds are counted as one person about three times as often as two adults. The "Children" preset raises the bar for joining an existing voice, which helps. Saying your name before the session helps more, because the app then knows whom to expect instead of guessing. Children under about seven are not covered by any recording set we could measure on, so treat their rows as rough.</p>
+<p>These are numbers about the group, not evidence about a person. When a row looks wrong, it probably is; rename it, redo the enrolment, or laugh about it.</p>
+
+<h2>For families</h2>
+<p>Put the phone in the middle of the table, tap a colour each, say your names, and eat. Look at the ring now and then. The point is not to hit equal numbers; the point is that the person who always talks notices, and the one who never gets a word in sees that someone noticed too.</p>
+
+<h2>For Kitas and schools</h2>
+<p>The app fits the rituals that already exist: the Morgenkreis and the Kinderkonferenz in the Kita, the Klassenrat in primary school. It is the tool for the child whose job is to watch the time.</p>
+<p>The <strong>adults vs children</strong> mode is meant for educators who want to see their own talk share. It does not tell children apart from each other and attaches no identity to anyone; it only sorts each stretch of speech into "adult" or "child". Decades of classroom research say that adults talk most of the time and that children learn more when they do not. Mary Budd Rowe found in the 1970s that teachers wait about a second after asking a question, and that waiting three seconds makes children's answers several times longer. A future version will show that wait time.</p>
+<p class="note">Known weakness, measured: the adult/child sorting is trained on voices aged six to forty-three and works well for children under twelve and adults over twenty-five, but it calls young women in their early twenties "child" almost half the time. In a Kita team that is many of the staff. Until this improves, read the adults-vs-children numbers as a trend across a session, not as a count, and expect the children's bar to be too high when the educator is a young woman.</p>
+<p><strong>A note on the law.</strong> Measuring an educator's own talk share is, technically, a device that monitors an employee's work. In Germany that falls under the works council's right of co-determination (§ 87 (1) no. 6 BetrVG) and, for church-run Träger, the equivalent rules of the MAVO. Laberampel is built so that this stays a matter of personal reflection: it keeps no history, exports nothing, shows results only on the screen of the person who started it, and is meant to be used <strong>voluntarily, by the educator, for themselves</strong>. A Träger that wants to use it should say so in writing, agree it with the staff representation, and never ask to see anyone's numbers. Children are not identified in these modes; no voice is stored.</p>
+
+<h2>Privacy, in one paragraph</h2>
+<p>Laberampel has no permission to use the internet, so nothing can leave the device. Audio is never written anywhere; it is processed as it arrives and discarded. What you see on the screen is the only place the information exists, and it is gone when the app is closed. The one exception, on Android only, is "Remember this speaker", which you have to switch on per person, with their agreement; it is stored encrypted on the device and deleted after five days without hearing that voice. The app recommends remembering only yourself and never a child.</p>
+
+<h2>References</h2>
+<ul>
+  <li>Woolley, Chabris, Pentland, Hashmi, Malone. Evidence for a collective intelligence factor in the performance of human groups. <em>Science</em> 330 (2010).</li>
+  <li>Romeo et al. Beyond the 30-million-word gap: children's conversational exposure is associated with language-related brain function. <em>Psychological Science</em> 29 (2018).</li>
+  <li>Demszky et al. Does feedback on talk time increase student engagement? Evidence from a randomized controlled trial. <em>LAK</em> (2024).</li>
+  <li>Rowe. Wait time: slowing down may be a way of speeding up. <em>Journal of Teacher Education</em> 37 (1986).</li>
+  <li>Sedova et al. Do those who talk more learn more? <em>Learning and Instruction</em> 63 (2019).</li>
+</ul>
+</body>
+</html>

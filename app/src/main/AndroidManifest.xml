@@ -53,6 +53,13 @@
             android:exported="false"
             android:parentActivityName=".MainActivity" />
 
+        <!-- The rationale page (§34.7): a WebView over a bundled asset with JavaScript off and
+             network loads blocked; see RationaleActivity. -->
+        <activity
+            android:name=".RationaleActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
         <service
             android:name=".AudioCaptureService"
             android:exported="false"

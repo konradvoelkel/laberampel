@@ -6,17 +6,23 @@ _Last reviewed: 2026-09-20. What exists in the code right now, what is verified,
 
 ## Bottom line
 
-A privacy-sound, on-device speaking-time app that works for small groups around a table, verified
-on an emulator and the owner's Pixel 10 Pro, with a signed release build, Play-ready store assets,
-and a measured accuracy picture across four public corpora. It is not yet in anyone else's hands:
-the repo is private, no Play track exists, and the three highest-value remaining items all need
-the owner in a room (a 45-minute field run, phone-mic replay recordings, a second device).
+A privacy-sound, on-device speaking-time app in two forms with the same pipeline: the Android
+app and, since 2026-09-20, a browser app (`web/`) with feature parity (§34.8, §35.3) for
+teachers with laptops and beamers. Both show share *and* turns, have group presets, session-only
+enrolment ("say your name"), a table ring view, loudness, a level-only Lärmampel mode and an
+adults-vs-children mode (§34, §35). Verified on the emulator, in Chrome, and (Android, earlier
+work) on the owner's Pixel 10 Pro; signed release build; measured accuracy across four public
+corpora. Not yet in anyone else's hands: repo private, no Play track, no web host. Everything
+built on 2026-09-20 has never heard a real microphone.
 
 Accuracy, in the product's own metric (identity-matched per-speaker share error, after the 2 s
 display filter, told the true count; caveats in §30.2): AISHELL-4 real table array, 5-7 people,
 about 4.5-4.9 pp mean; LibriCSS replay, 8 people, 1.5 pp; ICSI close-talk, 5-7 people, ~4 pp.
 Room size is the largest predictor (small 1-2.6 pp, large 4.8-8.8 pp); the VAD loses 29 % of
 far-field speech; children under puberty merge about three times as often as adults.
+**Enrolment seeding roughly halves share error** (4.2 → 2.4 pp mean over 24 sessions, §35.1) and
+makes the count prior irrelevant. The adult/child classifier is 97.8 % on held-out data but calls
+young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (§35.1).
 
 ## What exists in the app
 
@@ -24,40 +30,65 @@ far-field speech; children under puberty merge about three times as often as adu
 
 - **`AudioCaptureService`** — foreground service, 16 kHz capture, Silero VAD gate, then
   `SegmentAccumulator` → `SpeakerEmbedder` (3D-Speaker ERes2Net via sherpa-onnx, NaN-guarded) →
-  `OnlineClusterer` (count as a prior, hard max 8, live threshold, slot eviction) →
-  `SpeakerTimeAggregator`. `SessionClusterer` keeps the session's embeddings in RAM for
+  `OnlineClusterer` (count as a prior, hard max 8, live threshold, slot eviction, enrolment and
+  remembered-profile seeds) → `SpeakerTimeAggregator`, `TurnTracker`, `LoudnessMeter`; in
+  level-only mode `LevelMeter` and no embedder; in adults-vs-children mode
+  `AdultChildClassifier` and no clustering (`SessionMode`, §34.2). `SessionClusterer` keeps the session's embeddings in RAM for
   `BlendedSlotDetector` (whole-session re-clustering is off). Exposes speech state, durations,
   current speaker, blended slots, centroids, capture health (OK / SILENCED / FAILED), session start
   time. Seeds remembered speakers at start. Notification with a real status-bar icon and a
   content intent.
 - **`SpeakerProfileStore`** — the one consent-gated persistence path: encrypted, no-backup dir,
   cap 8, 5-day expiry, model-stamped and purged on model change.
-- **`MainActivity`** — before/during/after screens: count chips 2-8 under "Who's in the
-  conversation?", a pulsing listening indicator, a session timer, per-speaker cards (name, time,
-  percentage, animated bar in the speaker's colour, current speaker outlined, "Might be two
-  people" hint), frozen summary with session length and speech total, "New session". Rename
-  dialog with colour picker and Remember/Forget plus the consent dialog. Settings: VAD mode by room
+- **`MainActivity`** — before/during/after screens: mode chips, count chips 2-8 under "Who's in
+  the conversation?", group preset chips (Adults / Mixed / Children), enrolment tiles
+  (`EnrolmentTilesView`, `EnrolmentRecorder`, RAM-only `EnrolmentSession`), a pulsing listening
+  indicator, a session timer, per-speaker cards (name, time,
+  percentage, turns and longest turn, loudness marker, animated bar in the speaker's colour,
+  current speaker outlined, "Might be two people" and "hasn't had a turn" hints) or the
+  `ShareRingView` table view, the `LevelMeterView` in level-only mode, frozen summary with session length and speech total, "New session". Rename
+  dialog with the in-house 12-swatch `SpeakerColorPicker` and Remember/Forget plus the consent dialog. Settings: VAD mode by room
   type, the rotary threshold knob (live), remembered speakers count and wipe, dimming toggle,
   licences; debug builds add the profiler toggle and the capture-source selector. Keep-screen-on
   with dimming after three minutes. Landscape layout. Brand theme, light and dark. German
   localisation drafted (`values-de`).
 - **`ForTheRoomActivity`** — the large-type notice for people who did not install the app.
+- **`RationaleActivity`** — WebView (no JavaScript, no network) over `assets/rationale/`, copied
+  from `docs/rationale/{index,de}.html`, the page on why share and turns, loudness, accuracy, the
+  educator use and §87 BetrVG / MAVO, and privacy.
 - **`OpenSourceLicensesActivity`**, **`AppSettings`**, **`RotaryKnobView`**,
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
 Build: AGP 9.3.0 / Kotlin 2.4.10 / Gradle 9.7.1, compileSdk 37, targetSdk 36, minSdk 29, JVM 21;
-`applicationId de.konradvoelkel.laberampel`, `versionCode 2`, `versionName 0.1.0`; R8 on release,
+`applicationId de.konradvoelkel.laberampel`, `versionCode 2`, `versionName 0.1.0`; R8 on release
+(verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build. CI builds debug and runs unit tests on push to `main`.
 
-Tests: **61 unit** (JVM, including Paparazzi goldens), **25 instrumented**, **45 research-harness**,
-all passing as of 2026-09-20.
+Tests: **97 unit** (JVM, including Paparazzi goldens), **26 instrumented**, **63 research-harness**,
+**80 browser (node)**, all passing as of 2026-09-20.
+
+Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
+1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
+parity 0/625 mismatches and embedding parity cosine 1.000000 against the harness, in node and
+Chrome; strict CSP; PWA manifest and service worker; vendored binaries fetched by
+`web/scripts/fetch_vendored_deps.sh` into gitignored `web/vendor/`. Remembered speakers are not
+in the browser app.
 
 Research (`research/`): Python 3.13 harness mirroring the app's pipeline with exact VAD parity;
 corpora AMI, ICSI, AISHELL-4, LibriCSS, speechocean762 on `/media/konrad/xtraspace`; results as
-dated markdown/CSV under `research/results/`.
+dated markdown/CSV under `research/results/`; `models/adult_child_logreg.json` is the classifier
+both apps ship (§35.1).
 
 ## What's NOT yet verified
+
+- **Everything built on 2026-09-20 (§34/§35) with real audio**: enrolment tiles and seeded slots,
+  the remembered-profile skip, turn counts and the quiet hint, loudness markers, the level meter's
+  −18 dBFS default and the chime in a real room, the classifier on real children, TalkBack on the
+  ring; in the browser additionally the service worker in a normal browser, real microphones,
+  Safari/iOS, and the resampler on hardware.
+- **The rationale page's German** (`docs/rationale/de.html`) and the new German strings: drafted
+  by a session, not yet reviewed by the owner.
 
 - **Battery/thermal over a real 45-minute session** (§14.1): the logger exists and is verified to
   write; no field run has been logged or analysed. The app has never been instrumented for its
@@ -94,7 +125,15 @@ dated markdown/CSV under `research/results/`.
 5. **Then**: host the privacy policy, create the Play closed-testing track, upload the AAB, invite
    twelve testers for fourteen days (§14.2).
 6. Deferred by the owner: cutesy default speaker names. Not designed.
-7. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
+7. **§33's suggestions the owner has not yet decided on**: Gradle dependency-verification
+   metadata and the MediaStore check in the privacy audit; Play's foreground-service video; local
+   session history (decision 3's scope); the Prototype Fund application (round 03, 1 Oct-30 Nov
+   2026, needs a public repo); the licence choice (§34.10 recommends AGPL-3.0 plus a word mark); a
+   neutral name for the educator edition; wait time in the adults-vs-children mode; a placement
+   check; a first-run card for "For the room" and reaching it from the notification; a debug-info
+   screen; F-Droid; retaking the store screenshots with the new palette and screens; hosting the
+   browser app.
+8. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
    audit, Play's foreground-service video), the family product (group presets, session-only
    enrolment, turns not seconds, table layout, the local-history decision), the educator edition
    re-scoped around adult/child share and wait time, funding (Prototype Fund round 03, applications

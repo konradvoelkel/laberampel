@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Content Security Policy (DEVELOPMENT_PLAN.md §34.8). Rationale in web/README.md "Privacy":
+     default-src 'self'      everything comes from this folder; nothing else is fetchable
+     script-src 'self' 'wasm-unsafe-eval'   ES modules from this folder; onnxruntime-web needs
+                             WebAssembly.instantiate, which CSP counts as eval unless allowed
+     worker-src 'self'       the pipeline worker and the audio worklet
+     connect-src 'self'      fetch() of the same-origin .wasm and .onnx files; a cross-origin
+                             request (analytics, CDN, telemetry) is blocked by the browser
+     img-src 'self' data:    the app icon; data: for the ring's canvas export
+     style-src 'self'        one stylesheet, no inline styles
+     media-src 'none' object-src 'none' frame-src 'none' base-uri 'none' form-action 'none' -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#332B5C">
+<meta name="referrer" content="no-referrer">
+<title>Laberampel</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="."><img src="icons/icon.svg" alt=""><span data-i18n="app_name">Laberampel</span></a>
+  <div class="status" aria-live="polite">
+    <span id="listeningDot" class="dot" role="img" aria-label=""></span>
+    <span id="statusText"></span>
+  </div>
+  <nav class="toolbar" aria-label="Toolbar">
+    <button id="btnTableView" type="button" aria-pressed="false" hidden></button>
+    <button id="btnBigScreen" type="button" hidden></button>
+    <button id="btnSettings" type="button" data-i18n="settings"></button>
+    <a id="linkForTheRoom" class="button" href="for-the-room.html" data-i18n="for_the_room_title"></a>
+    <a id="linkRationale" class="button" href="../docs/rationale/index.html" data-i18n="rationale_title"></a>
+    <label class="visually-hidden" for="langSelect" data-i18n="web_language"></label>
+    <select id="langSelect" aria-label="Language">
+      <option value="en">English</option>
+      <option value="de">Deutsch</option>
+    </select>
+  </nav>
+</header>
+
+<main>
+  <div id="loadNotice" class="notice" role="status"></div>
+
+  <section id="viewSetup" class="setup-only">
+    <h1 id="setupHeadline" data-i18n="setup_headline"></h1>
+    <p id="setupHint" class="hint" data-i18n="setup_hint"></p>
+    <div id="countChips" class="chips" role="radiogroup" aria-labelledby="countLabel"></div>
+    <span id="countLabel" class="visually-hidden" data-i18n="setup_headline"></span>
+
+    <h2 id="modeLabel" data-i18n="setup_mode_label"></h2>
+    <div id="modeChips" class="chips" role="radiogroup" aria-labelledby="modeLabel"></div>
+    <p id="modeDescription" class="hint"></p>
+
+    <div id="presetBlock">
+      <h2 id="presetLabel" data-i18n="setup_preset_label"></h2>
+      <div id="presetChips" class="chips" role="radiogroup" aria-labelledby="presetLabel"></div>
+      <p id="presetHint" class="hint" hidden data-i18n="preset_custom_hint"></p>
+    </div>
+
+    <div id="enrolBlock">
+      <h2 data-i18n="enrolment_label"></h2>
+      <p class="hint" data-i18n="enrolment_hint"></p>
+      <div id="enrolTiles" class="tiles"></div>
+    </div>
+
+    <p id="levelSetupHint" class="notice" hidden data-i18n="level_setup_hint"></p>
+
+    <h2 data-i18n="web_microphone_label"></h2>
+    <div class="mic-row">
+      <select id="micSelect" aria-labelledby="micSelectLabel"></select>
+      <span id="micSelectLabel" class="visually-hidden" data-i18n="web_microphone_label"></span>
+    </div>
+    <p class="hint" data-i18n="web_microphone_note"></p>
+    <p id="micStatus" class="hint"></p>
+
+    <div class="actions">
+      <button id="btnStart" class="btn primary" type="button" data-i18n="record"></button>
+    </div>
+  </section>
+
+  <section id="viewSession" hidden>
+    <p id="summaryLabel" class="subtle" hidden data-i18n="speaker_summary_label"></p>
+    <div class="elapsed" id="elapsed" aria-live="off">0:00</div>
+    <p class="elapsed-caption" id="elapsedCaption"></p>
+    <div id="sessionNotice" class="notice" hidden role="status"></div>
+
+    <div id="listView" class="rows" aria-live="polite"></div>
+
+    <div id="ringView" class="ring-wrap" hidden>
+      <canvas id="ring" role="img" aria-label=""></canvas>
+      <div id="ringLegend" class="legend"></div>
+    </div>
+
+    <div id="levelView" class="level" hidden>
+      <div id="bandLabel" class="band-label" aria-live="polite"></div>
+      <div class="meter" role="meter" id="levelMeter" aria-valuemin="-100" aria-valuemax="0" aria-valuenow="-100">
+        <div class="fill" id="levelFill"></div>
+        <div class="line-6" id="levelLine6"></div>
+        <div class="line" id="levelLine"></div>
+      </div>
+      <div class="actions">
+        <button id="btnTooLoud" class="btn" type="button" data-i18n="level_too_loud_button"></button>
+      </div>
+      <p id="levelNote" class="hint" role="status"></p>
+    </div>
+
+    <p id="hintFooter" class="subtle" hidden></p>
+
+    <div class="actions">
+      <button id="btnStop" class="btn danger" type="button" data-i18n="stop"></button>
+      <button id="btnNewSession" class="btn" type="button" hidden data-i18n="new_session"></button>
+    </div>
+  </section>
+  <p class="bigscreen-hint" data-i18n="web_big_screen_hint"></p>
+</main>
+
+<footer>
+  <p data-i18n="privacy_note"></p>
+  <p id="offlineStatus" role="status"></p>
+</footer>
+
+<dialog id="dlgSettings" aria-labelledby="settingsTitle">
+  <form method="dialog" class="dialog-body">
+    <h2 id="settingsTitle" data-i18n="settings"></h2>
+    <fieldset>
+      <legend data-i18n="settings_vad_sensitivity_label"></legend>
+      <label class="opt"><input type="radio" name="vad" value="NORMAL"><span data-i18n="settings_vad_normal"></span></label>
+      <label class="opt"><input type="radio" name="vad" value="AGGRESSIVE"><span data-i18n="settings_vad_aggressive"></span></label>
+      <label class="opt"><input type="radio" name="vad" value="VERY_AGGRESSIVE"><span data-i18n="settings_vad_very_aggressive"></span></label>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="settings_threshold_label"></legend>
+      <div class="range-row">
+        <input type="range" id="thresholdRange" min="0" max="100" step="1" aria-labelledby="thresholdLabel">
+        <output id="thresholdOut" for="thresholdRange">40 %</output>
+      </div>
+      <span id="thresholdLabel" class="visually-hidden" data-i18n="settings_threshold_label"></span>
+      <p class="hint" data-i18n="settings_threshold_hint"></p>
+      <p class="hint" id="thresholdApplies"></p>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="web_summary_speech_total" hidden></legend>
+      <label class="opt"><input type="checkbox" id="chkLoudness"><span><span data-i18n="settings_show_loudness_toggle"></span><br><span class="hint" data-i18n="settings_show_loudness_hint"></span></span></label>
+      <label class="opt"><span data-i18n="settings_level_line_label"></span><input type="number" id="lineDb" min="-60" max="0" step="1" aria-labelledby="lineDbLabel"><span>dBFS</span></label>
+      <span id="lineDbLabel" class="visually-hidden" data-i18n="settings_level_line_label"></span>
+      <label class="opt"><input type="checkbox" id="chkChime"><span data-i18n="settings_chime_toggle"></span></label>
+      <label class="opt"><input type="checkbox" id="chkDim"><span><span data-i18n="settings_dim_toggle"></span><br><span class="hint" data-i18n="settings_dim_hint"></span></span></label>
+    </fieldset>
+    <div class="dialog-actions">
+      <button type="button" id="btnSettingsReset" class="btn" data-i18n="settings_reset"></button>
+      <button type="submit" value="close" class="btn primary" data-i18n="web_close"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgRename" aria-labelledby="renameTitle">
+  <form method="dialog" class="dialog-body">
+    <h2 id="renameTitle" data-i18n="speaker_rename_title"></h2>
+    <label><span class="visually-hidden" data-i18n="speaker_rename_hint"></span><input type="text" id="renameInput" maxlength="40" autocomplete="off"></label>
+    <div id="colourGrid" class="colour-grid" role="group" aria-labelledby="colourTitle"></div>
+    <span id="colourTitle" class="visually-hidden" data-i18n="speaker_color_action"></span>
+    <div class="dialog-actions">
+      <button type="button" id="btnRenameClear" class="btn" data-i18n="speaker_rename_clear"></button>
+      <button type="submit" value="cancel" class="btn" data-i18n="settings_cancel"></button>
+      <button type="submit" value="ok" class="btn primary" data-i18n="ok"></button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/ui/app.js"></script>
+</body>
+</html>

@@ -1,12 +1,15 @@
 package com.example.laberampel
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -15,7 +18,6 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
-import android.animation.ValueAnimator
 import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -32,39 +34,38 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.radiobutton.MaterialRadioButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-import com.github.dhaval2404.colorpicker.MaterialColorPickerDialog
-import com.github.dhaval2404.colorpicker.model.ColorShape
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.radiobutton.MaterialRadioButton
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.konovalov.vad.silero.config.Mode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.google.android.material.R as MaterialR
 
 /**
  * Drives [AudioCaptureService], a continuous foreground-service capture backbone (Phase 1, see
  * DEVELOPMENT_PLAN.md §4) that now also runs Phase 2's diarization pipeline. This Activity picks
- * the expected speaker count before starting a session, starts/stops it, and reflects its live
- * speech/silence state and per-speaker running durations as proportional bars (Phase 3) — the
- * actual capture, VAD, embedding, and clustering all live in the service so they survive
- * backgrounding.
+ * the mode (§34.2), the expected speaker count and group preset (§34.3), optionally records
+ * session-only enrolment seeds (§34.4), starts/stops the session, and reflects its live
+ * speech/silence state and per-speaker running durations, turns and loudness (§34.5) as a list
+ * of bars or as the table view's ring (§34.7) -- the actual capture, VAD, embedding, and
+ * clustering all live in the service so they survive backgrounding.
  *
  * UI is built from idiomatic Material 3 components (Phase 5 redesign, DEVELOPMENT_PLAN.md §10):
- * a [MaterialToolbar] top app bar (settings lives there as a menu action instead of a floating
- * button that used to overlap other content), an [ExtendedFloatingActionButton] for the primary
- * record/stop action, and [MaterialCardView] + [LinearProgressIndicator] per speaker row instead
- * of hand-built [View]s.
+ * a [MaterialToolbar] top app bar, an [ExtendedFloatingActionButton] for the primary record/stop
+ * action, and [MaterialCardView] + [LinearProgressIndicator] per speaker row.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -74,7 +75,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvElapsed: TextView
     private lateinit var tvElapsedCaption: TextView
     private lateinit var setupBlock: LinearLayout
+    private lateinit var modeChips: ChipGroup
+    private lateinit var tvModeDescription: TextView
+    private lateinit var voicesSetup: LinearLayout
     private lateinit var speakerCountChips: ChipGroup
+    private lateinit var presetChips: ChipGroup
+    private lateinit var tvPresetCustomHint: TextView
+    private lateinit var enrolmentTiles: EnrolmentTilesView
+    private lateinit var tvLevelSetupHint: TextView
+    private lateinit var levelBlock: LinearLayout
+    private lateinit var levelMeter: LevelMeterView
+    private lateinit var tvLevelBand: TextView
+    private lateinit var btnTooLoud: MaterialButton
+    private lateinit var ringBlock: LinearLayout
+    private lateinit var shareRing: ShareRingView
+    private lateinit var ringLegend: LinearLayout
     private lateinit var btnNewSession: MaterialButton
     private lateinit var tvListLabel: TextView
     private lateinit var speakerListContainer: LinearLayout
@@ -82,6 +97,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var profileStore: SpeakerProfileStore
 
     private var settingsMenuItem: MenuItem? = null
+    private var tableViewMenuItem: MenuItem? = null
 
     private var isSessionRunning = false
     private var isSpeechDetected = false
@@ -89,6 +105,17 @@ class MainActivity : AppCompatActivity() {
     private var boundService: AudioCaptureService? = null
     private var speakerCount = AudioCaptureService.DEFAULT_EXPECTED_SPEAKERS
     private var dimRunnable: Runnable? = null
+
+    /** Whether the adult/child classifier asset is in this build (§34.6); decides whether the
+     * mode chip can be chosen at all. */
+    private var classifierAvailable = false
+
+    /** The mode of the running session, or of the last one while its summary is shown; null
+     * before any session. Read from the service on connect so a recreated Activity agrees. */
+    private var lastRunMode: SessionMode? = null
+
+    /** Table view (§34.7): the ring instead of the list. From settings, defaulting by orientation. */
+    private var tableView = false
 
     // Elapsed-time display (DEVELOPMENT_PLAN.md §32). While running, ticks once a second from the
     // service's own start timestamp; on stop the final value is frozen here so the summary can
@@ -102,8 +129,14 @@ class MainActivity : AppCompatActivity() {
     private var listeningPulse: ValueAnimator? = null
 
     // The last durations map seen while running -- frozen and displayed as the session summary
-    // after stop, instead of being cleared away (Phase 3: "a simple end-of-session view").
+    // after stop, instead of being cleared away (Phase 3: "a simple end-of-session view"). Turns,
+    // loudness and the level-only share above the line are frozen the same way (§34.5).
     private var lastKnownDurations: Map<Int, Long> = emptyMap()
+    private var lastKnownTurns: Map<Int, TurnTracker.Stats> = emptyMap()
+    private var lastKnownLoudness: Map<Int, Float> = emptyMap()
+    private var lastKnownLevelDb: Float = LoudnessMeter.SILENCE_DBFS
+    private var lastKnownAboveLineFraction: Float = 0f
+    private var quietSlots: Set<Int> = emptySet()
 
     // User-assigned speaker names (DEVELOPMENT_PLAN.md §11.1) -- in-memory only, scoped to this
     // Activity/app-process lifetime, NOT to a single recording session: survives a Stop -> Start
@@ -113,11 +146,9 @@ class MainActivity : AppCompatActivity() {
     // match: OnlineClusterer cold-starts its centroids every session, so "slot 0" in a new
     // session is whichever voice happens to speak first, not necessarily the same person who was
     // slot 0 last time -- a name can end up attached to the wrong person if the speaking order
-    // changes between restarts, UNLESS that speaker was explicitly remembered (§11.2), in which
-    // case AudioCaptureService seeds their slot from their saved voice embedding and
-    // onServiceConnected below restores their name (and color, see speakerColors) from that same
-    // seeded profile -- fixed 2026-09-05, this comment used to (incorrectly, by the time §11.2
-    // shipped) describe that restoration as not yet possible.
+    // changes between restarts, UNLESS that speaker was explicitly remembered (§11.2) or enrolled
+    // for this session (§34.4), in which case AudioCaptureService seeds their slot from that
+    // voice and onServiceConnected below restores their name (and colour) from the same source.
     private val speakerNames = mutableMapOf<Int, String>()
 
     // Per-speaker display color override (DEVELOPMENT_PLAN.md), mirroring speakerNames: in-memory
@@ -145,6 +176,14 @@ class MainActivity : AppCompatActivity() {
     private var blendedSlotsJob: Job? = null
     private var healthJob: Job? = null
     private var currentSpeakerJob: Job? = null
+    private var turnsJob: Job? = null
+    private var loudnessJob: Job? = null
+    private var levelJob: Job? = null
+
+    // Session-only enrolment (§34.4): at most one recording at a time, run in the Activity's
+    // lifecycle scope so leaving the screen cancels it and releases the microphone.
+    private var enrolmentJob: Job? = null
+    private var pendingEnrolmentTile: Int? = null
 
     // slot -> the row View already on screen for it (DEVELOPMENT_PLAN.md §29.4 W3). renderInto used
     // to removeAllViews() and rebuild every list from scratch on every completed segment, i.e.
@@ -152,6 +191,7 @@ class MainActivity : AppCompatActivity() {
     // places while people were still talking, which is the opposite of something you can glance at
     // across a table. Rows are now created once per slot and updated in place, in a stable order.
     private val speakerRows = mutableMapOf<Int, View>()
+    private val legendRows = mutableMapOf<Int, View>()
     private var currentSpeakerSlot: Int? = null
 
     /** Slots the app believes hold more than one person (DEVELOPMENT_PLAN.md §30.11). Cleared only
@@ -168,18 +208,21 @@ class MainActivity : AppCompatActivity() {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val binder = service as AudioCaptureService.LocalBinder
-            boundService = binder.getService()
+            val svc = binder.getService()
+            boundService = svc
             isBound = true
             isSessionRunning = true
+            lastRunMode = svc.sessionMode
             speakerProfileIdsBySlot.clear()
-            speakerProfileIdsBySlot.putAll(binder.getService().seededProfileIds)
+            speakerProfileIdsBySlot.putAll(svc.seededProfileIds)
             // Restore each remembered speaker's name and color from their seeded profile, so a
             // recognized voice looks like the same speaker again instead of "Speaker N" until
             // manually renamed every session.
-            binder.getService().seededProfiles.forEach { (slot, profile) ->
+            svc.seededProfiles.forEach { (slot, profile) ->
                 speakerNames[slot] = profile.name
                 profile.preferredColor?.let { speakerColors[slot] = it }
             }
+            applyEnrolmentNames(svc.enrolledSlotCount, svc.seededProfiles.size)
             updateUiForRunningState()
             observeElapsedTime()
             observeSpeechState()
@@ -188,6 +231,9 @@ class MainActivity : AppCompatActivity() {
             observeBlendedSlots()
             observeCaptureHealth()
             observeCurrentSpeaker()
+            observeTurns()
+            observeLoudness()
+            observeLevel()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -207,6 +253,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    private val requestEnrolmentPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val tile = pendingEnrolmentTile
+            pendingEnrolmentTile = null
+            if (granted && tile != null) {
+                startEnrolment(tile)
+            } else if (tile != null) {
+                enrolmentTiles.showStatus(tile, getString(R.string.enrolment_permission_needed))
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -214,6 +271,9 @@ class MainActivity : AppCompatActivity() {
 
         settings = AppSettings(this)
         profileStore = SpeakerProfileStore(this)
+        classifierAvailable = AdultChildClassifier.isAvailable(this)
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        tableView = settings.tableView(isLandscape = landscape)
         // Once per launch, per the design's retention policy (DEVELOPMENT_PLAN.md §11.2): a
         // remembered speaker not detected again within 5 days is auto-deleted. Cheap even if this
         // runs again after a rotation recreates the Activity -- it's a no-op once already swept.
@@ -244,13 +304,33 @@ class MainActivity : AppCompatActivity() {
         tvElapsed = findViewById(R.id.tvElapsed)
         tvElapsedCaption = findViewById(R.id.tvElapsedCaption)
         setupBlock = findViewById(R.id.setupBlock)
+        modeChips = findViewById(R.id.modeChips)
+        tvModeDescription = findViewById(R.id.tvModeDescription)
+        voicesSetup = findViewById(R.id.voicesSetup)
         speakerCountChips = findViewById(R.id.speakerCountChips)
+        presetChips = findViewById(R.id.presetChips)
+        tvPresetCustomHint = findViewById(R.id.tvPresetCustomHint)
+        enrolmentTiles = findViewById(R.id.enrolmentTiles)
+        tvLevelSetupHint = findViewById(R.id.tvLevelSetupHint)
+        levelBlock = findViewById(R.id.levelBlock)
+        levelMeter = findViewById(R.id.levelMeter)
+        tvLevelBand = findViewById(R.id.tvLevelBand)
+        btnTooLoud = findViewById(R.id.btnTooLoud)
+        ringBlock = findViewById(R.id.ringBlock)
+        shareRing = findViewById(R.id.shareRing)
+        ringLegend = findViewById(R.id.ringLegend)
         btnNewSession = findViewById(R.id.btnNewSession)
         tvListLabel = findViewById(R.id.tvListLabel)
         speakerListContainer = findViewById(R.id.speakerListContainer)
 
         restoreInstanceState(savedInstanceState)
+        buildModeChips()
         buildSpeakerCountChips()
+        buildPresetChips(presetChips)
+        enrolmentTiles.onRecord = { tile -> startEnrolment(tile) }
+        enrolmentTiles.setTileCount(speakerCount)
+        syncSetupFromSettings()
+        levelMeter.lineDb = settings.tooLoudLineDb
         updateUiForRunningState()
 
         btnRecord.setOnClickListener {
@@ -266,6 +346,8 @@ class MainActivity : AppCompatActivity() {
             updateUiForRunningState()
         }
 
+        btnTooLoud.setOnClickListener { setTooLoudLineToCurrentLevel() }
+
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
@@ -279,20 +361,47 @@ class MainActivity : AppCompatActivity() {
         // running session (DEVELOPMENT_PLAN.md), unlike VAD sensitivity, which still only takes
         // effect at the next session start and is disabled inside the dialog itself while running.
         settingsMenuItem = menu.findItem(R.id.action_settings)
+        tableViewMenuItem = menu.findItem(R.id.action_table_view)
+        renderTableViewMenuItem()
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.action_for_the_room) {
-            startActivity(Intent(this, ForTheRoomActivity::class.java))
-            return true
-        }
-        if (item.itemId == R.id.action_settings) {
-            showSettingsDialog()
-            return true
+        when (item.itemId) {
+            R.id.action_for_the_room -> {
+                startActivity(Intent(this, ForTheRoomActivity::class.java))
+                return true
+            }
+            R.id.action_settings -> {
+                showSettingsDialog()
+                return true
+            }
+            R.id.action_rationale -> {
+                startActivity(Intent(this, RationaleActivity::class.java))
+                return true
+            }
+            R.id.action_table_view -> {
+                tableView = !tableView
+                settings.setTableView(tableView)
+                renderTableViewMenuItem()
+                renderInto(lastKnownDurations)
+                return true
+            }
         }
         return super.onOptionsItemSelected(item)
     }
+
+    /** The toggle reads as what it will switch *to*, and hides in the level-only mode, which has
+     * no shares to draw a ring of. */
+    private fun renderTableViewMenuItem() {
+        val item = tableViewMenuItem ?: return
+        item.isVisible = effectiveMode() != SessionMode.LEVEL_ONLY
+        item.setTitle(if (tableView) R.string.action_list_view else R.string.action_table_view)
+        item.setIcon(if (tableView) R.drawable.ic_list_24 else R.drawable.ic_ring_24)
+    }
+
+    /** The mode that governs what is on screen: the running/last session's, else the chosen one. */
+    private fun effectiveMode(): SessionMode = lastRunMode ?: settings.sessionMode
 
     override fun onStart() {
         super.onStart()
@@ -306,7 +415,7 @@ class MainActivity : AppCompatActivity() {
             // No running session to reconnect to (e.g. after a rotation while stopped) -- if a
             // summary was restored in onCreate, re-render it now instead of leaving the list
             // empty until the next state change.
-            if (lastKnownDurations.isNotEmpty()) {
+            if (hasSummary()) {
                 showSessionSummary()
             }
         }
@@ -317,6 +426,8 @@ class MainActivity : AppCompatActivity() {
      * [speakerCount], [speakerNames], and the frozen session summary ([lastKnownDurations]) would
      * silently reset, since none of them are persisted anywhere else (the service only remembers
      * durations for a session that's still running; a stopped session's summary lives only here).
+     * Enrolment seeds are deliberately NOT here: a saved-state Bundle can be written to disk by
+     * the platform, and an embedding must never be (§34.4); they live in [EnrolmentSession].
      */
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -328,6 +439,13 @@ class MainActivity : AppCompatActivity() {
         outState.putStringArray(STATE_NAME_VALUES, speakerNames.values.toTypedArray())
         outState.putIntArray(STATE_COLOR_SLOTS, speakerColors.keys.toIntArray())
         outState.putIntArray(STATE_COLOR_VALUES, speakerColors.values.toIntArray())
+        outState.putIntArray(STATE_TURN_SLOTS, lastKnownTurns.keys.toIntArray())
+        outState.putIntArray(STATE_TURN_COUNTS, lastKnownTurns.values.map { it.turns }.toIntArray())
+        outState.putLongArray(STATE_TURN_LONGEST, lastKnownTurns.values.map { it.longestTurnMs }.toLongArray())
+        outState.putIntArray(STATE_LOUDNESS_SLOTS, lastKnownLoudness.keys.toIntArray())
+        outState.putFloatArray(STATE_LOUDNESS_VALUES, lastKnownLoudness.values.toFloatArray())
+        outState.putFloat(STATE_ABOVE_LINE_FRACTION, lastKnownAboveLineFraction)
+        outState.putString(STATE_LAST_RUN_MODE, lastRunMode?.name)
     }
 
     private fun restoreInstanceState(savedInstanceState: Bundle?) {
@@ -348,6 +466,19 @@ class MainActivity : AppCompatActivity() {
         val colorValues = savedInstanceState.getIntArray(STATE_COLOR_VALUES) ?: IntArray(0)
         speakerColors.clear()
         colorSlots.indices.forEach { speakerColors[colorSlots[it]] = colorValues[it] }
+
+        val turnSlots = savedInstanceState.getIntArray(STATE_TURN_SLOTS) ?: IntArray(0)
+        val turnCounts = savedInstanceState.getIntArray(STATE_TURN_COUNTS) ?: IntArray(0)
+        val turnLongest = savedInstanceState.getLongArray(STATE_TURN_LONGEST) ?: LongArray(0)
+        lastKnownTurns = turnSlots.indices.associate {
+            turnSlots[it] to TurnTracker.Stats(turnCounts[it], turnLongest[it], 0L, 0L, 0L)
+        }
+        val loudSlots = savedInstanceState.getIntArray(STATE_LOUDNESS_SLOTS) ?: IntArray(0)
+        val loudValues = savedInstanceState.getFloatArray(STATE_LOUDNESS_VALUES) ?: FloatArray(0)
+        lastKnownLoudness = loudSlots.indices.associate { loudSlots[it] to loudValues[it] }
+        lastKnownAboveLineFraction = savedInstanceState.getFloat(STATE_ABOVE_LINE_FRACTION, 0f)
+        lastRunMode = savedInstanceState.getString(STATE_LAST_RUN_MODE)
+            ?.let { runCatching { SessionMode.valueOf(it) }.getOrNull() }
     }
 
     override fun onStop() {
@@ -361,6 +492,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestPermissionsThenStart() {
+        // A recording in progress on a tile would hold the microphone the session needs.
+        enrolmentJob?.cancel()
         clearForNewSession()
         val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -377,12 +510,50 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startSession() {
+        val mode = settings.sessionMode.let { if (it == SessionMode.ADULTS_VS_CHILDREN && !classifierAvailable) SessionMode.VOICES else it }
+        lastRunMode = mode
         val intent = Intent(this, AudioCaptureService::class.java)
             .putExtra(AudioCaptureService.EXTRA_EXPECTED_SPEAKERS, speakerCount)
             .putExtra(AudioCaptureService.EXTRA_VAD_MODE, settings.vadMode.name)
             .putExtra(AudioCaptureService.EXTRA_CLUSTERING_THRESHOLD, settings.clusteringThreshold)
+            .putExtra(AudioCaptureService.EXTRA_SESSION_MODE, mode.name)
+            .putExtra(AudioCaptureService.EXTRA_TOO_LOUD_LINE_DB, settings.tooLoudLineDb)
+            .putExtra(AudioCaptureService.EXTRA_CHIME_ABOVE_LINE, settings.chimeAboveLine)
+        if (mode == SessionMode.VOICES) {
+            // Enrolment seeds (§34.4), tile order, only the tiles the count still covers. They
+            // ride along in this in-process Intent and are never written anywhere.
+            val seeds = enrolledTiles().map { EnrolmentSession.seeds.getValue(it) }
+            if (seeds.isNotEmpty()) {
+                intent.putExtra(AudioCaptureService.EXTRA_ENROLMENT_SEEDS, AudioCaptureService.packEnrolmentSeeds(seeds))
+                intent.putExtra(AudioCaptureService.EXTRA_ENROLMENT_DIM, seeds.first().size)
+            }
+        }
         ContextCompat.startForegroundService(this, intent)
         bindService(intent, connection, Context.BIND_AUTO_CREATE)
+    }
+
+    /** Tiles with a recorded seed, in tile order, within the current count. */
+    private fun enrolledTiles(): List<Int> = EnrolmentSession.seeds.keys.filter { it < speakerCount }.sorted()
+
+    /**
+     * Names and colours from the setup tiles onto the slots the service gave them (§34.4): the
+     * enrolled tiles are slots 0 until [enrolledCount] in tile order, remembered profiles follow,
+     * and a tile with a name but no recording is assigned to the next slots in tile order -- the
+     * same speaking-order heuristic ordinary names have always used, no better and no worse.
+     */
+    private fun applyEnrolmentNames(enrolledCount: Int, rememberedCount: Int) {
+        if (lastRunMode != SessionMode.VOICES) return
+        val enrolled = enrolledTiles().take(enrolledCount)
+        enrolled.forEachIndexed { slot, tile ->
+            EnrolmentSession.names[tile]?.let { speakerNames[slot] = it } ?: speakerNames.remove(slot)
+            speakerColors[slot] = SpeakerColorPicker.colorForSlot(this, tile)
+        }
+        var nextSlot = enrolledCount + rememberedCount
+        (0 until speakerCount).filter { it !in enrolled && !EnrolmentSession.names[it].isNullOrBlank() }.forEach { tile ->
+            speakerNames[nextSlot] = EnrolmentSession.names.getValue(tile)
+            speakerColors[nextSlot] = SpeakerColorPicker.colorForSlot(this, tile)
+            nextSlot++
+        }
     }
 
     private fun stopSession() {
@@ -390,6 +561,7 @@ class MainActivity : AppCompatActivity() {
             if (service.sessionStartedAtMs > 0L) {
                 lastKnownElapsedMs = System.currentTimeMillis() - service.sessionStartedAtMs
             }
+            lastKnownAboveLineFraction = service.fractionAboveLine
         }
         elapsedJob?.cancel()
         speechJob?.cancel()
@@ -398,7 +570,11 @@ class MainActivity : AppCompatActivity() {
         blendedSlotsJob?.cancel()
         healthJob?.cancel()
         currentSpeakerJob?.cancel()
+        turnsJob?.cancel()
+        loudnessJob?.cancel()
+        levelJob?.cancel()
         currentSpeakerSlot = null
+        quietSlots = emptySet()
         if (isBound) {
             unbindService(connection)
             isBound = false
@@ -433,6 +609,7 @@ class MainActivity : AppCompatActivity() {
                     listOfNotNull(previous, slot).distinct().forEach { changed ->
                         speakerRows[changed]?.let { applySpeakingHighlight(it, changed) }
                     }
+                    if (tableView && ringBlock.visibility == View.VISIBLE) renderRing(lastKnownDurations)
                 }
             }
         }
@@ -454,6 +631,81 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun observeTurns() {
+        val service = boundService ?: return
+        turnsJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                service.turnStats.collect { stats ->
+                    lastKnownTurns = stats
+                    updateTurnAndLoudnessLines()
+                }
+            }
+        }
+    }
+
+    private fun observeLoudness() {
+        val service = boundService ?: return
+        loudnessJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                service.loudnessRelativeDb.collect { relative ->
+                    lastKnownLoudness = relative
+                    updateTurnAndLoudnessLines()
+                }
+            }
+        }
+    }
+
+    private fun observeLevel() {
+        val service = boundService ?: return
+        if (service.sessionMode != SessionMode.LEVEL_ONLY) return
+        levelJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                var lastBand: LevelMeter.Band? = null
+                service.levelDb.collect { db ->
+                    lastKnownLevelDb = db
+                    levelMeter.levelDb = db
+                    val band = LevelMeter.bandFor(db, levelMeter.lineDb)
+                    if (band != lastBand) {
+                        lastBand = band
+                        renderLevelBand(band)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderLevelBand(band: LevelMeter.Band) {
+        val label = getString(
+            when (band) {
+                LevelMeter.Band.BELOW -> R.string.level_band_below
+                LevelMeter.Band.NEAR -> R.string.level_band_near
+                LevelMeter.Band.ABOVE -> R.string.level_band_above
+            },
+        )
+        tvLevelBand.text = label
+        tvLevelBand.setTextColor(
+            ContextCompat.getColor(
+                this,
+                when (band) {
+                    LevelMeter.Band.BELOW -> R.color.level_below
+                    LevelMeter.Band.NEAR -> R.color.level_near
+                    LevelMeter.Band.ABOVE -> R.color.level_above
+                },
+            ),
+        )
+        levelMeter.contentDescription = getString(R.string.level_meter_description, label)
+    }
+
+    /** "This is too loud" (§34.5): the line becomes the room's level right now, for this device. */
+    private fun setTooLoudLineToCurrentLevel() {
+        val db = lastKnownLevelDb.coerceIn(AppSettings.MIN_LINE_DB, AppSettings.MAX_LINE_DB)
+        settings.tooLoudLineDb = db
+        levelMeter.lineDb = db
+        boundService?.updateTooLoudLine(db)
+        renderLevelBand(LevelMeter.bandFor(lastKnownLevelDb, db))
+        Snackbar.make(findViewById(R.id.main), R.string.level_too_loud_set, Snackbar.LENGTH_SHORT).show()
     }
 
     /** A microphone problem outranks speech/silence: reporting "silence" when the platform is
@@ -505,7 +757,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Ticks the big elapsed-time figure once a second from the service's start timestamp. */
+    /** Ticks the big elapsed-time figure once a second from the service's start timestamp, and
+     * on the same tick asks which rows have gone quiet (§34.5) -- that hint depends on the clock,
+     * not on a segment arriving. */
     private fun observeElapsedTime() {
         val service = boundService ?: return
         elapsedJob?.cancel()
@@ -514,16 +768,29 @@ class MainActivity : AppCompatActivity() {
                 while (true) {
                     val start = service.sessionStartedAtMs
                     if (start > 0L) tvElapsed.text = formatDuration(System.currentTimeMillis() - start)
+                    val quiet = service.quietSlots()
+                    if (quiet != quietSlots) {
+                        val changed = (quiet - quietSlots) + (quietSlots - quiet)
+                        quietSlots = quiet
+                        changed.forEach { slot ->
+                            speakerRows[slot]?.findViewById<TextView>(R.id.speakerRowQuietHint)?.visibility =
+                                if (slot in quietSlots) View.VISIBLE else View.GONE
+                        }
+                    }
                     delay(1_000L)
                 }
             }
         }
     }
 
+    private fun hasSummary(): Boolean =
+        lastKnownDurations.isNotEmpty() || (lastRunMode == SessionMode.LEVEL_ONLY && lastKnownElapsedMs > 0L)
+
     /** Shows, hides and captions the elapsed-time block for the three screens: hidden before a
-     * session, "session time" while it runs, and frozen with the speech total in the summary. */
+     * session, "session time" while it runs, and frozen with the speech total in the summary --
+     * or, after a level-only session, with the share of it spent above the line (§34.5). */
     private fun renderElapsedBlock() {
-        val showingSummary = !isSessionRunning && lastKnownDurations.isNotEmpty()
+        val showingSummary = !isSessionRunning && hasSummary()
         when {
             isSessionRunning -> {
                 tvElapsed.visibility = View.VISIBLE
@@ -534,8 +801,15 @@ class MainActivity : AppCompatActivity() {
                 tvElapsed.visibility = View.VISIBLE
                 tvElapsedCaption.visibility = View.VISIBLE
                 tvElapsed.text = formatDuration(lastKnownElapsedMs)
-                val speechMs = lastKnownDurations.filterValues { it >= MIN_DISPLAYED_DURATION_MS }.values.sum()
-                tvElapsedCaption.text = getString(R.string.elapsed_caption_summary, formatDuration(speechMs))
+                if (lastRunMode == SessionMode.LEVEL_ONLY) {
+                    tvElapsedCaption.text = getString(
+                        R.string.elapsed_caption_level_summary,
+                        (lastKnownAboveLineFraction * 100).roundToInt(),
+                    )
+                } else {
+                    val speechMs = lastKnownDurations.filterValues { it >= MIN_DISPLAYED_DURATION_MS }.values.sum()
+                    tvElapsedCaption.text = getString(R.string.elapsed_caption_summary, formatDuration(speechMs))
+                }
             }
             else -> {
                 tvElapsed.visibility = View.GONE
@@ -595,22 +869,37 @@ class MainActivity : AppCompatActivity() {
 
     private fun clearForNewSession() {
         lastKnownDurations = emptyMap()
+        lastKnownTurns = emptyMap()
+        lastKnownLoudness = emptyMap()
+        lastKnownAboveLineFraction = 0f
+        lastKnownLevelDb = LoudnessMeter.SILENCE_DBFS
         lastKnownElapsedMs = 0L
         lastKnownCentroids = emptyMap()
+        lastRunMode = null
+        quietSlots = emptySet()
         speakerProfileIdsBySlot.clear()
         // speakerNames deliberately NOT cleared here -- see its own doc comment: names persist
-        // across a Stop -> Start cycle, only the durations reset for the new recording.
+        // across a Stop -> Start cycle, only the durations reset for the new recording. The
+        // enrolment tiles (EnrolmentSession) persist the same way (§34.4).
         tvListLabel.visibility = View.GONE
         speakerListContainer.removeAllViews()
         speakerRows.clear()
+        ringLegend.removeAllViews()
+        legendRows.clear()
+        shareRing.setSlices(emptyList())
         currentSpeakerSlot = null
         blendedSlots = emptySet()
     }
 
-    private fun displayNameFor(slot: Int): String =
-        speakerNames[slot] ?: getString(R.string.speaker_row_format, slot + 1)
+    private fun displayNameFor(slot: Int): String {
+        if (effectiveMode() == SessionMode.ADULTS_VS_CHILDREN) {
+            return getString(if (slot == AdultChildClassifier.SLOT_CHILDREN) R.string.class_children else R.string.class_adults)
+        }
+        return speakerNames[slot] ?: getString(R.string.speaker_row_format, slot + 1)
+    }
 
-    /** Renders [durationsMs] as proportional per-speaker bars, or the empty-state placeholder.
+    /** Renders [durationsMs] as proportional per-speaker bars, the table view's ring (§34.7), or
+     * the empty-state placeholder.
      *
      * Filters out any slot with less than [MIN_DISPLAYED_DURATION_MS] of accumulated speech
      * before rendering (DEVELOPMENT_PLAN.md §17): confirmed empirically, not assumed, that a
@@ -626,6 +915,23 @@ class MainActivity : AppCompatActivity() {
      * now reluctant to create one. It stays because the two guard different things: the prior
      * governs whether a cluster is *created*, this governs whether a barely-used one is *shown*. */
     private fun renderInto(durationsMs: Map<Int, Long>) {
+        val mode = effectiveMode()
+        if (mode == SessionMode.LEVEL_ONLY) {
+            // Nothing per person to show: the meter (running) or the caption (summary) is it.
+            speakerListContainer.removeAllViews()
+            speakerRows.clear()
+            ringBlock.visibility = View.GONE
+            return
+        }
+        if (tableView) {
+            speakerListContainer.removeAllViews()
+            speakerRows.clear()
+            ringBlock.visibility = View.VISIBLE
+            renderRing(durationsMs)
+            return
+        }
+        ringBlock.visibility = View.GONE
+
         val visible = durationsMs.filterValues { it >= MIN_DISPLAYED_DURATION_MS }
         if (visible.isEmpty()) {
             speakerListContainer.removeAllViews()
@@ -656,6 +962,7 @@ class MainActivity : AppCompatActivity() {
             updateSpeakerRow(row, slot, ms, fraction)
             speakerListContainer.addView(row)
         }
+        if (mode != SessionMode.VOICES) return
         // Two different situations, two different (honest) messages -- see §29.4 W2. Exceeding
         // the user's own estimate is no longer a limit being hit, it's just information: the
         // count is a prior now, and the clusterer is allowed to overrule it when a voice is
@@ -678,11 +985,105 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** The table view (§34.7): arcs on the ring, names in a legend below it. */
+    private fun renderRing(durationsMs: Map<Int, Long>) {
+        val visible = durationsMs.filterValues { it >= MIN_DISPLAYED_DURATION_MS }
+        val total = visible.values.sum().coerceAtLeast(1L)
+        val slices = visible.entries.sortedBy { it.key }.map { (slot, ms) ->
+            ShareRingView.Slice(
+                slot = slot,
+                fraction = ms.toFloat() / total.toFloat(),
+                color = speakerColor(slot),
+                turns = lastKnownTurns[slot]?.turns ?: 0,
+                isCurrent = isSessionRunning && currentSpeakerSlot == slot,
+            )
+        }
+        shareRing.setSlices(slices)
+        shareRing.contentDescription = if (slices.isEmpty()) {
+            getString(R.string.ring_description_empty)
+        } else {
+            slices.joinToString("; ") {
+                getString(R.string.ring_description_item, displayNameFor(it.slot), (it.fraction * 100).roundToInt(), it.turns)
+            }
+        }
+
+        val keep = legendRows.filterKeys { it in visible.keys }
+        ringLegend.removeAllViews()
+        legendRows.clear()
+        legendRows.putAll(keep)
+        if (visible.isEmpty()) {
+            ringLegend.addView(
+                placeholderTextView(if (isSessionRunning) R.string.speaker_warming_up else R.string.speaker_empty_state),
+            )
+            return
+        }
+        slices.forEach { slice ->
+            val row = legendRows[slice.slot] ?: buildLegendRow(slice.slot).also { legendRows[slice.slot] = it }
+            updateLegendRow(row, slice.slot, visible.getValue(slice.slot), slice.fraction)
+            ringLegend.addView(row)
+        }
+    }
+
+    private fun buildLegendRow(slot: Int): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { if (effectiveMode() == SessionMode.VOICES) showRenameSpeakerDialog(slot) }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        val swatch = View(this).apply {
+            id = R.id.legendRowSwatch
+            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(12) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val name = TextView(this).apply {
+            id = R.id.legendRowName
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleMedium)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val detail = TextView(this).apply {
+            id = R.id.legendRowDetail
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
+            setTextColor(MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant))
+            gravity = Gravity.END
+        }
+        row.addView(swatch)
+        row.addView(name)
+        row.addView(detail)
+        return row
+    }
+
+    private fun updateLegendRow(row: View, slot: Int, ms: Long, fraction: Float) {
+        val name = displayNameFor(slot)
+        (row.findViewById<View>(R.id.legendRowSwatch).background as GradientDrawable).setColor(speakerColor(slot))
+        row.findViewById<TextView>(R.id.legendRowName).text = name
+        val turns = lastKnownTurns[slot]
+        val detail = getString(R.string.speaker_row_detail_format, formatDuration(ms), (fraction * 100).roundToInt())
+        row.findViewById<TextView>(R.id.legendRowDetail).text = if (turns != null) {
+            detail + "\n" + turnsLine(turns)
+        } else {
+            detail
+        }
+        row.contentDescription = if (effectiveMode() == SessionMode.VOICES) {
+            getString(R.string.speaker_rename_content_description, name)
+        } else {
+            name
+        }
+    }
+
     /** Builds the persistent view for one speaker slot. Content that changes as the session runs
-     * (name, duration, percentage, bar length, colour, the speaking highlight) is deliberately NOT
-     * set here -- see [updateSpeakerRow] -- so a row can be built once and then mutated in place
-     * rather than rebuilt on every segment (DEVELOPMENT_PLAN.md §29.4 W3). */
+     * (name, duration, percentage, bar length, colour, the speaking highlight, turns, loudness)
+     * is deliberately NOT set here -- see [updateSpeakerRow] -- so a row can be built once and
+     * then mutated in place rather than rebuilt on every segment (DEVELOPMENT_PLAN.md §29.4 W3). */
     private fun buildSpeakerRow(slot: Int): View {
+        val renamable = effectiveMode() == SessionMode.VOICES
         val card = MaterialCardView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -691,9 +1092,9 @@ class MainActivity : AppCompatActivity() {
             radius = dp(12).toFloat()
             cardElevation = 0f
             strokeWidth = dp(1)
-            isClickable = true
+            isClickable = renamable
             isFocusable = true
-            setOnClickListener { showRenameSpeakerDialog(slot) }
+            if (renamable) setOnClickListener { showRenameSpeakerDialog(slot) }
         }
 
         val content = LinearLayout(this).apply {
@@ -711,15 +1112,17 @@ class MainActivity : AppCompatActivity() {
             id = R.id.speakerRowName
             setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleMedium)
         }
-        val editIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_edit_24)
-            imageTintList = ColorStateList.valueOf(
-                MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant),
-            )
-            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(6) }
-        }
         nameRow.addView(nameView)
-        nameRow.addView(editIcon)
+        if (renamable) {
+            val editIcon = ImageView(this).apply {
+                setImageResource(R.drawable.ic_edit_24)
+                imageTintList = ColorStateList.valueOf(
+                    MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant),
+                )
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(6) }
+            }
+            nameRow.addView(editIcon)
+        }
         val detailView = TextView(this).apply {
             id = R.id.speakerRowDetail
             setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
@@ -740,14 +1143,11 @@ class MainActivity : AppCompatActivity() {
             trackColor = MaterialColors.getColor(this, MaterialR.attr.colorSurfaceVariant)
         }
 
-        // "Might be two people" (DEVELOPMENT_PLAN.md §30.11). Created with every row and simply
-        // hidden, so raising it later does not relayout the list or make it flicker -- the same
-        // reason rows themselves are reused rather than rebuilt.
-        val blendHint = TextView(this).apply {
-            id = R.id.speakerRowBlendHint
+        fun subtleLine(id: Int, @StringRes textRes: Int? = null): TextView = TextView(this).apply {
+            this.id = id
             setTextAppearance(MaterialR.style.TextAppearance_Material3_BodySmall)
             setTextColor(MaterialColors.getColor(this, MaterialR.attr.colorOnSurfaceVariant))
-            text = getString(R.string.speaker_row_might_be_two_people)
+            if (textRes != null) text = getString(textRes)
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -755,9 +1155,16 @@ class MainActivity : AppCompatActivity() {
             ).apply { topMargin = dp(8) }
         }
 
+        // Turns and the loudness marker (§34.5), then the advisory hints: "might be two people"
+        // (§30.11) and "hasn't had a turn in a while" (§34.5). All created with every row and
+        // simply hidden, so raising one later does not relayout the list or make it flicker --
+        // the same reason rows themselves are reused rather than rebuilt.
         content.addView(header)
         content.addView(progress)
-        content.addView(blendHint)
+        content.addView(subtleLine(R.id.speakerRowTurns))
+        content.addView(subtleLine(R.id.speakerRowLoudness))
+        content.addView(subtleLine(R.id.speakerRowBlendHint, R.string.speaker_row_might_be_two_people))
+        content.addView(subtleLine(R.id.speakerRowQuietHint, R.string.speaker_row_quiet_hint))
         card.addView(content)
         return card
     }
@@ -768,7 +1175,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateSpeakerRow(row: View, slot: Int, ms: Long, fraction: Float) {
         val name = displayNameFor(slot)
         row.findViewById<TextView>(R.id.speakerRowName).text = name
-        row.contentDescription = getString(R.string.speaker_rename_content_description, name)
+        row.contentDescription = if (effectiveMode() == SessionMode.VOICES) {
+            getString(R.string.speaker_rename_content_description, name)
+        } else {
+            name
+        }
         row.findViewById<TextView>(R.id.speakerRowDetail).text = getString(
             R.string.speaker_row_detail_format,
             formatDuration(ms),
@@ -778,9 +1189,48 @@ class MainActivity : AppCompatActivity() {
             setIndicatorColor(speakerColor(slot))
             setProgressCompat((fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt(), true)
         }
+        updateTurnAndLoudnessLines(row, slot)
         row.findViewById<TextView>(R.id.speakerRowBlendHint).visibility =
             if (slot in blendedSlots) View.VISIBLE else View.GONE
+        row.findViewById<TextView>(R.id.speakerRowQuietHint).visibility =
+            if (slot in quietSlots) View.VISIBLE else View.GONE
         applySpeakingHighlight(row, slot)
+    }
+
+    private fun turnsLine(stats: TurnTracker.Stats): String =
+        resources.getQuantityString(R.plurals.speaker_row_turns, stats.turns, stats.turns, formatDuration(stats.longestTurnMs))
+
+    /** The turns line and the loudness marker of one row (§34.5). The marker only past 3 dB and
+     * only when "Show loudness" is on for this mode. */
+    private fun updateTurnAndLoudnessLines(row: View, slot: Int) {
+        val turnsView = row.findViewById<TextView>(R.id.speakerRowTurns)
+        val stats = lastKnownTurns[slot]
+        if (stats != null) {
+            turnsView.text = turnsLine(stats)
+            turnsView.visibility = View.VISIBLE
+        } else {
+            turnsView.visibility = View.GONE
+        }
+        val loudnessView = row.findViewById<TextView>(R.id.speakerRowLoudness)
+        val relative = lastKnownLoudness[slot]
+        val show = settings.showLoudness(effectiveMode()) && relative != null && abs(relative) >= LoudnessMeter.SHOW_ABOVE_DB
+        if (show && relative != null) {
+            val rounded = abs(relative).roundToInt()
+            loudnessView.text = getString(
+                if (relative > 0) R.string.speaker_row_louder_format else R.string.speaker_row_quieter_format,
+                rounded,
+            )
+            loudnessView.visibility = View.VISIBLE
+        } else {
+            loudnessView.visibility = View.GONE
+        }
+    }
+
+    /** Refreshes only the turns/loudness lines of every row on screen (list or legend), which is
+     * all a new turn snapshot can change. */
+    private fun updateTurnAndLoudnessLines() {
+        speakerRows.forEach { (slot, row) -> updateTurnAndLoudnessLines(row, slot) }
+        if (legendRows.isNotEmpty()) renderRing(lastKnownDurations)
     }
 
     /** Marks the row of whoever is speaking right now. Uses the speaker's own colour for the
@@ -833,6 +1283,97 @@ class MainActivity : AppCompatActivity() {
         return "%d:%02d".format(minutes, seconds)
     }
 
+    // ----- Setup screen: mode, count, presets, enrolment -----------------------------------------
+
+    /** The mode row (§34.2): three chips and one line saying what the chosen one does. */
+    private fun buildModeChips() {
+        modeChips.removeAllViews()
+        SessionMode.entries.forEach { mode ->
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                text = getString(modeLabel(mode))
+                isCheckable = true
+                tag = mode
+                isEnabled = mode != SessionMode.ADULTS_VS_CHILDREN || classifierAvailable
+                setOnClickListener {
+                    settings.sessionMode = mode
+                    syncSetupFromSettings()
+                    renderTableViewMenuItem()
+                }
+            }
+            modeChips.addView(chip)
+        }
+    }
+
+    @StringRes
+    private fun modeLabel(mode: SessionMode): Int = when (mode) {
+        SessionMode.VOICES -> R.string.mode_voices
+        SessionMode.ADULTS_VS_CHILDREN -> R.string.mode_adults_vs_children
+        SessionMode.LEVEL_ONLY -> R.string.mode_level_only
+    }
+
+    /** Group presets (§34.3), used both on the setup screen and in the Settings dialog. */
+    private fun buildPresetChips(group: ChipGroup) {
+        group.removeAllViews()
+        listOf(
+            GroupPreset.ADULTS to R.string.preset_adults,
+            GroupPreset.MIXED to R.string.preset_mixed,
+            GroupPreset.CHILDREN to R.string.preset_children,
+        ).forEach { (preset, label) ->
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                text = getString(label)
+                isCheckable = true
+                tag = preset
+                setOnClickListener { applyPreset(preset) }
+            }
+            group.addView(chip)
+        }
+    }
+
+    private fun syncPresetChips(group: ChipGroup, preset: GroupPreset) {
+        for (index in 0 until group.childCount) {
+            val chip = group.getChildAt(index) as? Chip ?: continue
+            chip.isChecked = chip.tag == preset
+        }
+    }
+
+    /** Selecting a preset sets the knob (§34.3) and, like the knob, applies live to a running
+     * session through the service. */
+    private fun applyPreset(preset: GroupPreset) {
+        val threshold = settings.applyGroupPreset(preset)
+        boundService?.updateClusteringThreshold(threshold)
+        syncSetupFromSettings()
+        settingsPresetSync?.invoke()
+    }
+
+    /** Set while the Settings dialog is open so a preset chosen on either screen updates both. */
+    private var settingsPresetSync: (() -> Unit)? = null
+
+    /** Everything on the setup screen that mirrors a setting: which mode is checked and what it
+     * shows, which preset is checked, and the custom-knob hint. */
+    private fun syncSetupFromSettings() {
+        var mode = settings.sessionMode
+        if (mode == SessionMode.ADULTS_VS_CHILDREN && !classifierAvailable) {
+            mode = SessionMode.VOICES
+            settings.sessionMode = mode
+        }
+        for (index in 0 until modeChips.childCount) {
+            val chip = modeChips.getChildAt(index) as? Chip ?: continue
+            chip.isChecked = chip.tag == mode
+        }
+        tvModeDescription.text = when (mode) {
+            SessionMode.VOICES -> getString(R.string.mode_voices_description)
+            SessionMode.ADULTS_VS_CHILDREN -> getString(R.string.mode_adults_vs_children_description)
+            SessionMode.LEVEL_ONLY -> getString(R.string.mode_level_only_description)
+        } + if (!classifierAvailable) "\n" + getString(R.string.mode_adults_vs_children_unavailable) else ""
+        voicesSetup.visibility = if (mode == SessionMode.VOICES) View.VISIBLE else View.GONE
+        tvLevelSetupHint.visibility = if (mode == SessionMode.LEVEL_ONLY) View.VISIBLE else View.GONE
+        val preset = settings.groupPreset
+        syncPresetChips(presetChips, preset)
+        tvPresetCustomHint.visibility = if (preset == GroupPreset.CUSTOM) View.VISIBLE else View.GONE
+    }
+
     /**
      * One chip per plausible group size instead of a +/- stepper (DEVELOPMENT_PLAN.md §29.4 W3).
      * A stepper makes the person press a small button up to five times to say something they
@@ -858,6 +1399,7 @@ class MainActivity : AppCompatActivity() {
                     speakerCount = count
                     // The count is only read when a session starts, so changing it mid-session
                     // would silently do nothing -- hence the chips being disabled while running.
+                    enrolmentTiles.setTileCount(count)
                 }
             }
             speakerCountChips.addView(chip)
@@ -869,6 +1411,41 @@ class MainActivity : AppCompatActivity() {
             val chip = speakerCountChips.getChildAt(index) as? Chip ?: continue
             chip.isChecked = chip.tag == speakerCount
             chip.isEnabled = !isSessionRunning
+        }
+    }
+
+    /** "Say your name" (§34.4): record one tile's seed. Needs the microphone permission, which a
+     * session also needs, so asking here is asking early rather than asking more. */
+    private fun startEnrolment(tile: Int) {
+        if (isSessionRunning || enrolmentJob != null) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingEnrolmentTile = tile
+            requestEnrolmentPermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        enrolmentTiles.setRecording(tile)
+        enrolmentJob = lifecycleScope.launch {
+            var result: EnrolmentRecorder.Result? = null
+            try {
+                var lastShownMs = -1L
+                result = EnrolmentRecorder(applicationContext).record { speechMs ->
+                    // Called on the recorder's thread; a tenth of a second is plenty for a caption.
+                    if (speechMs / 100 != lastShownMs / 100) {
+                        lastShownMs = speechMs
+                        runOnUiThread { if (enrolmentJob != null) enrolmentTiles.setRecording(tile, speechMs) }
+                    }
+                }
+            } finally {
+                enrolmentJob = null
+                enrolmentTiles.setRecording(null)
+            }
+            if (result != null) {
+                EnrolmentSession.seeds[tile] = result.seed
+                enrolmentTiles.showStatus(tile, getString(R.string.enrolment_done))
+            } else {
+                enrolmentTiles.showStatus(tile, getString(R.string.enrolment_failed))
+            }
+            enrolmentTiles.refreshAll()
         }
     }
 
@@ -915,10 +1492,17 @@ class MainActivity : AppCompatActivity() {
         // (DEVELOPMENT_PLAN.md §29.4 W3). Before: the question and the count chips, nothing else.
         // During: the live list, with the question gone -- it has been answered. After: the frozen
         // summary plus one way out of it.
-        val showingSummary = !isSessionRunning && lastKnownDurations.isNotEmpty()
+        val showingSummary = !isSessionRunning && hasSummary()
         setupBlock.visibility = if (isSessionRunning || showingSummary) View.GONE else View.VISIBLE
         btnNewSession.visibility = if (showingSummary) View.VISIBLE else View.GONE
+        levelBlock.visibility = if (isSessionRunning && lastRunMode == SessionMode.LEVEL_ONLY) View.VISIBLE else View.GONE
+        if (levelBlock.visibility == View.VISIBLE) {
+            levelMeter.lineDb = settings.tooLoudLineDb
+            renderLevelBand(LevelMeter.bandFor(lastKnownLevelDb, levelMeter.lineDb))
+        }
         syncSpeakerCountChips()
+        enrolmentTiles.setTilesEnabled(!isSessionRunning)
+        renderTableViewMenuItem()
         renderElapsedBlock()
         // The phone is meant to lie on the table for the whole conversation (DEVELOPMENT_PLAN.md
         // §29.4 W3/W4): letting the screen time out hides the very thing people are watching, and
@@ -941,6 +1525,7 @@ class MainActivity : AppCompatActivity() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_settings, null)
         val rgVadMode = dialogView.findViewById<RadioGroup>(R.id.rgVadMode)
         val knobThreshold = dialogView.findViewById<RotaryKnobView>(R.id.knobThreshold)
+        val settingsPresetChips = dialogView.findViewById<ChipGroup>(R.id.settingsPresetChips)
         val tvThresholdHint = dialogView.findViewById<TextView>(R.id.tvThresholdHint)
         val tvRememberedSpeakersCount = dialogView.findViewById<TextView>(R.id.tvRememberedSpeakersCount)
         val btnWipeRememberedSpeakers = dialogView.findViewById<MaterialButton>(R.id.btnWipeRememberedSpeakers)
@@ -1004,13 +1589,23 @@ class MainActivity : AppCompatActivity() {
         tvThresholdHint.setText(
             if (isSessionRunning) R.string.settings_threshold_applies_live else R.string.settings_applies_next_session,
         )
+        // The presets next to the knob they drive (§34.3): a chip sets the knob; the knob, turned
+        // by hand, unchecks the chips (CUSTOM). Both screens' chip rows stay in step.
+        buildPresetChips(settingsPresetChips)
+        syncPresetChips(settingsPresetChips, settings.groupPreset)
+        settingsPresetSync = {
+            knobThreshold.value = settings.clusteringThreshold
+            syncPresetChips(settingsPresetChips, settings.groupPreset)
+        }
         knobThreshold.onValueChanged = { value ->
             // Threshold is live: applies to a running session immediately, not gated behind the
             // dialog's own Save button the way VAD mode still is (DEVELOPMENT_PLAN.md).
             if (isSessionRunning) {
-                settings.clusteringThreshold = value
+                settings.applyKnobThreshold(value)
                 boundService?.updateClusteringThreshold(value)
+                syncSetupFromSettings()
             }
+            syncPresetChips(settingsPresetChips, GroupPreset.matching(value))
         }
 
         dialogView.findViewById<MaterialCheckBox>(R.id.cbDimWhileRunning).apply {
@@ -1020,6 +1615,22 @@ class MainActivity : AppCompatActivity() {
                 // Live, like the threshold knob: someone who turns dimming off mid-session means
                 // "stop dimming now", not "stop dimming next time".
                 if (checked) scheduleDim() else { cancelDim(); applyScreenBrightness(BRIGHTNESS_OVERRIDE_NONE) }
+            }
+        }
+
+        // "Show loudness" (§34.5) for the mode in force, live like dimming.
+        dialogView.findViewById<MaterialCheckBox>(R.id.cbShowLoudness).apply {
+            isChecked = settings.showLoudness(effectiveMode())
+            setOnCheckedChangeListener { _, checked ->
+                settings.setShowLoudness(effectiveMode(), checked)
+                updateTurnAndLoudnessLines()
+            }
+        }
+        dialogView.findViewById<MaterialCheckBox>(R.id.cbChimeAboveLine).apply {
+            isChecked = settings.chimeAboveLine
+            setOnCheckedChangeListener { _, checked ->
+                settings.chimeAboveLine = checked
+                boundService?.updateChimeAboveLine(checked)
             }
         }
 
@@ -1072,10 +1683,16 @@ class MainActivity : AppCompatActivity() {
             .setView(dialogView)
             .setPositiveButton(R.string.settings_save) { _, _ ->
                 settings.vadMode = radioIdToMode(rgVadMode.checkedRadioButtonId)
-                settings.clusteringThreshold = knobThreshold.value
+                settings.applyKnobThreshold(knobThreshold.value)
+                syncSetupFromSettings()
             }
             .setNegativeButton(R.string.settings_cancel, null)
-            .setNeutralButton(R.string.settings_reset) { _, _ -> settings.resetToDefaults() }
+            .setNeutralButton(R.string.settings_reset) { _, _ ->
+                settings.resetToDefaults()
+                syncSetupFromSettings()
+                levelMeter.lineDb = settings.tooLoudLineDb
+            }
+            .setOnDismissListener { settingsPresetSync = null }
             .show()
     }
 
@@ -1108,19 +1725,18 @@ class MainActivity : AppCompatActivity() {
         renderSpeakerColorButton()
 
         btnSpeakerColor.setOnClickListener {
-            MaterialColorPickerDialog.Builder(this)
-                .setTitle(getString(R.string.speaker_color_picker_title, currentDisplayName()))
-                .setColorShape(ColorShape.CIRCLE)
-                .setDefaultColor(speakerColor(slot))
-                .setColorListener { color, _ ->
-                    speakerColors[slot] = color
-                    renderSpeakerColorButton()
-                    // Already remembered -- persist the new color as the "forever" one right
-                    // away, same as picking a color after remembering would.
-                    speakerProfileIdsBySlot[slot]?.let { profileId -> profileStore.updateColor(profileId, color) }
-                    renderInto(lastKnownDurations)
-                }
-                .show()
+            SpeakerColorPicker.show(
+                this,
+                getString(R.string.speaker_color_picker_title, currentDisplayName()),
+                speakerColor(slot),
+            ) { color ->
+                speakerColors[slot] = color
+                renderSpeakerColorButton()
+                // Already remembered -- persist the new color as the "forever" one right
+                // away, same as picking a color after remembering would.
+                speakerProfileIdsBySlot[slot]?.let { profileId -> profileStore.updateColor(profileId, color) }
+                renderInto(lastKnownDurations)
+            }
         }
 
         btnRemember.setOnClickListener {
@@ -1257,16 +1873,15 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_NAME_VALUES = "speakerNames.values"
         private const val STATE_COLOR_SLOTS = "speakerColors.slots"
         private const val STATE_COLOR_VALUES = "speakerColors.values"
+        private const val STATE_TURN_SLOTS = "lastKnownTurns.slots"
+        private const val STATE_TURN_COUNTS = "lastKnownTurns.counts"
+        private const val STATE_TURN_LONGEST = "lastKnownTurns.longest"
+        private const val STATE_LOUDNESS_SLOTS = "lastKnownLoudness.slots"
+        private const val STATE_LOUDNESS_VALUES = "lastKnownLoudness.values"
+        private const val STATE_ABOVE_LINE_FRACTION = "lastKnownAboveLineFraction"
+        private const val STATE_LAST_RUN_MODE = "lastRunMode"
 
-        private val SPEAKER_COLORS = intArrayOf(
-            R.color.speaker_1,
-            R.color.speaker_2,
-            R.color.speaker_3,
-            R.color.speaker_4,
-            R.color.speaker_5,
-            R.color.speaker_6,
-            R.color.speaker_7,
-            R.color.speaker_8,
-        )
+        /** The slot palette is the colour picker's swatch list (§34.7): one list, two uses. */
+        private val SPEAKER_COLORS = SpeakerColorPicker.PALETTE
     }
 }

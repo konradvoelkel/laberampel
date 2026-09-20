@@ -17,7 +17,6 @@ androidVad = "2.0.6"
 onnxruntimeAndroid = "1.28.0"
 paparazzi = "2.0.0-alpha05"
 securityCrypto = "1.1.0"
-colorPicker = "2.3"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -27,7 +26,6 @@ android-vad-silero = { group = "com.github.gkonovalov.android-vad", name = "sile
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntimeAndroid" }
 paparazzi = { group = "app.cash.paparazzi", name = "paparazzi", version.ref = "paparazzi" }
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
-dhaval2404-colorpicker = { group = "com.github.Dhaval2404", name = "ColorPicker", version.ref = "colorPicker" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }

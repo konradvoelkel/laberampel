@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laberampel parity</title>
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+<main>
+  <h1>Browser parity check</h1>
+  <p class="hint">Runs the vendored onnxruntime-web in this browser: the Silero VAD port over the repository's parity fixture against <code>research/results/vad_parity_reference.json</code> (0 mismatches required), and the ERes2Net fbank path over the fixture clips against the harness embeddings (cosine &ge; 0.99 required). Serve the <em>repository root</em> (the VAD fixture lives in <code>app/</code> and <code>research/</code>) and open <code>/web/test/parity.html</code>.</p>
+  <p id="result" class="notice" role="status">running…</p>
+  <pre id="log"></pre>
+</main>
+<script type="module" src="parity.js"></script>
+</body>
+</html>

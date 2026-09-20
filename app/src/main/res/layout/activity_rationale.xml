@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rationale page (DEVELOPMENT_PLAN.md §34.7): a locked-down WebView over a static asset,
+     see RationaleActivity for the settings that keep it offline. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:title="@string/rationale_title"
+        app:navigationIcon="@drawable/ic_back_24"
+        app:navigationContentDescription="@string/navigate_up" />
+
+    <WebView
+        android:id="@+id/webRationale"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</LinearLayout>

@@ -105,4 +105,86 @@
         <item quantity="one">This update improves how well Laberampel tells voices apart. The one voice you had remembered couldn\'t be carried over, so it has been deleted — you can remember that person again in your next session.</item>
         <item quantity="other">This update improves how well Laberampel tells voices apart. The %1$d voices you had remembered couldn\'t be carried over, so they have been deleted — you can remember those people again in your next session.</item>
     </plurals>
+
+    <!-- ===== §34 (2026-09-20): modes, presets, enrolment, turns, loudness, table view ===== -->
+
+    <!-- Session modes (DEVELOPMENT_PLAN.md §34.2). One chip each, one line under the row saying
+         what the chosen mode does. Plain words only: no "embedding", "cluster", "classifier". -->
+    <string name="setup_mode_label">What should the phone measure?</string>
+    <string name="mode_voices">Voices</string>
+    <string name="mode_adults_vs_children">Adults vs children</string>
+    <string name="mode_level_only">Level only</string>
+    <string name="mode_voices_description">One bar per voice: who spoke how long, and how often.</string>
+    <string name="mode_adults_vs_children_description">Two bars, adults and children. Nobody is told apart individually.</string>
+    <string name="mode_level_only_description">Only how loud the room is. No voices are told apart at all.</string>
+    <string name="mode_adults_vs_children_unavailable">Adults vs children is not available in this build.</string>
+    <string name="class_adults">Adults</string>
+    <string name="class_children">Children</string>
+
+    <!-- Group presets (§34.3): one tap instead of knowing which way to turn the knob. -->
+    <string name="setup_preset_label">Who\'s talking?</string>
+    <string name="preset_adults">Adults</string>
+    <string name="preset_mixed">Mixed</string>
+    <string name="preset_children">Children</string>
+    <string name="preset_custom_hint">Set by hand under Settings › Telling voices apart.</string>
+
+    <!-- Session-only enrolment, "say your name" (§34.4). -->
+    <string name="enrolment_label">Say your name (optional)</string>
+    <string name="enrolment_hint">Tap the microphone and let each person talk for a few seconds. It helps keep the right name on the right voice. Nothing is saved — it is gone when the app closes.</string>
+    <string name="enrolment_name_hint">Name</string>
+    <string name="enrolment_record_description">Record the voice of %1$s</string>
+    <string name="enrolment_redo_description">Voice of %1$s recorded. Tap to record again.</string>
+    <string name="enrolment_clear_description">Clear %1$s</string>
+    <string name="enrolment_recording">Listening… keep talking</string>
+    <string name="enrolment_done">Got it</string>
+    <string name="enrolment_failed">Didn\'t hear enough. Try again a little closer to the phone.</string>
+    <string name="enrolment_permission_needed">The microphone is needed to record a voice.</string>
+
+    <!-- Turns and loudness (§34.5). -->
+    <plurals name="speaker_row_turns">
+        <item quantity="one">%1$d turn · longest %2$s</item>
+        <item quantity="other">%1$d turns · longest %2$s</item>
+    </plurals>
+    <string name="speaker_row_quiet_hint">Hasn\'t had a turn in a while.</string>
+    <string name="speaker_row_louder_format">Louder than the group by %1$d dB</string>
+    <string name="speaker_row_quieter_format">Quieter than the group by %1$d dB</string>
+    <string name="settings_show_loudness_toggle">Show loudness</string>
+    <string name="settings_show_loudness_hint">A hint about who might be drowning whom out, not a measurement — phones adjust their own microphones.</string>
+    <string name="settings_chime_toggle">Chime when the room gets too loud (Level only)</string>
+
+    <!-- Level-only mode (§34.5). The three band labels double as the meter\'s description. -->
+    <string name="level_setup_hint">The phone shows how loud the room is. While it runs, tap “This is too loud” when the room is at the level you don\'t want.</string>
+    <string name="level_band_below">Fine</string>
+    <string name="level_band_near">Getting loud</string>
+    <string name="level_band_above">Too loud</string>
+    <string name="level_meter_description">Room level: %1$s</string>
+    <string name="level_too_loud_button">This is too loud</string>
+    <string name="level_too_loud_set">The line is now at how loud the room is right now.</string>
+    <string name="elapsed_caption_level_summary">session time · %1$d%% of it above the line</string>
+
+    <!-- Table view (§34.7): the share ring. -->
+    <string name="action_table_view">Table view</string>
+    <string name="action_list_view">List view</string>
+    <string name="ring_description_item">%1$s: %2$d percent, %3$d turns</string>
+    <string name="ring_description_empty">Nobody has spoken yet.</string>
+
+    <!-- Rationale page (§34.7). -->
+    <string name="rationale_title">Why share and turns?</string>
+
+    <!-- The twelve swatches of the in-house colour picker (§34.7), in SpeakerColorPicker.PALETTE
+         order: the eight Okabe-Ito colours, then four from the brand indigo family. -->
+    <string-array name="speaker_color_names">
+        <item>Orange</item>
+        <item>Sky blue</item>
+        <item>Green</item>
+        <item>Yellow</item>
+        <item>Blue</item>
+        <item>Vermilion</item>
+        <item>Pink</item>
+        <item>Grey</item>
+        <item>Deep indigo</item>
+        <item>Indigo</item>
+        <item>Light indigo</item>
+        <item>Grey violet</item>
+    </string-array>
 </resources>

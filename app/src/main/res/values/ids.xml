@@ -8,4 +8,17 @@
     <item name="speakerRowDetail" type="id" />
     <item name="speakerRowBar" type="id" />
     <item name="speakerRowBlendHint" type="id" />
+    <item name="speakerRowTurns" type="id" />
+    <item name="speakerRowLoudness" type="id" />
+    <item name="speakerRowQuietHint" type="id" />
+    <!-- The share ring's legend rows (§34.7), same idea. -->
+    <item name="legendRowSwatch" type="id" />
+    <item name="legendRowName" type="id" />
+    <item name="legendRowDetail" type="id" />
+    <!-- Enrolment tiles (§34.4). -->
+    <item name="enrolmentTileName" type="id" />
+    <item name="enrolmentTileRecord" type="id" />
+    <item name="enrolmentTileClear" type="id" />
+    <item name="enrolmentTileStatus" type="id" />
+    <item name="enrolmentTileSwatch" type="id" />
 </resources>

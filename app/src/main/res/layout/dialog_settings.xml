@@ -71,6 +71,17 @@
         android:textAppearance="?attr/textAppearanceBodySmall"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
+    <!-- The group presets (§34.3) again, next to the knob they drive, so a preset can be changed
+         live mid-session the way the knob can; the setup screen carries the same chips. -->
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/settingsPresetChips"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        app:chipSpacingHorizontal="8dp"
+        app:singleLine="true"
+        app:singleSelection="true" />
+
     <com.example.laberampel.RotaryKnobView
         android:id="@+id/knobThreshold"
         android:layout_width="wrap_content"
@@ -128,6 +139,31 @@
         android:text="@string/settings_dim_hint"
         android:textAppearance="?attr/textAppearanceBodySmall"
         android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <!-- Loudness marker (§34.5): per mode, default off for Voices and on for the school modes. -->
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/cbShowLoudness"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:minHeight="48dp"
+        android:text="@string/settings_show_loudness_toggle" />
+
+    <TextView
+        android:id="@+id/tvShowLoudnessHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/settings_show_loudness_hint"
+        android:textAppearance="?attr/textAppearanceBodySmall"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/cbChimeAboveLine"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:minHeight="48dp"
+        android:text="@string/settings_chime_toggle" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnOpenSourceLicenses"

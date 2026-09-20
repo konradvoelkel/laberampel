@@ -19,3 +19,7 @@ local.properties
 app/keystore.properties
 *.jks
 *.keystore
+
+# Browser app: vendored onnxruntime-web and the ONNX models, fetched by web/scripts/fetch_vendored_deps.sh
+web/vendor/
+.kotlin/

@@ -9,9 +9,17 @@ whether a "done" item carries a verification caveat before treating it as closed
 consolidated 2026-09-20: past narrative was cut, decisions and warnings kept; `git log` has the
 colour.
 
-## Where things stand (2026-09-20)
+## Where things stand (2026-09-20, evening)
 
-The app works end to end and is privacy-sound by construction and by test: no `INTERNET`
+Two apps share one pipeline: the Android app and the browser app in `web/` (feature parity
+except remembered speakers; static ES modules, no build step, `cd web && npm test`, serve with
+`python3 -m http.server` from `web/` after `web/scripts/fetch_vendored_deps.sh`). Both have modes
+(Voices / Adults vs children / Level only), group presets, session-only enrolment, turns next to
+seconds, loudness, a ring table view and an in-house colour picker (§34 is the spec, §35 the
+outcomes). The rationale page lives in `docs/rationale/` and is copied into the Android assets
+by `app/scripts/copy_rationale.sh`. None of the 2026-09-20 features has heard a real microphone.
+
+The Android app works end to end and is privacy-sound by construction and by test: no `INTERNET`
 permission (enforced by a build-time allowlist and an instrumented test, §31.4), no audio on disk
 (`PrivacyStorageAuditTest`), one consent-gated exception for remembered voice embeddings (§11.2).
 It has a brand theme, a session timer, a listening indicator, a "For the room" notice for
@@ -42,6 +50,13 @@ German copy, Play Console).
   owner's explicit go-ahead each session. `gh` is authenticated as the owner.
 - Research corpora live on `/media/konrad/xtraspace` (autofs; `ls` it to mount), symlinked into
   `research/data/<corpus>/`.
+- Browser app: `web/vendor/` (41 MB, gitignored) comes from `web/scripts/fetch_vendored_deps.sh`;
+  onnxruntime-web is pinned to 1.29.0 there (1.28.0 has no npm release, §35.3). The
+  `.claude/launch.json` config `web` serves it on port 8765 for the Browser tool.
+- The adult/child classifier weights are produced by the harness
+  (`research/scripts/train_adult_child_classifier.py`) and copied to
+  `app/src/main/assets/adult_child_logreg.json` and `web/models/adult_child_logreg.json`; the
+  `model_id` must equal `SpeakerEmbedder.MODEL_ID` or both apps disable the mode.
 
 ## Constraints that always apply
 
@@ -64,11 +79,15 @@ German copy, Play Console).
 - **The threshold is the bar to join an existing speaker: up splits, down merges.** Anyone
   debugging "two people counted as one" raises it.
 - Owner decisions not to re-open: speaker count is a prior, default 3; strict no-export; colours
-  per speaker, never a traffic light; knob and VAD control stay visible; no consented group
-  recordings for evaluation; Views, not Compose; cutesy default names deferred.
+  per speaker, never a traffic light in the *fairness* display (the level-only mode may use the
+  classic colours, decision 16); knob and VAD control stay visible; no consented group
+  recordings for evaluation; Views, not Compose; cutesy default names deferred; the browser app
+  is a first-class target with parity (decision 17); enrolment embeddings live in RAM only.
 - Quote no accuracy number without its corpus caveat (§30.2); use share error, not only DER.
 - When new strings are added, add German in `values-de` too; a missing key falls back to English
-  silently.
+  silently. The browser app's strings live in `web/js/i18n.js`, also both languages.
+- Edit `docs/rationale/*.html`, never the copies under `app/src/main/assets/rationale/`; rerun
+  `app/scripts/copy_rationale.sh`.
 
 ## Keeping these files honest
 

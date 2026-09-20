@@ -31,6 +31,27 @@ import org.junit.Test
 private fun inflate(paparazzi: Paparazzi, layoutResId: Int): ViewGroup =
     LayoutInflater.from(paparazzi.context).inflate(layoutResId, null) as ViewGroup
 
+/** The share ring (§34.7) with a fixed four-slot session: shares, turn ticks, one current arc. */
+private fun sampleRing(paparazzi: Paparazzi): ShareRingView {
+    val context = paparazzi.context
+    val density = context.resources.displayMetrics.density
+    return ShareRingView(context).apply {
+        layoutParams = ViewGroup.LayoutParams((260 * density).toInt(), (260 * density).toInt())
+        setSlices(
+            listOf(
+                ShareRingView.Slice(0, 0.42f, SpeakerColorPicker.colorForSlot(context, 0), turns = 12, isCurrent = false),
+                ShareRingView.Slice(1, 0.28f, SpeakerColorPicker.colorForSlot(context, 1), turns = 7, isCurrent = true),
+                ShareRingView.Slice(2, 0.20f, SpeakerColorPicker.colorForSlot(context, 2), turns = 3, isCurrent = false),
+                ShareRingView.Slice(3, 0.10f, SpeakerColorPicker.colorForSlot(context, 3), turns = 1, isCurrent = false),
+            ),
+        )
+    }
+}
+
+/** The in-house colour picker's grid (§34.7) with the third swatch selected. */
+private fun sampleColorPicker(paparazzi: Paparazzi) =
+    SpeakerColorPicker.buildGrid(paparazzi.context, SpeakerColorPicker.colorForSlot(paparazzi.context, 2)) {}
+
 class ScreenshotLightTest {
 
     @get:Rule
@@ -49,6 +70,16 @@ class ScreenshotLightTest {
     @Test
     fun renameSpeakerDialog() {
         paparazzi.snapshot(inflate(paparazzi, R.layout.dialog_rename_speaker))
+    }
+
+    @Test
+    fun shareRing() {
+        paparazzi.snapshot(sampleRing(paparazzi))
+    }
+
+    @Test
+    fun colorPickerDialog() {
+        paparazzi.snapshot(sampleColorPicker(paparazzi))
     }
 }
 
@@ -73,5 +104,15 @@ class ScreenshotDarkTest {
     @Test
     fun renameSpeakerDialog() {
         paparazzi.snapshot(inflate(paparazzi, R.layout.dialog_rename_speaker))
+    }
+
+    @Test
+    fun shareRing() {
+        paparazzi.snapshot(sampleRing(paparazzi))
+    }
+
+    @Test
+    fun colorPickerDialog() {
+        paparazzi.snapshot(sampleColorPicker(paparazzi))
     }
 }

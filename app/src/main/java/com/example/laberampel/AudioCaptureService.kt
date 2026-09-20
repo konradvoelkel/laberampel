@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.media.AudioRecordingConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.ToneGenerator
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -106,6 +107,47 @@ class AudioCaptureService : Service() {
      * tap (DEVELOPMENT_PLAN.md §11.2) has something to save; never persisted by this class. */
     val speakerCentroids: StateFlow<Map<Int, FloatArray>> = _speakerCentroids.asStateFlow()
 
+    /** Turns per slot (DEVELOPMENT_PLAN.md §34.5), fed from the same segment stream as the
+     * durations; in Adults-vs-children mode the "slots" are the two classes. */
+    private val turnTracker = TurnTracker()
+    private val _turnStats = MutableStateFlow<Map<Int, TurnTracker.Stats>>(emptyMap())
+    val turnStats: StateFlow<Map<Int, TurnTracker.Stats>> = _turnStats.asStateFlow()
+
+    /** Each slot's loudness relative to the session mean, in dB (§34.5). A hint, not a
+     * measurement -- see [LoudnessMeter]. */
+    private val loudnessMeter = LoudnessMeter()
+    private val _loudnessRelativeDb = MutableStateFlow<Map<Int, Float>>(emptyMap())
+    val loudnessRelativeDb: StateFlow<Map<Int, Float>> = _loudnessRelativeDb.asStateFlow()
+
+    /** Level-only mode (§34.5): the smoothed room level in dBFS, updated every frame. Stays at
+     * the silence floor in the other modes. */
+    private val _levelDb = MutableStateFlow(LoudnessMeter.SILENCE_DBFS)
+    val levelDb: StateFlow<Float> = _levelDb.asStateFlow()
+    private var levelMeter: LevelMeter? = null
+    private var toneGenerator: ToneGenerator? = null
+
+    @Volatile
+    private var chimeAboveLine = false
+
+    /** Share of the running level-only session spent above the "too loud" line, 0..1. */
+    val fractionAboveLine: Float get() = levelMeter?.fractionAboveLine ?: 0f
+
+    /** The mode the running session was started in (§34.2); [SessionMode.VOICES] when idle. */
+    @Volatile
+    var sessionMode: SessionMode = SessionMode.VOICES
+        private set
+
+    /** Slots seeded from session-only enrolment tiles (§34.4): 0 until this count, in tile
+     * order. Protected from eviction like remembered slots; never written anywhere. */
+    @Volatile
+    var enrolledSlotCount: Int = 0
+        private set
+
+    /** Slots that have had a turn but none for [TurnTracker.TURN_SILENCE_HINT_MS] while others
+     * kept talking (§34.5). Computed on demand because it depends on the clock, not on a segment. */
+    fun quietSlots(nowMs: Long = System.currentTimeMillis()): Set<Int> =
+        if (captureJob == null) emptySet() else turnTracker.slotsWithoutTurnFor(TurnTracker.TURN_SILENCE_HINT_MS, nowMs)
+
     // Slot index -> remembered-profile id, for slots seeded from SpeakerProfileStore at capture
     // start (DEVELOPMENT_PLAN.md §11.2). Exposed so MainActivity knows which speaker rows are
     // "already remembered" (offer "forget", not the consent dialog again) and so this service can
@@ -182,7 +224,17 @@ class AudioCaptureService : Service() {
                 EXTRA_CLUSTERING_THRESHOLD,
                 AppSettings.DEFAULT_CLUSTERING_THRESHOLD,
             ) ?: AppSettings.DEFAULT_CLUSTERING_THRESHOLD
-            startCapture(expectedSpeakers, vadMode, clusteringThreshold)
+            val mode = intent?.getStringExtra(EXTRA_SESSION_MODE)
+                ?.let { runCatching { SessionMode.valueOf(it) }.getOrNull() }
+                ?: SessionMode.VOICES
+            val enrolmentSeeds = unpackEnrolmentSeeds(
+                intent?.getFloatArrayExtra(EXTRA_ENROLMENT_SEEDS),
+                intent?.getIntExtra(EXTRA_ENROLMENT_DIM, 0) ?: 0,
+            )
+            val tooLoudLineDb = intent?.getFloatExtra(EXTRA_TOO_LOUD_LINE_DB, AppSettings.DEFAULT_TOO_LOUD_LINE_DB)
+                ?: AppSettings.DEFAULT_TOO_LOUD_LINE_DB
+            chimeAboveLine = intent?.getBooleanExtra(EXTRA_CHIME_ABOVE_LINE, false) ?: false
+            startCapture(expectedSpeakers, vadMode, clusteringThreshold, mode, enrolmentSeeds, tooLoudLineDb)
         }
 
         // Not restarted automatically by the system if killed — a listening session should
@@ -196,7 +248,15 @@ class AudioCaptureService : Service() {
         serviceJob.cancel()
     }
 
-    private fun startCapture(expectedSpeakers: Int, vadMode: Mode, clusteringThreshold: Float) {
+    private fun startCapture(
+        expectedSpeakers: Int,
+        vadMode: Mode,
+        clusteringThreshold: Float,
+        mode: SessionMode,
+        enrolmentSeeds: List<FloatArray>,
+        tooLoudLineDb: Float,
+    ) {
+        sessionMode = mode
         // Silero VAD only accepts fixed frame sizes per sample rate (512/1024/1536 @ 16kHz) —
         // the AudioRecord internal buffer just needs to be at least the platform minimum, sized
         // up a bit so reads keep pace without underrunning.
@@ -242,30 +302,81 @@ class AudioCaptureService : Service() {
         )
 
         val segmentAccumulator = SegmentAccumulator(SAMPLE_RATE_HZ, frameSize.value)
-        val activeClusterer = OnlineClusterer(expectedSpeakers = expectedSpeakers, similarityThreshold = clusteringThreshold)
-        clusterer = activeClusterer
-        val activeSessionClusterer = SessionClusterer(expectedSpeakers = expectedSpeakers)
-        sessionClusterer = activeSessionClusterer
         speakerTimeAggregator.reset()
-        val embedder = SpeakerEmbedder(applicationContext)
+        turnTracker.reset()
+        loudnessMeter.reset()
+        _turnStats.value = emptyMap()
+        _loudnessRelativeDb.value = emptyMap()
+        _levelDb.value = LoudnessMeter.SILENCE_DBFS
+        seenProfileIdsThisSession.clear()
+        profileStore = SpeakerProfileStore(applicationContext)
+
+        // The level-only mode (§34.2) never loads the embedder: the phone measures how loud the
+        // room is and nothing about who is in it. Everything identity-shaped below stays null.
+        val activeLevelMeter = if (mode == SessionMode.LEVEL_ONLY) {
+            LevelMeter(frameMs = frameSize.value * 1000f / SAMPLE_RATE_HZ, lineDb = tooLoudLineDb)
+        } else {
+            null
+        }
+        levelMeter = activeLevelMeter
+        if (activeLevelMeter != null) {
+            toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, CHIME_VOLUME) }.getOrNull()
+        }
+
+        val embedder = if (mode.usesEmbedder) SpeakerEmbedder(applicationContext) else null
         speakerEmbedder = embedder
 
-        // Seed the clusterer with remembered speakers (DEVELOPMENT_PLAN.md §11.2), most-recently-
-        // seen first so a truncation (more stored profiles than this session's speaker cap) drops
-        // the least-recently-seen ones. Slot indices 0 until seededCount then correspond 1:1, in
-        // order, to this list -- OnlineClusterer.seed() only ever creates new slots in the order
-        // given, before any real audio arrives.
-        profileStore = SpeakerProfileStore(applicationContext)
-        val rememberedProfiles = profileStore.loadAll().sortedByDescending { it.lastSeenAtMs }
-        val seededCount = activeClusterer.seed(rememberedProfiles.map { it.embedding })
-        seededProfileIdsBySlot = rememberedProfiles.take(seededCount)
-            .mapIndexed { slot, profile -> slot to profile.id }
-            .toMap()
-        seededProfilesBySlot = rememberedProfiles.take(seededCount)
-            .mapIndexed { slot, profile -> slot to profile }
-            .toMap()
-        seenProfileIdsThisSession.clear()
-        _speakerCentroids.value = activeClusterer.currentCentroids()
+        // Adults vs children (§34.6): a fixed classifier instead of a clusterer. The Activity
+        // disables the mode when the asset is missing; if it somehow starts anyway, every segment
+        // lands under "adults" rather than crashing, and the log says why.
+        val classifier = if (mode == SessionMode.ADULTS_VS_CHILDREN) {
+            AdultChildClassifier.load(applicationContext).also {
+                if (it == null) Log.e(TAG, "Adults-vs-children session without a classifier; counting everything as adults")
+            }
+        } else {
+            null
+        }
+
+        val activeClusterer = if (mode == SessionMode.VOICES) {
+            OnlineClusterer(expectedSpeakers = expectedSpeakers, similarityThreshold = clusteringThreshold)
+        } else {
+            null
+        }
+        clusterer = activeClusterer
+        val activeSessionClusterer = if (mode == SessionMode.VOICES) SessionClusterer(expectedSpeakers = expectedSpeakers) else null
+        sessionClusterer = activeSessionClusterer
+
+        if (activeClusterer != null) {
+            // Seed the clusterer first with this session's enrolment tiles (DEVELOPMENT_PLAN.md
+            // §34.4), in tile order, then with remembered speakers (§11.2), most-recently-seen
+            // first so a truncation (more stored profiles than this session's speaker cap) drops
+            // the least-recently-seen ones. A remembered profile that already matches an enrolment
+            // seed at the active threshold is the same person and is skipped rather than given a
+            // second slot. Slot indices then correspond 1:1, in order, to the concatenated list --
+            // OnlineClusterer.seed() only ever creates new slots in the order given, before any
+            // real audio arrives. Enrolment seeds live in this process's memory only.
+            val seeds = enrolmentSeeds.filter { it.all { v -> v.isFinite() } }
+            val rememberedProfiles = profileStore.loadAll()
+                .sortedByDescending { it.lastSeenAtMs }
+                .filter { profile ->
+                    seeds.none { seed -> OnlineClusterer.cosineSimilarity(seed, profile.embedding) >= clusteringThreshold }
+                }
+            val seededCount = activeClusterer.seed(seeds + rememberedProfiles.map { it.embedding })
+            enrolledSlotCount = minOf(seeds.size, seededCount)
+            val rememberedSeeded = rememberedProfiles.take(seededCount - enrolledSlotCount)
+            seededProfileIdsBySlot = rememberedSeeded
+                .mapIndexed { i, profile -> (enrolledSlotCount + i) to profile.id }
+                .toMap()
+            seededProfilesBySlot = rememberedSeeded
+                .mapIndexed { i, profile -> (enrolledSlotCount + i) to profile }
+                .toMap()
+            _speakerCentroids.value = activeClusterer.currentCentroids()
+        } else {
+            enrolledSlotCount = 0
+            seededProfileIdsBySlot = emptyMap()
+            seededProfilesBySlot = emptyMap()
+            _speakerCentroids.value = emptyMap()
+        }
 
         if (BuildConfig.ENABLE_PROFILING && AppSettings(applicationContext).profilingEnabled) {
             batteryThermalProfiler = BatteryThermalProfiler(applicationContext).also { it.start() }
@@ -280,8 +391,9 @@ class AudioCaptureService : Service() {
             val frame = ShortArray(frameSize.value)
             var consecutiveReadErrors = 0
             var lastReclusterAtMs = System.currentTimeMillis()
-        var lastBlendCheckAtMs = System.currentTimeMillis()
+            var lastBlendCheckAtMs = System.currentTimeMillis()
             var lastKChoiceAtMs = 0L
+            var lastChimeAtMs = 0L
             try {
                 while (isActive) {
                     val readSize = record.read(frame, 0, frame.size)
@@ -309,36 +421,66 @@ class AudioCaptureService : Service() {
                         _isSpeechDetected.value = isSpeech
                         if (!isSpeech) _currentSpeakerSlot.value = null
 
+                        if (activeLevelMeter != null) {
+                            // Level only (§34.5): no segments, no embeddings, just the meter.
+                            val wasAbove = activeLevelMeter.levelDb >= activeLevelMeter.lineDb
+                            val db = activeLevelMeter.acceptFrame(frame)
+                            _levelDb.value = db
+                            val now = System.currentTimeMillis()
+                            if (chimeAboveLine && !wasAbove && db >= activeLevelMeter.lineDb &&
+                                now - lastChimeAtMs >= CHIME_MIN_INTERVAL_MS
+                            ) {
+                                lastChimeAtMs = now
+                                toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, CHIME_DURATION_MS)
+                            }
+                            continue
+                        }
+
                         val segment = segmentAccumulator.acceptFrame(frame, isSpeech)
-                        if (segment != null) {
+                        if (segment != null && embedder != null) {
                             val embedding = embedder.embed(segment, SAMPLE_RATE_HZ)
                             if (embedding != null) {
-                                val evictableSlot = findEvictableSlot(activeClusterer.numSpeakersFound)
-                                val speakerSlot = activeClusterer.assign(embedding, evictableSlot)
-                                if (speakerSlot == evictableSlot) {
-                                    speakerTimeAggregator.resetSlot(speakerSlot)
-                                }
                                 val durationMs = segment.size * 1000L / SAMPLE_RATE_HZ
-                                speakerTimeAggregator.addSegment(speakerSlot, durationMs)
-                                _currentSpeakerSlot.value = speakerSlot
-                                activeSessionClusterer.add(embedding, durationMs, speakerSlot)
-
                                 val now = System.currentTimeMillis()
-                                if (now - lastBlendCheckAtMs >= BLEND_CHECK_INTERVAL_MS) {
-                                    lastBlendCheckAtMs = now
-                                    // Union, never replacement: see _blendedSlots' own comment.
-                                    _blendedSlots.value = _blendedSlots.value + activeSessionClusterer.blendedSlots()
+                                val speakerSlot: Int
+                                if (activeClusterer != null) {
+                                    val evictableSlot = findEvictableSlot(activeClusterer.numSpeakersFound)
+                                    speakerSlot = activeClusterer.assign(embedding, evictableSlot)
+                                    if (speakerSlot == evictableSlot) {
+                                        speakerTimeAggregator.resetSlot(speakerSlot)
+                                        turnTracker.resetSlot(speakerSlot)
+                                        loudnessMeter.resetSlot(speakerSlot)
+                                    }
+                                } else {
+                                    // Adults vs children (§34.6): the class is the slot. No
+                                    // clustering, no identity, nothing to evict.
+                                    speakerSlot = classifier?.classSlot(embedding) ?: AdultChildClassifier.SLOT_ADULTS
                                 }
-                                if (RECLUSTER_WHOLE_SESSION &&
-                                    now - lastReclusterAtMs >= SessionClusterer.RECLUSTER_INTERVAL_MS
-                                ) {
-                                    val rechooseK = now - lastKChoiceAtMs >= SessionClusterer.RECHOOSE_K_INTERVAL_MS
-                                    if (rechooseK) lastKChoiceAtMs = now
-                                    lastReclusterAtMs = now
-                                    speakerTimeAggregator.replaceAll(activeSessionClusterer.recluster(rechooseK))
+                                speakerTimeAggregator.addSegment(speakerSlot, durationMs)
+                                turnTracker.addSegment(speakerSlot, durationMs, now)
+                                loudnessMeter.addSegment(speakerSlot, LoudnessMeter.dbfs(segment), durationMs)
+                                _turnStats.value = turnTracker.snapshot()
+                                _loudnessRelativeDb.value = loudnessMeter.relativeDbSnapshot()
+                                _currentSpeakerSlot.value = speakerSlot
+
+                                if (activeClusterer != null && activeSessionClusterer != null) {
+                                    activeSessionClusterer.add(embedding, durationMs, speakerSlot)
+                                    if (now - lastBlendCheckAtMs >= BLEND_CHECK_INTERVAL_MS) {
+                                        lastBlendCheckAtMs = now
+                                        // Union, never replacement: see _blendedSlots' own comment.
+                                        _blendedSlots.value = _blendedSlots.value + activeSessionClusterer.blendedSlots()
+                                    }
+                                    if (RECLUSTER_WHOLE_SESSION &&
+                                        now - lastReclusterAtMs >= SessionClusterer.RECLUSTER_INTERVAL_MS
+                                    ) {
+                                        val rechooseK = now - lastKChoiceAtMs >= SessionClusterer.RECHOOSE_K_INTERVAL_MS
+                                        if (rechooseK) lastKChoiceAtMs = now
+                                        lastReclusterAtMs = now
+                                        speakerTimeAggregator.replaceAll(activeSessionClusterer.recluster(rechooseK))
+                                    }
+                                    _speakerCentroids.value = activeClusterer.currentCentroids()
+                                    seededProfileIdsBySlot[speakerSlot]?.let { seenProfileIdsThisSession.add(it) }
                                 }
-                                _speakerCentroids.value = activeClusterer.currentCentroids()
-                                seededProfileIdsBySlot[speakerSlot]?.let { seenProfileIdsThisSession.add(it) }
                             }
                         }
                     }
@@ -347,7 +489,7 @@ class AudioCaptureService : Service() {
                 record.stop()
                 record.release()
                 vad.close()
-                embedder.release()
+                embedder?.release()
             }
         }
     }
@@ -367,7 +509,9 @@ class AudioCaptureService : Service() {
     private fun findEvictableSlot(slotsInUse: Int): Int? = findEvictableSlot(
         slotsInUse,
         speakerTimeAggregator.speakerDurationsMs.value,
-        seededProfileIdsBySlot.keys,
+        // Enrolled slots (§34.4) are protected exactly like remembered ones: that person told
+        // the phone their voice a minute ago and simply has not spoken yet.
+        seededProfileIdsBySlot.keys + (0 until enrolledSlotCount),
     )
 
     /** Watches whether the platform is silencing our own recording -- Android 10+ hands a
@@ -397,6 +541,16 @@ class AudioCaptureService : Service() {
      * on the next session start. A no-op if no session is currently running. */
     fun updateClusteringThreshold(threshold: Float) {
         clusterer?.similarityThreshold = threshold.coerceIn(0f, 1f)
+    }
+
+    /** Moves the level-only mode's "too loud" line (§34.5) in the running session, e.g. when the
+     * person taps "This is too loud". A no-op outside that mode. */
+    fun updateTooLoudLine(lineDb: Float) {
+        levelMeter?.lineDb = lineDb
+    }
+
+    fun updateChimeAboveLine(enabled: Boolean) {
+        chimeAboveLine = enabled
     }
 
     private fun createAudioRecord(source: Int, bufferSize: Int): AudioRecord? = try {
@@ -440,8 +594,15 @@ class AudioCaptureService : Service() {
         seededProfileIdsBySlot = emptyMap()
         seededProfilesBySlot = emptyMap()
         seenProfileIdsThisSession.clear()
+        enrolledSlotCount = 0
         _speakerCentroids.value = emptyMap()
         _currentSpeakerSlot.value = null
+        // The turn/loudness snapshots are deliberately left as they are, like the durations: the
+        // Activity freezes them for the summary at the moment it stops the session.
+        levelMeter = null
+        toneGenerator?.release()
+        toneGenerator = null
+        sessionMode = SessionMode.VOICES
     }
 
     private fun buildNotification(): Notification {
@@ -495,6 +656,39 @@ class AudioCaptureService : Service() {
         const val EXTRA_EXPECTED_SPEAKERS = "com.example.laberampel.extra.EXPECTED_SPEAKERS"
         const val EXTRA_VAD_MODE = "com.example.laberampel.extra.VAD_MODE"
         const val EXTRA_CLUSTERING_THRESHOLD = "com.example.laberampel.extra.CLUSTERING_THRESHOLD"
+        const val EXTRA_SESSION_MODE = "com.example.laberampel.extra.SESSION_MODE"
+
+        /** Session-only enrolment seeds (§34.4): every seed's floats concatenated, [EXTRA_ENROLMENT_DIM]
+         * per seed, in tile order. An Intent extra lives in this process's memory for the hop from
+         * the Activity to the service and is never written anywhere. */
+        const val EXTRA_ENROLMENT_SEEDS = "com.example.laberampel.extra.ENROLMENT_SEEDS"
+        const val EXTRA_ENROLMENT_DIM = "com.example.laberampel.extra.ENROLMENT_DIM"
+        const val EXTRA_TOO_LOUD_LINE_DB = "com.example.laberampel.extra.TOO_LOUD_LINE_DB"
+        const val EXTRA_CHIME_ABOVE_LINE = "com.example.laberampel.extra.CHIME_ABOVE_LINE"
+
+        /** The level-only chime (§34.5): short, quiet, and never more often than this, so a room
+         * hovering around the line does not get a metronome. */
+        private const val CHIME_MIN_INTERVAL_MS = 3000L
+        private const val CHIME_DURATION_MS = 180
+        private const val CHIME_VOLUME = 70
+
+        /** Inverse of the Activity's packing of enrolment seeds into one FloatArray. */
+        internal fun unpackEnrolmentSeeds(packed: FloatArray?, dim: Int): List<FloatArray> {
+            if (packed == null || dim <= 0 || packed.size % dim != 0) return emptyList()
+            return (0 until packed.size / dim)
+                .map { packed.copyOfRange(it * dim, (it + 1) * dim) }
+                .take(OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS)
+        }
+
+        fun packEnrolmentSeeds(seeds: List<FloatArray>): FloatArray {
+            val dim = seeds.firstOrNull()?.size ?: return FloatArray(0)
+            val out = FloatArray(seeds.size * dim)
+            seeds.forEachIndexed { i, seed ->
+                require(seed.size == dim) { "seed $i has ${seed.size} dims, expected $dim" }
+                System.arraycopy(seed, 0, out, i * dim, dim)
+            }
+            return out
+        }
 
         // DEVELOPMENT_PLAN.md §28 is the consolidated cross-reference for this and the other
         // diarization/slot tunables. This used to be the dominant variable in the "clusterer fills

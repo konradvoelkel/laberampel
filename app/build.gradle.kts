@@ -281,10 +281,10 @@ dependencies {
     // Remembered-speaker profiles (DEVELOPMENT_PLAN.md §11.2): Keystore-backed AES256-GCM
     // encryption for the one on-device file that's allowed to outlive a session.
     implementation(libs.androidx.security.crypto)
-    // Off-the-shelf Material color-picker dialog for per-speaker color choice -- last released
-    // 2021-12-03 (JitPack), so verified it actually resolves/builds under this project's current
-    // AGP/Kotlin before relying on it (DEVELOPMENT_PLAN.md).
-    implementation(libs.dhaval2404.colorpicker)
+    // The per-speaker colour picker is in-house since DEVELOPMENT_PLAN.md §34.7 (decision 18):
+    // SpeakerColorPicker, twelve fixed swatches. The 2021 JitPack ColorPicker library it replaced
+    // is gone from here and from open_source_notices.txt; the JitPack repository itself stays in
+    // settings.gradle.kts because android-vad comes from there.
     testImplementation(libs.junit)
     testImplementation(libs.paparazzi)
     androidTestImplementation(libs.androidx.junit)

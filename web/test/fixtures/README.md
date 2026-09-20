@@ -1,0 +1,25 @@
+# Test fixtures
+
+## `embed_clip_1.wav` … `embed_clip_5.wav`, `embedding_parity_reference.json`
+
+Five short (0.5–1.2 s) 16 kHz mono 16-bit PCM clips cut from
+`app/src/androidTest/assets/vad_parity_fixture.wav` (an AMI Meeting Corpus excerpt, CC BY 4.0;
+see `app/src/androidTest/assets/diarization_accuracy_fixture_ATTRIBUTION.md` for the corpus
+attribution) at the speech runs the VAD reference marks, and the ERes2Net embedding of each clip
+as produced by the research harness (`laberampel_research.speaker_embedding.SpeakerEmbedder`,
+sherpa_onnx 1.13.7 on onnxruntime 1.28.0, the same path the Android app uses).
+
+Regenerate with (from `research/`):
+
+```bash
+PYTHONPATH=src .venv/bin/python - <<'EOF'
+# see the session log 2026-09-20 / web/test/fixtures/gen_embedding_fixture.py
+EOF
+```
+
+The script that produced them is `gen_embedding_fixture.py` in this directory. The clips are
+selected automatically from `research/results/vad_parity_reference.json`'s speech runs (first
+five runs of at least 0.5 s, capped at 2.0 s), so a re-run with the same inputs is deterministic.
+
+The VAD parity test needs no copy: it reads the fixture and reference in place from
+`app/src/androidTest/assets/` and `research/results/`.

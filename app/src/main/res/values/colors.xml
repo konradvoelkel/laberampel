@@ -22,17 +22,31 @@
     <color name="brand_secondary_container_dark">#474459</color>
     <color name="brand_on_secondary_container_dark">#E4E0F9</color>
 
-    <!-- Per-speaker bar colors, indexed by speaker slot (cycles if slot >= 8, which shouldn't
-         happen given MAX_SPEAKER_COUNT=8 in MainActivity). Chosen for mutual distinguishability,
-         not semantic meaning: see DEVELOPMENT_PLAN.md §3.3's closing note. This app shows
-         relative speaking-time proportions among several people, which doesn't map onto a
-         literal red/yellow/green traffic light the way a single noise-level value would. -->
-    <color name="speaker_1">#E53935</color>
-    <color name="speaker_2">#1E88E5</color>
-    <color name="speaker_3">#43A047</color>
-    <color name="speaker_4">#FB8C00</color>
-    <color name="speaker_5">#8E24AA</color>
-    <color name="speaker_6">#00ACC1</color>
-    <color name="speaker_7">#C0A000</color>
-    <color name="speaker_8">#6D4C41</color>
+    <!-- Per-speaker colours, indexed by speaker slot (DEVELOPMENT_PLAN.md §34.7, 2026-09-20).
+         The eight Okabe-Ito colours first, the standard colour-blind-safe set, distinguishable
+         under the common forms of colour vision deficiency, then four from the brand indigo
+         family. The same twelve are the swatches of the in-house colour picker
+         (SpeakerColorPicker), so a hand-picked colour is always one of these. Chosen for mutual
+         distinguishability, never for meaning: this app shows relative shares among several
+         people, not a pass/fail light (§9 decision 5). The launcher icon keeps its own literal
+         colours. -->
+    <color name="speaker_1">#E69F00</color>
+    <color name="speaker_2">#56B4E9</color>
+    <color name="speaker_3">#009E73</color>
+    <color name="speaker_4">#F0E442</color>
+    <color name="speaker_5">#0072B2</color>
+    <color name="speaker_6">#D55E00</color>
+    <color name="speaker_7">#CC79A7</color>
+    <color name="speaker_8">#999999</color>
+    <color name="speaker_9">#332B5C</color>
+    <color name="speaker_10">#4A4290</color>
+    <color name="speaker_11">#7B6BC4</color>
+    <color name="speaker_12">#5F5C72</color>
+
+    <!-- Level-only mode bands (§34.5). The classic Lärmampel colours, allowed ONLY here (§34.1
+         decision 16): there is no person behind the colour, it is the room. Nothing in the
+         fairness display may use these. -->
+    <color name="level_below">#2E7D32</color>
+    <color name="level_near">#F9A825</color>
+    <color name="level_above">#C62828</color>
 </resources>
