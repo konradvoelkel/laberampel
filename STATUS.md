@@ -1,6 +1,6 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-20. What exists in the code right now, what is verified, and what is not.
+_Last reviewed: 2026-09-20 (evening: §37 hosting added). What exists in the code right now, what is verified, and what is not.
 `DEVELOPMENT_PLAN.md` has the decisions, measurements and dated writeups (§ references below);
 `CLAUDE.md` is the orientation pointer._
 
@@ -12,7 +12,9 @@ teachers with laptops and beamers. Both show share *and* turns, have group prese
 enrolment ("say your name"), a table ring view, loudness, a level-only Lärmampel mode and an
 adults-vs-children mode (§34, §35). Verified on the emulator, in Chrome, and (Android, earlier
 work) on the owner's Pixel 10 Pro; signed release build; measured accuracy across four public
-corpora. Not yet in anyone else's hands: repo private, no Play track, no web host. Everything
+corpora. Not yet in anyone else's hands: repo private, no Play track; **`laberampel.de` is live** since 2026-09-20 (§37): landing page,
+`/privacy`, the browser app at `/app/`, the 0.1.0 APKs at `/download/` (arm64 sideload verified on the
+owner's Pixel). Everything
 built on 2026-09-20 has never heard a real microphone.
 
 Accuracy, in the product's own metric (identity-matched per-speaker share error, after the 2 s
@@ -88,7 +90,7 @@ both apps ship (§35.1).
 - **Everything built on 2026-09-20 (§34/§35) with real audio**: enrolment tiles and seeded slots,
   the remembered-profile skip, turn counts and the quiet hint, loudness markers, the level meter's
   −18 dBFS default and the chime in a real room, the classifier on real children, TalkBack on the
-  ring; in the browser additionally the service worker in a normal browser, real microphones,
+  ring; in the browser additionally real microphones,
   Safari/iOS, and the resampler on hardware.
 - **The rationale page's German** (`docs/rationale/de.html`) and the new German strings: drafted
   by a session, not yet reviewed by the owner.
@@ -109,7 +111,7 @@ both apps ship (§35.1).
   phone's mic, AGC and codec.
 - **Themed (monochrome) launcher icon** with the Android 13+ toggle actually on.
 - **A friend/family session** beyond the owner's own; needs the repo public or collaborators added.
-- **Play Console**: not created. Owner-side steps in §14.2.
+- **Play Console**: not created. Owner-side steps in §14.2; policy URL `https://laberampel.de/privacy`.
 
 ## Next steps
 
@@ -125,7 +127,7 @@ both apps ship (§35.1).
 4. **Owner decisions still open**: make the repo public or add collaborators; whether the speaker
    count stays a required input (§30.5); whether to re-enable whole-session re-clustering for
    large groups once a runtime signal exists (§30.9).
-5. **Then**: host the privacy policy, create the Play closed-testing track, upload the AAB, invite
+5. **Then**: create the Play closed-testing track (policy URL `https://laberampel.de/privacy`), upload the AAB, invite
    twelve testers for fourteen days (§14.2).
 6. Deferred by the owner: cutesy default speaker names. Not designed.
 7. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
@@ -133,8 +135,8 @@ both apps ship (§35.1).
    2026, needs a public repo); the licence choice (§34.10 recommends AGPL-3.0 plus a word mark); a
    neutral name for the educator edition; wait time in the adults-vs-children mode; a placement
    check; a first-run card for "For the room" and reaching it from the notification; a debug-info
-   screen; F-Droid; retaking the store screenshots with the new palette and screens; hosting the
-   browser app.
+   screen; F-Droid; retaking the store screenshots with the new palette and screens. Hosting the
+   browser app: live at `laberampel.de/app/` (§37).
 8. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
    audit, Play's foreground-service video), the family product (group presets, session-only
    enrolment, turns not seconds, table layout, the local-history decision), the educator edition

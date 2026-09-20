@@ -98,9 +98,9 @@ likely honest answers given what this app actually does:
 
 ## Privacy policy URL
 
-**https://laberampel.konradvoelkel.de/privacy** — the owner's chosen permanent host (decided
-2026-09-16, not yet live as of that date; the owner hosts it themselves, deliberately not GitHub
-Pages). Source text: `PRIVACY_POLICY.md` (repo root), owner-reviewed 2026-09-15. Play requires
+**https://laberampel.de/privacy** — the owner's own domain and server (registered 2026-09-20,
+replacing the `laberampel.konradvoelkel.de` plan of 2026-09-16; hosting in `DEVELOPMENT_PLAN.md`
+§37; the owner hosts it themselves, deliberately not GitHub Pages). Source text: `PRIVACY_POLICY.md` (repo root), owner-reviewed 2026-09-15. Play requires
 this field for any track, closed testing included, because `RECORD_AUDIO` is a sensitive
 permission — the page has to be reachable before the first release can be rolled out.
 

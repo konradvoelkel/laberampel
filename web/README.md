@@ -13,7 +13,9 @@ python3 -m http.server 8765 --bind 127.0.0.1
 # open http://localhost:8765/
 ```
 
-Any static host works (a folder on a web server, GitHub Pages, a school's intranet server). It
+The public copy is `https://laberampel.de/app/`, deployed by `site/deploy.sh` (DEVELOPMENT_PLAN.md
+§37), which also stamps `sw.js`'s `CACHE_VERSION` with a hash of the tree, so no manual bump per
+release. Any static host works (a folder on a web server, GitHub Pages, a school's intranet server). It
 has to be **http(s), not `file://`**: browsers refuse `getUserMedia`, ES-module workers and
 service workers on `file://`, and the microphone needs a secure context (`https://` or
 `localhost`). After the first load the service worker has cached the site and the models, so it

@@ -26,7 +26,7 @@ It has a brand theme, a session timer, a listening indicator, a "For the room" n
 bystanders, German strings awaiting the owner's review, count chips, a live rotary threshold knob,
 per-speaker colours, blended-row detection, R8-minified per-ABI release builds signed with the
 owner's keystore, Play-ready listing assets, and a research harness with four public corpora and
-a measured accuracy picture. It is in nobody else's hands yet: repo private, no Play track. What
+a measured accuracy picture. It is in nobody else's hands yet: repo private, no Play track, `laberampel.de` live since 2026-09-20 (§37). What
 remains needs the owner physically (a 45-minute field run, phone-mic replay recordings, a second
 device, a keystore backup, a licence check on the model checkpoint's model card, reviewing the
 German copy, Play Console).
@@ -48,6 +48,12 @@ German copy, Play Console).
 - `origin` is `https://github.com/konradvoelkel/laberampel`, local `master` tracks `origin/main`,
   **private** (verify with `gh api`, not `git ls-remote`). Pushing or changing visibility needs the
   owner's explicit go-ahead each session. `gh` is authenticated as the owner.
+- **laberampel.de** (§37): the owner's domain (INWX) on the owner's Hetzner VPS, which only the
+  infrastructure repo `~/files/work/server` manages (role `laberampel`, `dns/zones/laberampel.de.yml`;
+  never run playbooks from here). Live since 2026-09-20. This repo delivers files: `site/build.sh` assembles landing page,
+  `/privacy` (rendered from `PRIVACY_POLICY.md`), `/docs/rationale/`, `/app/` (= `web/`), `/download/`
+  (release APKs); `site/deploy.sh` rsyncs. Touching DNS, `make site` or a deploy is live
+  infrastructure: owner's go-ahead each time. Preview: launch config `site`, port 8766.
 - Research corpora live on `/media/konrad/xtraspace` (autofs; `ls` it to mount), symlinked into
   `research/data/<corpus>/`.
 - Browser app: `web/vendor/` (41 MB, gitignored) comes from `web/scripts/fetch_vendored_deps.sh`;

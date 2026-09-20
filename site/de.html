@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laberampel – wer wie viel geredet hat, gemessen auf dem eigenen Gerät</title>
+<meta name="description" content="Laberampel zeigt live, wie viel jede Stimme im Raum geredet hat und wie oft sie zu Wort kam. Alles auf dem eigenen Gerät: nichts wird aufgenommen, nichts gesendet. Android-App und Browser-App.">
+<!-- Deutsche Fassung von index.html; die Platzhalter (doppelte Unterstriche) füllt site/build.sh. Deutsche Texte
+     dieser Seite sind wie die App-Strings ein Entwurf, bis der Eigentümer sie gelesen hat. -->
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="site">
+  <img src="icons/icon.svg" alt="" width="44" height="44">
+  <a class="name" href="de.html">Laberampel</a>
+  <nav><a href="app/?lang=de">Browser-App</a><a href="#download">Android</a><a href="./" lang="en" hreflang="en">English</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <h1>Wer redet gerade? Live sehen, ganz auf dem eigenen Gerät.</h1>
+    <p class="lede">Laberampel zeigt, wie viel jede Stimme im Raum geredet hat und wie oft sie zu Wort kam — ein Fairness-Check für den Familientisch, die Besprechung, den Morgenkreis und den Klassenrat. Nichts wird aufgenommen, nichts gesendet.</p>
+    <div class="actions">
+      <a class="button primary" href="app/?lang=de">Im Browser öffnen<small>Chrome, Firefox oder Edge am Laptop; nach dem ersten Laden auch offline</small></a>
+      <a class="button secondary" href="#download">Für Android laden<small>APK, Version __VERSION__ · Google Play folgt</small></a>
+    </div>
+  </section>
+
+  <h2>Was die App macht</h2>
+  <div class="cards">
+    <div class="card"><h3>Anteil und Redebeiträge</h3><p>Jede Stimme bekommt eine Farbe, ihren Anteil an der Redezeit und die Zahl ihrer Redebeiträge. Der Anteil sagt, wer den Raum gefüllt hat; die Beiträge sagen, wer überhaupt zu Wort kam.</p></div>
+    <div class="card"><h3>Drei Modi</h3><p><strong>Stimmen</strong> unterscheidet Sprecherinnen und Sprecher. <strong>Erwachsene und Kinder</strong> zeigt den eigenen Redeanteil einer Fachkraft, ohne ein Kind zu identifizieren. <strong>Nur Lautstärke</strong> ist die klassische Lärmampel.</p></div>
+    <div class="card"><h3>Sag deinen Namen</h3><p>Vor einer Runde kann jede Person ein paar Worte in eine Kachel ihrer Farbe sprechen. Die App weiß dann, wen sie erwartet, statt zu raten — die Zahlen werden etwa doppelt so gut.</p></div>
+  </div>
+  <p>Gerät in die Tischmitte, Anzahl der Redenden angeben, Start. Die <a href="docs/rationale/de.html">Erklärseite</a> sagt, warum Anteil <em>und</em> Redebeiträge, wie genau das ist (grob: auf ein paar Prozentpunkte; bei Kindern und in großen Räumen schlechter) und wofür die Zahlen gedacht sind: ein Anstoß für die Gruppe, nie ein Beweis über eine Person.</p>
+
+  <h2>Datenschutz in einem Absatz</h2>
+  <p>Die Android-App hat keine Berechtigung, das Internet zu benutzen; es kann also nichts das Telefon verlassen. Die Browser-App blockiert nach dem Laden jede Netzverbindung und speichert nichts. Audio wird nirgends geschrieben; es wird verarbeitet, während es ankommt, und verworfen. Was auf dem Bildschirm steht, ist der einzige Ort, an dem die Information existiert, und sie ist weg, wenn die App geschlossen wird. Die eine Ausnahme, nur auf Android, ist „Diese Stimme merken“: pro Person einzeln einzuschalten, mit deren Einverständnis, verschlüsselt auf dem Gerät, nach fünf Tagen ohne diese Stimme gelöscht. Kein Konto, kein Server, keine Analyse — der Entwickler sieht nichts. <a href="privacy">Vollständige Datenschutzerklärung (englisch)</a>.</p>
+
+  <h2 id="download">Android</h2>
+  <p>Laberampel ist in einer frühen Testphase. Bis sie bei Google Play ist, wird die signierte APK von Hand installiert („Sideloading“: Datei auf dem Telefon öffnen und die Installation aus dem Browser erlauben, wenn Android fragt). Android 10 oder neuer.</p>
+  <table>
+    <tr><th>Datei</th><th>Für</th><th>Größe</th></tr>
+    <tr><td><a href="download/__APK_ARM64__">__APK_ARM64__</a></td><td>praktisch jedes Telefon und Tablet (64-Bit-ARM)</td><td>__APK_ARM64_MB__ MB</td></tr>
+    <tr><td><a href="download/__APK_UNIVERSAL__">__APK_UNIVERSAL__</a></td><td>jedes Android-Gerät, auch x86-Tablets und Chromebooks</td><td>__APK_UNIVERSAL_MB__ MB</td></tr>
+  </table>
+  <p>Version __VERSION__, gebaut am __DATE__. SHA-256 der Dateien in <a href="download/SHA256SUMS">SHA256SUMS</a>. Jede Version ist mit demselben Zertifikat signiert; sein SHA-256-Fingerabdruck ist <span class="mono sum">44:2a:ef:db:1f:18:89:87:e5:bf:4e:5c:ce:b5:3c:db:e1:ea:c9:ee:24:29:ee:59:f3:9c:77:95:18:80:65:4a</span> (prüfbar mit <code>apksigner verify --print-certs</code>).</p>
+  <p class="note">Die Apps sind groß, weil die Stimmmodelle mitgeliefert werden; das ist der Preis dafür, nie Audio zu versenden.</p>
+
+  <h2>Browser-App</h2>
+  <p>Die <a href="app/?lang=de">Browser-App</a> ist derselbe Ablauf für Menschen mit Laptop und Beamer: Lehrkräfte, Workshop-Leitungen. Sie läuft in Chrome, Firefox oder Edge, lässt sich als App installieren und funktioniert nach dem ersten Laden ohne Verbindung. Laptop-Mikrofone sind am Tisch schlecht; ein USB- oder Bluetooth-Konferenzmikrofon in der Mitte hilft mehr als jede Einstellung. Stimmen über Sitzungen hinweg merken geht im Browser nicht.</p>
+
+  <h2>Wer dahintersteht</h2>
+  <p>Laberampel macht Konrad Völkel in Düsseldorf als privates Projekt. Der Quelltext wird unter einer freien Lizenz veröffentlicht; ein öffentliches Repository und ein Eintrag bei Google Play sind die nächsten Schritte. Fragen und Fehlermeldungen: siehe <a href="impressum">Impressum</a>.</p>
+</main>
+<footer class="site">
+  <a href="privacy">Datenschutz</a><a href="impressum">Impressum</a><a href="docs/rationale/de.html">Erklärseite</a><a href="./" lang="en">English</a>
+</footer>
+</body>
+</html>

@@ -23,3 +23,6 @@ app/keystore.properties
 # Browser app: vendored onnxruntime-web and the ONNX models, fetched by web/scripts/fetch_vendored_deps.sh
 web/vendor/
 .kotlin/
+
+# laberampel.de build output (site/build.sh)
+/site/dist

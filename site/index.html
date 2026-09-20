@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laberampel – who spoke how much, measured on your own device</title>
+<meta name="description" content="Laberampel shows, live, how much each voice in the room has spoken and how many turns it took. Everything on your device: nothing recorded, nothing sent. Android app and browser app.">
+<!-- Landing page of laberampel.de. Source: site/index.html in the Laberampel repository; the
+     placeholders (double underscores) are filled by site/build.sh from the release build. No script, no external
+     resource: the host sends a CSP with script-src 'none' (server repo, role laberampel). -->
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="site">
+  <img src="icons/icon.svg" alt="" width="44" height="44">
+  <a class="name" href="./">Laberampel</a>
+  <nav><a href="app/">Browser app</a><a href="#download">Android</a><a href="de.html" lang="de" hreflang="de">Deutsch</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <h1>Who's talking? See it, live, entirely on your device.</h1>
+    <p class="lede">Laberampel shows how much each voice in the room has spoken and how many turns it took — a fairness check for family dinners, meetings, the Morgenkreis and the Klassenrat. Nothing is recorded, nothing is sent.</p>
+    <div class="actions">
+      <a class="button primary" href="app/">Open in the browser<small>Chrome, Firefox or Edge on a laptop; works offline after the first load</small></a>
+      <a class="button secondary" href="#download">Download for Android<small>APK, version __VERSION__ · Google Play later</small></a>
+    </div>
+  </section>
+
+  <h2>What it does</h2>
+  <div class="cards">
+    <div class="card"><h3>Share and turns</h3><p>Every voice gets a colour, its share of the speaking time and its number of turns. Share says who filled the room; turns say who got to speak at all.</p></div>
+    <div class="card"><h3>Three modes</h3><p><strong>Voices</strong> tells speakers apart. <strong>Adults vs children</strong> shows an educator's own talk share without identifying any child. <strong>Level only</strong> is the classic classroom noise light.</p></div>
+    <div class="card"><h3>Say your name</h3><p>Before a session each person can say a few words to a tile of their colour. The app then knows whom to expect instead of guessing, and the numbers get about twice as good.</p></div>
+  </div>
+  <p>Put the device in the middle of the table, tell it how many people are talking, tap Start. The <a href="docs/rationale/">rationale page</a> explains why share <em>and</em> turns, how accurate this is (roughly, to within a few percentage points; worse for children and in large rooms) and what the numbers are for: a nudge for the group, never evidence about a person.</p>
+
+  <h2>Privacy, in one paragraph</h2>
+  <p>The Android app has no permission to use the internet, so nothing can leave the phone. The browser app blocks every network request after loading and keeps nothing. Audio is never written anywhere; it is processed as it arrives and discarded. What you see on the screen is the only place the information exists, and it is gone when you close the app. The one exception, on Android only, is “Remember this speaker”, which you switch on per person, with their agreement, encrypted on the device, deleted after five days without hearing that voice. There is no account, no server, no analytics — the developer sees nothing. <a href="privacy">Full privacy policy</a>.</p>
+
+  <h2 id="download">Android</h2>
+  <p>Laberampel is in early testing. Until it is on Google Play, install the signed APK by hand (“sideloading”: open the file on the phone and allow installs from your browser when Android asks). Android 10 or newer.</p>
+  <table>
+    <tr><th>File</th><th>For</th><th>Size</th></tr>
+    <tr><td><a href="download/__APK_ARM64__">__APK_ARM64__</a></td><td>practically every phone and tablet (64-bit ARM)</td><td>__APK_ARM64_MB__ MB</td></tr>
+    <tr><td><a href="download/__APK_UNIVERSAL__">__APK_UNIVERSAL__</a></td><td>any Android device, including x86 tablets and Chromebooks</td><td>__APK_UNIVERSAL_MB__ MB</td></tr>
+  </table>
+  <p>Version __VERSION__, built __DATE__. SHA-256 of the files in <a href="download/SHA256SUMS">SHA256SUMS</a>. Every release is signed with the same certificate; its SHA-256 fingerprint is <span class="mono sum">44:2a:ef:db:1f:18:89:87:e5:bf:4e:5c:ce:b5:3c:db:e1:ea:c9:ee:24:29:ee:59:f3:9c:77:95:18:80:65:4a</span> (check it with <code>apksigner verify --print-certs</code>).</p>
+  <p class="note">The apps are large because the voice models ship inside them; that is the price of never sending audio anywhere.</p>
+
+  <h2>Browser app</h2>
+  <p>The <a href="app/">browser app</a> is the same pipeline for people with a laptop and a beamer: teachers, workshop hosts. It runs in Chrome, Firefox or Edge, can be installed as an app and works without a connection after the first load. Laptop microphones are poor at a table; a USB or Bluetooth conference microphone in the middle helps more than any setting. Remembering speakers across sessions is not available in the browser.</p>
+
+  <h2>Who is behind this</h2>
+  <p>Laberampel is made by Konrad Völkel in Düsseldorf, as a private project. The source code will be published under a free licence; a public repository and a Google Play listing are the next steps. Questions and bug reports: see the <a href="impressum">Impressum</a>.</p>
+</main>
+<footer class="site">
+  <a href="privacy">Privacy policy</a><a href="impressum">Impressum</a><a href="docs/rationale/">Rationale</a><a href="de.html" lang="de">Deutsch</a>
+</footer>
+</body>
+</html>

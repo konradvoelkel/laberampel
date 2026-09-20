@@ -243,7 +243,8 @@ Record the result as `research/results/battery_profile_<date>.md`.
   (`store_listing/screenshots/`, procedure in `store_listing/LISTING.md`), listing text, a
   corrected data-safety draft (on-device-only processing is *not* "collection" under Play's
   definition), `PRIVACY_POLICY.md` owner-reviewed 2026-09-15.
-- Owner side: host the policy at `https://laberampel.konradvoelkel.de/privacy` (Play requires it
+- Owner side: host the policy at `https://laberampel.de/privacy` (§37; supersedes
+  `laberampel.konradvoelkel.de`, 2026-09-20) (Play requires it
   even for closed testing because of `RECORD_AUDIO`), create the app and a closed-testing track,
   upload, invite testers. Personal accounts created after November 2023 need **12 opted-in testers
   for 14 continuous days** before production access. First closed-testing release is reviewed by
@@ -1281,3 +1282,93 @@ Still outside these locks, by design: the share sheet (an `Intent` the app never
 grep-level review rule), the clipboard (unreadable from a background test on API 29+; the app
 never touches `ClipboardManager`), and the vendored binaries, which are checksum-pinned by
 `fetch_vendored_deps.sh` already.
+
+## 37. Hosting: laberampel.de (2026-09-20)
+
+The owner registered **laberampel.de** on 2026-09-20 (INWX, via the infrastructure repo's
+`dns/inwx.py register`). It replaces `laberampel.konradvoelkel.de` as the privacy-policy URL in
+§14.2, `PRIVACY_POLICY.md` and `store_listing/LISTING.md`, and it carries everything the project
+needs to publish: the landing page, `/privacy` for Play, `/app/` for the browser app, `/download/`
+for the APKs, later the Play link.
+
+**Where it runs.** The owner's Hetzner VPS (Debian 13, Caddy as the only process on the network),
+managed exclusively by the infrastructure repo `~/files/work/server` (its README: "this repo is
+the only thing that manages the server"; project repos deliver content, never playbooks). That
+repo got on 2026-09-20: `dns/zones/laberampel.de.yml` (apex + `www` → the server, CAA for Let's
+Encrypt, Null-MX + `v=spf1 -all` + DMARC reject because the domain sends no mail), a role
+`laberampel` (docroot `/srv/laberampel/www` owned by `admin` as the rsync target, a Caddy site
+`/etc/caddy/sites/laberampel.caddy`, `www` 301 → apex), the inventory entries
+`laberampel_domain: laberampel.de` / `laberampel_redirect_domains: [www.laberampel.de]`, and a
+`site.yml` entry (`make site TAGS=laberampel`). The rendered site file passed `caddy validate` on
+the server. Same shape as `bubatzblick.de` (role `bubatzweb`), which went live the same day.
+
+**Headers.** Two Content-Security-Policies, as disjoint Caddy matchers: under `/app/*` exactly
+the policy `web/index.html` carries in its `<meta>` tag (§35.3: a Worker honours only the
+header), elsewhere `script-src 'none'; connect-src 'none'` with `style-src 'unsafe-inline'`
+because `docs/rationale/*.html` has a `<style>` block for the Android WebView. Plus
+`X-Content-Type-Options`, `X-Frame-Options DENY`, `Referrer-Policy no-referrer`, HSTS one year,
+`Content-Type application/vnd.android.package-archive` + `Content-Disposition attachment` for
+`/download/*.apk`, `Cache-Control` a day for `/download/*`, `/app/vendor/*`, `/app/icons/*` and
+`no-cache` for everything else (the app shell and `sw.js` revalidate). No access log: Caddy logs
+nothing by default and the role turns nothing on.
+
+**What this repo contributes** (`site/`): `index.html` (English), `de.html` (German draft, same
+review caveat as `values-de`), `impressum.html` (§ 5 DDG Anbieterkennzeichnung with the owner's
+public address as on bubatzblick.de, the website's own Art. 13 DSGVO notice: no cookies, no
+tracking, Hetzner as host, no access log; the e-mail alias `laberampel@konradvoelkel.com` is the
+owner's to create), `site.css` (tokens of `web/css/app.css`), `robots.txt`, and two scripts:
+
+- `site/build.sh [OUT]` assembles the tree: the pages; `privacy.html` rendered by pandoc from
+  `PRIVACY_POLICY.md` minus its italic maintainers' preamble, so the hosted policy is the file
+  by construction (the file's own rule: word-for-word); `docs/rationale/` at the path the
+  browser app already links (`../docs/rationale/`); `app/` = `web/` minus tests, scripts and
+  package files, with `sw.js`'s `CACHE_VERSION` stamped `laberampel-web-<12 hex of a hash over
+  the tree>`, which retires the manual bump §35.3 left open; `download/laberampel-<versionName>-
+  {arm64-v8a,universal}.apk` from `app/build/outputs/apk/release/` (refused if
+  `output-metadata.json` is not the source tree's `versionName`) with `SHA256SUMS`; the pages'
+  placeholders (version, build date, file names, sizes) filled; then zstd/gzip (brotli if
+  installed) sidecars for Caddy's `precompressed`. Needs pandoc, rsync, zstd, a release build and
+  `web/vendor/`. `.claude/launch.json` config `site` serves the result on port 8766.
+- `site/deploy.sh` builds into a temp dir and `rsync -a --delete`s it to `admin@<server>:
+  /srv/laberampel/www/` (`site/site.env` names domain, host, path; `DRY_RUN=1` shows the
+  transfer). The APKs are copied with their mtimes, so an unchanged release is not re-uploaded.
+
+The landing page states the signing certificate's SHA-256 fingerprint
+(`44:2a:ef:db:…:65:4a`, `apksigner verify --print-certs`) so a sideloaded APK can be checked
+against the same key a Play install will carry — **provided Play App Signing is enrolled with
+this key** ("use existing key", export from the keystore) rather than a Google-generated one;
+otherwise a sideloaded install cannot be updated from Play without uninstalling. Owner decision at
+Play enrolment time (§14.2).
+
+**Go-live** (done 2026-09-20, 21:30-22:00): steps 1-3 below ran in order; DENIC's `inactive` did
+need the nameserver re-save (active at 21:45, resolvable on public resolvers within minutes),
+Let's Encrypt issued on the first request, and step 4 passed: every path 200 with zstd
+precompression, the strict CSP on `/app/js/audio/pipeline_worker.js`, the APK served as
+`application/vnd.android.package-archive` + attachment, `www` 301, `Server` header gone,
+`SHA256SUMS` identical to the local build, and **the service worker installs and activates on
+the real origin** (scope `/app/`, 39 files cached, no console errors) — closing §35.3's open item.
+The owner sideloaded the arm64 APK from the page on the Pixel the same evening: installed and ran
+fine. The steps, for the next release:
+
+**Deploy on every CI-green push** was considered the same evening and dropped by the owner: it
+would put either the release keystore (to build APKs) or a server SSH key in GitHub secrets, and
+the Android CI does not run the browser tests, so the gate would be weaker than it sounds. A
+release stays: `./gradlew assembleRelease` locally, then `site/deploy.sh`.
+1. `cd ~/files/work/server && dns/inwx.py create-zone laberampel.de --yes && dns/inwx.py plan
+   laberampel.de && dns/inwx.py apply laberampel.de --yes`. DENIC listed the domain as
+   `inactive` on 2026-09-20 (registered, INWX nameservers named, no zone), so the delegation
+   becomes active only once INWX's servers answer; if DENIC still says `inactive` an hour after
+   the zone exists, re-save the nameservers (`dns/inwx.py nameservers laberampel.de ns.inwx.de
+   ns2.inwx.de ns3.inwx.eu --yes`) to trigger a fresh check. Verify: `dig +short A laberampel.de`.
+2. `make site TAGS=laberampel` in the server repo (docroot + Caddy site; Caddy then obtains the
+   certificate on the first request — only after step 1, or it retries against NXDOMAIN).
+3. `site/deploy.sh` here (after `./gradlew assembleRelease` and `web/scripts/fetch_vendored_deps.sh`).
+4. Check `https://laberampel.de/privacy`, `/app/` (service worker in a normal browser — the
+   §35.3 open item — and the CSP header on `/app/js/audio/pipeline_worker.js`), `/download/`
+   on the Pixel (install from the browser), `www.` redirect, `curl -I` for the headers.
+5. §14.2: the Play Console policy URL is `https://laberampel.de/privacy` (live).
+
+Not decided by this: whether the German landing copy and the missing German policy translation
+matter for the Play listing (Play accepts an English policy); a licence page for the browser
+app beyond `THIRD_PARTY_PROVENANCE.md`; the Play badge once a listing exists; whether the
+domain should also carry the future public repository link (§34.10).
