@@ -572,7 +572,7 @@ Findings, ranked, with status:
 6. ~~Bystanders get no notice~~ — the "For the room" screen, §32.
 7. Re-identification can mislabel a stranger under a remembered name; worse for children (§30.10).
 8. Minor: `security-crypto` deprecated upstream; expiry sweeps run only at launch (the policy says
-   so); no Gradle dependency-verification metadata yet.
+   so); ~~no Gradle dependency-verification metadata yet~~ (§36).
 
 ### 31.2 Product, and a nonprofit for bike activists
 Nothing in the app is bike-specific; a Verein would need a purpose such as democratic participation,
@@ -1233,3 +1233,36 @@ fetch error although `sw.js` serves correctly; check in a normal browser), real 
 rooms, Safari/iOS (16 kHz AudioContext, module workers), the resampler on hardware. Open:
 `sw.js`'s `CACHE_VERSION` must be bumped by hand per release; whether a laptop in a big room
 wants noise suppression on; whether the language choice should persist.
+
+## 36. Supply chain: dependency verification and the MediaStore audit (2026-09-20)
+
+§33.1 item 1: "no `INTERNET` permission" proves nothing leaves over the network, but a
+dependency could still hand data to shared storage, and the two JitPack artifacts are built from
+movable tags with no checksum. Two locks, both verified to bite:
+
+1. **`gradle/verification-metadata.xml`**: SHA-256 for every artifact Gradle resolves (502
+   components, plugins and the JitPack `android-vad` included), generated with
+   `./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease
+   assembleDebugAndroidTest testDebugUnitTest`. Gradle now refuses any artifact whose checksum
+   differs, in CI too (CI runs the same tasks; nothing to configure). Checked by tampering the
+   `silero-2.0.6.aar` checksum: `assembleDebug` fails at resolution; restored, it builds.
+   Signatures are off (`verify-signatures=false`): JitPack does not sign, and checksums pinned in
+   git are the guarantee wanted here. **Any dependency bump means regenerating with the same
+   command and reviewing the diff**; a changed checksum for an *unchanged* version is the event
+   this file exists to catch, never something to regenerate over.
+2. **`PrivacyStorageAuditTest` watches MediaStore**: row counts in `Audio.Media`, `Downloads` and
+   `Files` (external volume) before and after each pipeline run must be identical. On API 29+ an
+   app needs no permission to insert its own files there and, without media permissions, the
+   query returns exactly the rows the app itself contributed, which is the set that must stay
+   empty. A third test proves the detector is live: it inserts one pending Downloads row under
+   the app's identity, sees both counts rise by one, deletes it, sees them fall. That self-check
+   earned its keep on the first run: a plain query does not return pending or trashed rows
+   (API 30+), so the first version of the detector saw nothing, and a dependency staging a
+   file as pending would have passed the audit. The query now asks for pending and trashed rows
+   explicitly (`QUERY_ARG_MATCH_PENDING` / `_TRASHED`; `setIncludePending` on API 29).
+   Instrumented tests 26 → 27.
+
+Still outside these locks, by design: the share sheet (an `Intent` the app never sends; a
+grep-level review rule), the clipboard (unreadable from a background test on API 29+; the app
+never touches `ClipboardManager`), and the vendored binaries, which are checksum-pinned by
+`fetch_vendored_deps.sh` already.

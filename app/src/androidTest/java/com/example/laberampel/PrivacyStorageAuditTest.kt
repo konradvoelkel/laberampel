@@ -1,5 +1,11 @@
 package com.example.laberampel
 
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.konovalov.vad.silero.VadSilero
@@ -26,6 +32,14 @@ import java.nio.ByteOrder
  * context.assets, never copying to a File first -- see SpeakerEmbedder.kt) write anything to
  * disk as a side effect of running inference, which is the concrete risk called out in §5
  * ("some inference runtimes memory-map or cache intermediate tensors").
+ *
+ * Since DEVELOPMENT_PLAN.md §33.1 / §36 the audit also watches the shared MediaStore
+ * collections. "No INTERNET permission" proves nothing can leave over the network, but on API
+ * 29+ an app needs *no* permission to insert its own files into the shared Music, Recordings or
+ * Downloads collections, where any other app with media access can read them. The app's own code
+ * has no such call; the check exists for the dependencies, which the audit runs for real. The
+ * query is permission-free for the same reason: without media permissions MediaStore returns
+ * exactly the rows this app contributed, which is precisely the set that must stay empty.
  */
 @RunWith(AndroidJUnit4::class)
 class PrivacyStorageAuditTest {
@@ -44,6 +58,7 @@ class PrivacyStorageAuditTest {
             appContext.externalCacheDir,
         )
         val before = snapshot(watchedDirs)
+        val mediaBefore = mediaStoreCounts(appContext)
 
         val wavBytes = testContext.assets.open("vad_parity_fixture.wav").use { it.readBytes() }
         val samples = parseCanonicalPcm16Wav(wavBytes)
@@ -101,6 +116,7 @@ class PrivacyStorageAuditTest {
             "expected no existing file to grow after a full pipeline run, found: $grownFiles",
             grownFiles.isEmpty(),
         )
+        assertMediaStoreUnchanged(mediaBefore, mediaStoreCounts(appContext))
     }
 
     /**
@@ -124,6 +140,7 @@ class PrivacyStorageAuditTest {
             appContext.externalCacheDir,
         )
         val before = snapshot(watchedDirs)
+        val mediaBefore = mediaStoreCounts(appContext)
 
         val wavBytes = testContext.assets.open("vad_parity_fixture.wav").use { it.readBytes() }
         val samples = parseCanonicalPcm16Wav(wavBytes)
@@ -186,13 +203,83 @@ class PrivacyStorageAuditTest {
             embedder.release()
         }
         assertTrue("expected session segments after the enrolment step; got $segmentsAfterSeeding", segmentsAfterSeeding > 0)
-        assertTrue(seed!!.all { it.isFinite() })
+        assertTrue(seed.all { it.isFinite() })
 
         val after = snapshot(watchedDirs)
         val newFiles = after.keys - before.keys
         val grownFiles = after.keys.intersect(before.keys).filter { after.getValue(it) > before.getValue(it) }
         assertTrue("expected no new files after enrolment + seeded session, found: $newFiles", newFiles.isEmpty())
         assertTrue("expected no existing file to grow after enrolment + seeded session, found: $grownFiles", grownFiles.isEmpty())
+        assertMediaStoreUnchanged(mediaBefore, mediaStoreCounts(appContext))
+    }
+
+    /**
+     * The MediaStore side of the audit (§36): row counts this app can see in each shared
+     * collection. Without a media permission (this app requests none, §31.4) those rows are the
+     * ones this app itself inserted, so the count must be identical before and after a pipeline
+     * run. `Files` is the union collection and catches anything the typed ones would not.
+     */
+    private fun mediaStoreCounts(context: Context): Map<String, Int> =
+        MEDIA_COLLECTIONS.mapValues { (_, uri) -> countRows(context, uri) }
+
+    /**
+     * Counts rows including pending and trashed ones: MediaStore hides those from a plain query
+     * (API 30+), and a dependency that stages a file as pending would otherwise stay invisible
+     * to this audit. API 29 has no query argument for it and uses the (since deprecated) URI flag.
+     */
+    private fun countRows(context: Context, uri: Uri): Int {
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val args = Bundle().apply {
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+            }
+            context.contentResolver.query(uri, projection, args, null)
+        } else {
+            @Suppress("DEPRECATION")
+            context.contentResolver.query(MediaStore.setIncludePending(uri), projection, null, null, null)
+        }
+        return cursor?.use { it.count } ?: 0
+    }
+
+    private fun assertMediaStoreUnchanged(before: Map<String, Int>, after: Map<String, Int>) {
+        assertEquals(
+            "expected the app's rows in the shared MediaStore collections to be unchanged by a " +
+                "pipeline run (nothing may be handed to shared storage, §33.1); before=$before after=$after",
+            before,
+            after,
+        )
+    }
+
+    /**
+     * Proves the MediaStore count is a real detector and not a constant zero: inserts one pending
+     * row into Downloads under the app's own identity (never visible to other apps while pending,
+     * never given content), sees the count rise, deletes it, sees it fall back. Without this, the
+     * audit above could pass on a device whose MediaStore query silently returns nothing.
+     */
+    @Test
+    fun mediaStoreAuditDetectsARowThisAppInserts() {
+        val appContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = appContext.contentResolver
+        val before = mediaStoreCounts(appContext)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "laberampel_privacy_audit_probe.txt")
+            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        assertTrue("could not insert the probe row (needed to validate the detector)", uri != null)
+        try {
+            val during = mediaStoreCounts(appContext)
+            assertTrue(
+                "the MediaStore audit did not see the probe row: before=$before during=$during",
+                during.getValue("downloads") == before.getValue("downloads") + 1 &&
+                    during.getValue("files") == before.getValue("files") + 1,
+            )
+        } finally {
+            resolver.delete(uri!!, null, null)
+        }
+        assertMediaStoreUnchanged(before, mediaStoreCounts(appContext))
     }
 
     /** absolute file path -> size in bytes, across all watched roots. */
@@ -221,5 +308,11 @@ class PrivacyStorageAuditTest {
 
     private companion object {
         const val SAMPLE_RATE_HZ = 16000
+
+        val MEDIA_COLLECTIONS: Map<String, Uri> = mapOf(
+            "audio" to MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            "downloads" to MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "files" to MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+        )
     }
 }

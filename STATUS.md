@@ -38,6 +38,9 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   current speaker, blended slots, centroids, capture health (OK / SILENCED / FAILED), session start
   time. Seeds remembered speakers at start. Notification with a real status-bar icon and a
   content intent.
+- **Supply chain (§36)** — `gradle/verification-metadata.xml` pins SHA-256 for every resolved
+  artifact (JitPack included; a bump means regenerating and reviewing the diff), and the privacy
+  audit also asserts the app's MediaStore rows are unchanged by a pipeline run.
 - **`SpeakerProfileStore`** — the one consent-gated persistence path: encrypted, no-backup dir,
   cap 8, 5-day expiry, model-stamped and purged on model change.
 - **`MainActivity`** — before/during/after screens: mode chips, count chips 2-8 under "Who's in
@@ -65,7 +68,7 @@ Build: AGP 9.3.0 / Kotlin 2.4.10 / Gradle 9.7.1, compileSdk 37, targetSdk 36, mi
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build. CI builds debug and runs unit tests on push to `main`.
 
-Tests: **97 unit** (JVM, including Paparazzi goldens), **26 instrumented**, **63 research-harness**,
+Tests: **97 unit** (JVM, including Paparazzi goldens), **27 instrumented**, **63 research-harness**,
 **80 browser (node)**, all passing as of 2026-09-20.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
@@ -125,8 +128,7 @@ both apps ship (§35.1).
 5. **Then**: host the privacy policy, create the Play closed-testing track, upload the AAB, invite
    twelve testers for fourteen days (§14.2).
 6. Deferred by the owner: cutesy default speaker names. Not designed.
-7. **§33's suggestions the owner has not yet decided on**: Gradle dependency-verification
-   metadata and the MediaStore check in the privacy audit; Play's foreground-service video; local
+7. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
    session history (decision 3's scope); the Prototype Fund application (round 03, 1 Oct-30 Nov
    2026, needs a public repo); the licence choice (§34.10 recommends AGPL-3.0 plus a word mark); a
    neutral name for the educator edition; wait time in the adults-vs-children mode; a placement
