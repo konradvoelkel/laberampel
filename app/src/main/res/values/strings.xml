@@ -3,8 +3,15 @@
     <string name="record">Start</string>
     <string name="stop">Stop</string>
     <string name="status_stopped">Not listening</string>
-    <string name="status_listening_silence">Listening — silence</string>
-    <string name="status_listening_speech">Listening — speech detected</string>
+    <string name="status_listening">Listening</string>
+    <!-- Content descriptions for the pulsing listening indicator next to the status line; the
+         speech/silence state used to be spelled out in the status text itself, which read like a
+         debug message to anyone across the table (DEVELOPMENT_PLAN.md §32). -->
+    <string name="listening_indicator_speech">Someone is speaking</string>
+    <string name="listening_indicator_silence">Quiet right now</string>
+    <!-- The big elapsed-time figure shown while a session runs and frozen in the summary. -->
+    <string name="elapsed_caption_running">session time</string>
+    <string name="elapsed_caption_summary">session time · %1$s of it was speech</string>
     <string name="status_mic_silenced">Can\'t hear anything — another app or a call is using the microphone.</string>
     <string name="status_mic_failed">The microphone stopped working. Tap Start to try again.</string>
     <string name="notification_channel_name">Laberampel listening</string>
@@ -34,6 +41,16 @@
     <string name="speaker_more_than_expected_hint">Heard more voices than you estimated. That\'s fine — the estimate is only a starting point.</string>
     <string name="privacy_note">Processed on-device only. Nothing is recorded, saved, or sent anywhere.</string>
     <string name="settings">Settings</string>
+
+    <!-- "For the room" (DEVELOPMENT_PLAN.md §32): the one screen addressed to the people who did
+         not install the app. Large type, plain words, hold the phone up before pressing Start. -->
+    <string name="for_the_room_title">For the room</string>
+    <string name="for_the_room_headline">For everyone in the room</string>
+    <string name="for_the_room_what">This phone is measuring how much each person speaks, so the group can see whether the conversation is balanced. It listens through the microphone while a session is running and shows one bar per voice.</string>
+    <string name="for_the_room_not_recorded">Nothing is recorded. No audio is saved, and nothing is sent anywhere — this app has no internet permission at all.</string>
+    <string name="for_the_room_no_identity">It does not know who you are. It only tells voices apart; any names on the screen were typed in by the person running it.</string>
+    <string name="for_the_room_rough">It is rough. Two similar voices can be counted as one, and quiet voices can be missed. Treat it as a mirror for the group, not a measurement of anyone.</string>
+    <string name="for_the_room_opt_out">If you would rather not be part of this, say so. The person running the phone can stop at any time, and everything on the screen disappears when the app is closed.</string>
     <string name="settings_vad_sensitivity_label">Background noise</string>
     <string name="settings_vad_normal">Normal room (recommended)</string>
     <string name="settings_vad_aggressive">Noisy room — ignore more background sound</string>

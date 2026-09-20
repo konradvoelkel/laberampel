@@ -15,6 +15,8 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioGroup
@@ -45,6 +47,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.konovalov.vad.silero.config.Mode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import com.google.android.material.R as MaterialR
@@ -67,6 +70,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var btnRecord: ExtendedFloatingActionButton
     private lateinit var tvStatus: TextView
+    private lateinit var ivListening: ImageView
+    private lateinit var tvElapsed: TextView
+    private lateinit var tvElapsedCaption: TextView
     private lateinit var setupBlock: LinearLayout
     private lateinit var speakerCountChips: ChipGroup
     private lateinit var btnNewSession: MaterialButton
@@ -83,6 +89,17 @@ class MainActivity : AppCompatActivity() {
     private var boundService: AudioCaptureService? = null
     private var speakerCount = AudioCaptureService.DEFAULT_EXPECTED_SPEAKERS
     private var dimRunnable: Runnable? = null
+
+    // Elapsed-time display (DEVELOPMENT_PLAN.md §32). While running, ticks once a second from the
+    // service's own start timestamp; on stop the final value is frozen here so the summary can
+    // show how long the session was (and survives rotation via instance state).
+    private var elapsedJob: Job? = null
+    private var lastKnownElapsedMs: Long = 0L
+
+    // The pulsing listening indicator: slow breathing while quiet, solid in the primary colour
+    // while someone speaks. Replaces spelling "silence"/"speech detected" out in the status line,
+    // which read like a debug message from across the table (§32).
+    private var listeningPulse: ValueAnimator? = null
 
     // The last durations map seen while running -- frozen and displayed as the session summary
     // after stop, instead of being cleared away (Phase 3: "a simple end-of-session view").
@@ -164,6 +181,7 @@ class MainActivity : AppCompatActivity() {
                 profile.preferredColor?.let { speakerColors[slot] = it }
             }
             updateUiForRunningState()
+            observeElapsedTime()
             observeSpeechState()
             observeSpeakerDurations()
             observeSpeakerCentroids()
@@ -222,6 +240,9 @@ class MainActivity : AppCompatActivity() {
 
         btnRecord = findViewById(R.id.btnRecord)
         tvStatus = findViewById(R.id.tvStatus)
+        ivListening = findViewById(R.id.ivListening)
+        tvElapsed = findViewById(R.id.tvElapsed)
+        tvElapsedCaption = findViewById(R.id.tvElapsedCaption)
         setupBlock = findViewById(R.id.setupBlock)
         speakerCountChips = findViewById(R.id.speakerCountChips)
         btnNewSession = findViewById(R.id.btnNewSession)
@@ -262,6 +283,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_for_the_room) {
+            startActivity(Intent(this, ForTheRoomActivity::class.java))
+            return true
+        }
         if (item.itemId == R.id.action_settings) {
             showSettingsDialog()
             return true
@@ -296,6 +321,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_SPEAKER_COUNT, speakerCount)
+        outState.putLong(STATE_ELAPSED_MS, lastKnownElapsedMs)
         outState.putIntArray(STATE_DURATION_SLOTS, lastKnownDurations.keys.toIntArray())
         outState.putLongArray(STATE_DURATION_VALUES, lastKnownDurations.values.toLongArray())
         outState.putIntArray(STATE_NAME_SLOTS, speakerNames.keys.toIntArray())
@@ -307,6 +333,7 @@ class MainActivity : AppCompatActivity() {
     private fun restoreInstanceState(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) return
         speakerCount = savedInstanceState.getInt(STATE_SPEAKER_COUNT, speakerCount)
+        lastKnownElapsedMs = savedInstanceState.getLong(STATE_ELAPSED_MS, 0L)
 
         val durationSlots = savedInstanceState.getIntArray(STATE_DURATION_SLOTS) ?: IntArray(0)
         val durationValues = savedInstanceState.getLongArray(STATE_DURATION_VALUES) ?: LongArray(0)
@@ -359,6 +386,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopSession() {
+        boundService?.let { service ->
+            if (service.sessionStartedAtMs > 0L) {
+                lastKnownElapsedMs = System.currentTimeMillis() - service.sessionStartedAtMs
+            }
+        }
+        elapsedJob?.cancel()
         speechJob?.cancel()
         durationsJob?.cancel()
         centroidsJob?.cancel()
@@ -430,8 +463,84 @@ class MainActivity : AppCompatActivity() {
             !isSessionRunning -> getString(R.string.status_stopped)
             captureHealth == AudioCaptureService.CaptureHealth.FAILED -> getString(R.string.status_mic_failed)
             captureHealth == AudioCaptureService.CaptureHealth.SILENCED -> getString(R.string.status_mic_silenced)
-            isSpeechDetected -> getString(R.string.status_listening_speech)
-            else -> getString(R.string.status_listening_silence)
+            else -> getString(R.string.status_listening)
+        }
+        renderListeningIndicator()
+    }
+
+    /** The speech/silence state, as an indicator rather than words: hidden unless the mic is
+     * actually delivering audio, breathing slowly while quiet, solid and coloured while someone
+     * is speaking. The state is still exposed to TalkBack through the content description. */
+    private fun renderListeningIndicator() {
+        val healthy = isSessionRunning && captureHealth == AudioCaptureService.CaptureHealth.OK
+        if (!healthy) {
+            listeningPulse?.cancel()
+            listeningPulse = null
+            ivListening.visibility = View.GONE
+            return
+        }
+        ivListening.visibility = View.VISIBLE
+        ivListening.contentDescription = getString(
+            if (isSpeechDetected) R.string.listening_indicator_speech else R.string.listening_indicator_silence,
+        )
+        val tint = if (isSpeechDetected) {
+            MaterialColors.getColor(ivListening, MaterialR.attr.colorPrimary)
+        } else {
+            MaterialColors.getColor(ivListening, MaterialR.attr.colorOnSurfaceVariant)
+        }
+        ivListening.imageTintList = ColorStateList.valueOf(tint)
+        if (isSpeechDetected) {
+            listeningPulse?.cancel()
+            listeningPulse = null
+            ivListening.alpha = 1f
+        } else if (listeningPulse == null) {
+            listeningPulse = ValueAnimator.ofFloat(0.3f, 1f).apply {
+                duration = 900L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+                addUpdateListener { ivListening.alpha = it.animatedValue as Float }
+                start()
+            }
+        }
+    }
+
+    /** Ticks the big elapsed-time figure once a second from the service's start timestamp. */
+    private fun observeElapsedTime() {
+        val service = boundService ?: return
+        elapsedJob?.cancel()
+        elapsedJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    val start = service.sessionStartedAtMs
+                    if (start > 0L) tvElapsed.text = formatDuration(System.currentTimeMillis() - start)
+                    delay(1_000L)
+                }
+            }
+        }
+    }
+
+    /** Shows, hides and captions the elapsed-time block for the three screens: hidden before a
+     * session, "session time" while it runs, and frozen with the speech total in the summary. */
+    private fun renderElapsedBlock() {
+        val showingSummary = !isSessionRunning && lastKnownDurations.isNotEmpty()
+        when {
+            isSessionRunning -> {
+                tvElapsed.visibility = View.VISIBLE
+                tvElapsedCaption.visibility = View.VISIBLE
+                tvElapsedCaption.text = getString(R.string.elapsed_caption_running)
+            }
+            showingSummary -> {
+                tvElapsed.visibility = View.VISIBLE
+                tvElapsedCaption.visibility = View.VISIBLE
+                tvElapsed.text = formatDuration(lastKnownElapsedMs)
+                val speechMs = lastKnownDurations.filterValues { it >= MIN_DISPLAYED_DURATION_MS }.values.sum()
+                tvElapsedCaption.text = getString(R.string.elapsed_caption_summary, formatDuration(speechMs))
+            }
+            else -> {
+                tvElapsed.visibility = View.GONE
+                tvElapsedCaption.visibility = View.GONE
+            }
         }
     }
 
@@ -486,6 +595,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun clearForNewSession() {
         lastKnownDurations = emptyMap()
+        lastKnownElapsedMs = 0L
         lastKnownCentroids = emptyMap()
         speakerProfileIdsBySlot.clear()
         // speakerNames deliberately NOT cleared here -- see its own doc comment: names persist
@@ -809,6 +919,7 @@ class MainActivity : AppCompatActivity() {
         setupBlock.visibility = if (isSessionRunning || showingSummary) View.GONE else View.VISIBLE
         btnNewSession.visibility = if (showingSummary) View.VISIBLE else View.GONE
         syncSpeakerCountChips()
+        renderElapsedBlock()
         // The phone is meant to lie on the table for the whole conversation (DEVELOPMENT_PLAN.md
         // §29.4 W3/W4): letting the screen time out hides the very thing people are watching, and
         // makes it look like the app stopped. Cleared on stop so a finished session doesn't hold
@@ -829,7 +940,6 @@ class MainActivity : AppCompatActivity() {
     private fun showSettingsDialog() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_settings, null)
         val rgVadMode = dialogView.findViewById<RadioGroup>(R.id.rgVadMode)
-        val tvThresholdValue = dialogView.findViewById<TextView>(R.id.tvThresholdValue)
         val knobThreshold = dialogView.findViewById<RotaryKnobView>(R.id.knobThreshold)
         val tvThresholdHint = dialogView.findViewById<TextView>(R.id.tvThresholdHint)
         val tvRememberedSpeakersCount = dialogView.findViewById<TextView>(R.id.tvRememberedSpeakersCount)
@@ -891,12 +1001,10 @@ class MainActivity : AppCompatActivity() {
 
         rgVadMode.check(modeToRadioId(settings.vadMode))
         knobThreshold.value = settings.clusteringThreshold
-        tvThresholdValue.text = "%.2f".format(knobThreshold.value)
         tvThresholdHint.setText(
             if (isSessionRunning) R.string.settings_threshold_applies_live else R.string.settings_applies_next_session,
         )
         knobThreshold.onValueChanged = { value ->
-            tvThresholdValue.text = "%.2f".format(value)
             // Threshold is live: applies to a running session immediately, not gated behind the
             // dialog's own Save button the way VAD mode still is (DEVELOPMENT_PLAN.md).
             if (isSessionRunning) {
@@ -1142,6 +1250,7 @@ class MainActivity : AppCompatActivity() {
         private val MIN_DISPLAYED_DURATION_MS = AudioCaptureService.EVICTABLE_SLOT_DURATION_MS
 
         private const val STATE_SPEAKER_COUNT = "speakerCount"
+        private const val STATE_ELAPSED_MS = "lastKnownElapsedMs"
         private const val STATE_DURATION_SLOTS = "lastKnownDurations.slots"
         private const val STATE_DURATION_VALUES = "lastKnownDurations.values"
         private const val STATE_NAME_SLOTS = "speakerNames.slots"

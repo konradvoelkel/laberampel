@@ -106,25 +106,26 @@ permission — the page has to be reachable before the first release can be roll
 
 ## Screenshots
 
-`store_listing/screenshots/` — retaken 2026-09-16 on the emulator (API 36, release build,
-`de.konradvoelkel.laberampel`) against the **current** UI (count chips, rotary knob, plain-language
-copy). Captured as real renders with no pixel editing: the emulator display was set to 1344x2680
-(`wm size`, under Play's 2:1 ceiling) at density 432 (`wm density`, Android's own "display size"
-notch — at the stock 480 the Settings dialog no longer fits a 2:1 screen and scrolls), with
-SystemUI demo mode for a clean status bar (10:00, wifi, full battery). Saved as 24-bit RGB, which
-Play requires. The procedure is repeatable: boot the AVD, `adb install` the release x86_64 APK,
-`pm grant ... RECORD_AUDIO`, apply the `wm`/demo-mode settings, `screencap` each state, then
-`wm size reset`/`wm density reset`.
+`store_listing/screenshots/` — retaken 2026-09-20 on the emulator (API 36, release build,
+`de.konradvoelkel.laberampel`) against the current UI (brand theme, listening indicator, session
+timer, "For the room" screen). Captured as real renders with no pixel editing: the emulator display
+set to 1344x2680 (`wm size`, under Play's 2:1 ceiling) at density 432 (`wm density`), SystemUI demo
+mode for a clean status bar (10:00, wifi, full battery), saved as 24-bit RGB, which Play requires.
+The procedure is repeatable: boot the AVD, `adb install` the release x86_64 APK, `pm grant` the
+microphone and notification permissions, apply the `wm`/demo-mode settings, `screencap` each state,
+then `wm size reset`/`wm density reset`. One trap: while a session runs, the pulsing listening
+indicator keeps `uiautomator dump` waiting for idle forever, so tap by coordinates during a session.
 - `01_main_empty_light.png` — empty state, light theme
-- `02_main_listening_light.png` — a live session ("Listening — silence"; the emulator has no real
-  mic, so this doesn't show live multi-speaker bars — that screenshot needs the physical device
-  with a real conversation, still open, see `STATUS.md`)
+- `02_main_listening_light.png` — a live session ("Listening", the session timer, "Learning
+  voices…"; the emulator has no real mic, so this does not show live multi-speaker bars — that
+  screenshot needs the physical device with a real conversation, still open, see `STATUS.md`)
 - `03_settings_light.png` — Settings, including the remembered-speakers section
 - `04_main_empty_dark.png` — empty state, dark theme
+- `05_for_the_room_light.png` — the "For the room" notice screen
 
 Still needed before submission: a real live-session screenshot with actual multi-speaker bars (needs the physical device + real speech);
 and ideally a larger-screen/tablet screenshot per Play's current screenshot requirements at
-submission time. Play's hard minimum is two phone screenshots, which the four above satisfy.
+submission time. Play's hard minimum is two phone screenshots, which the five above satisfy.
 
 ## Graphic assets
 

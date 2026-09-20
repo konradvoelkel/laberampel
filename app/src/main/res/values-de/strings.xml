@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German (DEVELOPMENT_PLAN.md §32, 2026-09-20). Written as German copy for the same screens, not
+     a word-for-word translation of values/strings.xml: the goal of §29.4 W3's plain-language pass
+     was that nobody at the table needs the app explained, and that has to hold in German too.
+     Drafted by a session, reviewed by the owner (a native speaker); keep it in step with the
+     English file when strings are added there; a missing key here silently falls back to English. -->
+<resources>
+    <string name="app_name">Laberampel</string>
+    <string name="record">Start</string>
+    <string name="stop">Stopp</string>
+    <string name="status_stopped">Hört nicht zu</string>
+    <string name="status_listening">Hört zu</string>
+    <string name="listening_indicator_speech">Gerade spricht jemand</string>
+    <string name="listening_indicator_silence">Gerade still</string>
+    <string name="elapsed_caption_running">Sitzungsdauer</string>
+    <string name="elapsed_caption_summary">Sitzungsdauer · davon %1$s gesprochen</string>
+    <string name="status_mic_silenced">Kein Ton — eine andere App oder ein Anruf benutzt das Mikrofon.</string>
+    <string name="status_mic_failed">Das Mikrofon funktioniert nicht mehr. Tippe auf Start, um es noch einmal zu versuchen.</string>
+    <string name="notification_channel_name">Laberampel hört zu</string>
+    <string name="notification_title">Laberampel hört zu</string>
+    <string name="notification_text">Audio wird nur auf dem Gerät verarbeitet und nie gespeichert.</string>
+    <string name="notification_stop_action">Stopp</string>
+    <string name="speaker_count_label">Personen:</string>
+    <string name="setup_headline">Wer redet mit?</string>
+    <string name="setup_hint">Wie viele Personen, dich eingeschlossen? Eine grobe Schätzung reicht.</string>
+    <string name="speaker_count_chip_description">%1$d Personen</string>
+    <string name="new_session">Neue Sitzung</string>
+    <string name="decrease">−</string>
+    <string name="increase">+</string>
+    <string name="decrease_speaker_count">Erwartete Personenzahl verringern</string>
+    <string name="increase_speaker_count">Erwartete Personenzahl erhöhen</string>
+    <string name="speaker_row_format">Stimme %1$d</string>
+    <string name="speaker_row_detail_format">%1$s · %2$d %%</string>
+    <string name="speaker_row_might_be_two_people">Vielleicht zwei Personen. Falls ja, in den Einstellungen „Stimmen unterscheiden“ höher drehen.</string>
+    <string name="speaker_empty_state">Noch hat niemand gesprochen.</string>
+    <string name="speaker_warming_up">Stimmen werden gelernt …</string>
+    <string name="speaker_summary_label">Zusammenfassung</string>
+    <string name="speaker_limit_reached_hint">Mehr als %1$d Stimmen kann die App nicht auseinanderhalten. Wer neu dazukommt, wird der ähnlichsten Stimme zugerechnet.</string>
+    <string name="speaker_more_than_expected_hint">Es wurden mehr Stimmen gehört als geschätzt. Das ist in Ordnung — die Schätzung ist nur ein Startwert.</string>
+    <string name="privacy_note">Alles bleibt auf diesem Gerät. Nichts wird aufgenommen, gespeichert oder verschickt.</string>
+    <string name="settings">Einstellungen</string>
+
+    <string name="for_the_room_title">Für alle im Raum</string>
+    <string name="for_the_room_headline">Für alle im Raum</string>
+    <string name="for_the_room_what">Dieses Handy misst, wie viel jede Person redet, damit die Gruppe sehen kann, ob das Gespräch ausgewogen ist. Solange eine Sitzung läuft, hört es über das Mikrofon zu und zeigt pro Stimme einen Balken.</string>
+    <string name="for_the_room_not_recorded">Nichts wird aufgenommen. Es wird kein Ton gespeichert und nichts verschickt — diese App hat gar keine Internet-Berechtigung.</string>
+    <string name="for_the_room_no_identity">Es weiß nicht, wer du bist. Es unterscheidet nur Stimmen; Namen auf dem Bildschirm hat die Person eingetippt, die das Handy bedient.</string>
+    <string name="for_the_room_rough">Es ist ungenau. Zwei ähnliche Stimmen können als eine gezählt werden, leise Stimmen können untergehen. Es ist ein Spiegel für die Gruppe, keine Messung einzelner Personen.</string>
+    <string name="for_the_room_opt_out">Wer nicht dabei sein möchte, sagt es einfach. Die Person mit dem Handy kann jederzeit stoppen, und beim Schließen der App verschwindet alles, was auf dem Bildschirm war.</string>
+
+    <string name="settings_vad_sensitivity_label">Hintergrundgeräusche</string>
+    <string name="settings_vad_normal">Normaler Raum (empfohlen)</string>
+    <string name="settings_vad_aggressive">Lauter Raum — mehr Hintergrundgeräusche ausblenden</string>
+    <string name="settings_vad_very_aggressive">Sehr lauter Raum — leise Stimmen können untergehen</string>
+    <string name="settings_threshold_label">Stimmen unterscheiden</string>
+    <string name="settings_applies_next_session">Gilt ab der nächsten Sitzung.</string>
+    <string name="settings_threshold_applies_live">Gilt sofort für die laufende Sitzung.</string>
+    <string name="settings_threshold_hint">Höher drehen, wenn zwei Personen als eine gezählt werden. Niedriger drehen, wenn eine Person als zwei gezählt wird.</string>
+    <string name="rotary_knob_value_description">Stimmen unterscheiden, %1$d Prozent</string>
+    <string name="settings_save">Speichern</string>
+    <string name="settings_cancel">Abbrechen</string>
+    <string name="settings_reset">Zurücksetzen</string>
+    <string name="speaker_rename_title">Stimme benennen</string>
+    <string name="speaker_rename_hint">Name</string>
+    <string name="speaker_rename_content_description">%1$s umbenennen</string>
+    <string name="speaker_rename_clear">Namen löschen</string>
+    <string name="speaker_color_action">Farbe</string>
+    <string name="speaker_color_picker_title">Farbe für %1$s wählen</string>
+
+    <string name="speaker_remember_action">Diese Stimme merken</string>
+    <string name="speaker_forget_action">Diese Stimme vergessen</string>
+    <string name="speaker_forget_title">%1$s vergessen?</string>
+    <string name="speaker_forget_body">Damit wird die gespeicherte Stimme von %1$s von diesem Gerät gelöscht. Sie wird beim nächsten Mal nicht mehr automatisch erkannt — du müsstest sie erneut merken.</string>
+    <string name="speaker_forget_confirm">Vergessen</string>
+    <string name="remember_speaker_consent_title">%1$s merken?</string>
+    <string name="remember_speaker_consent_body">Damit wird diese Stimme nur auf diesem Gerät gespeichert, damit sie in künftigen Sitzungen automatisch erkannt wird. Sie wird nirgendwohin geschickt — diese App hat keine Netzwerk-Berechtigung und funktioniert im Flugmodus genauso.\n\nTu das nur, wenn die Person damit einverstanden ist, dass ihre Stimme gemerkt wird. Sie bleibt verschlüsselt auf diesem Gerät und wird automatisch gelöscht, wenn sie %1$d Tage lang nicht mehr erkannt wurde — oder du löschst sie jederzeit sofort in den Einstellungen.</string>
+    <string name="remember_speaker_consent_recommendations">Empfehlung: nur die eigene Stimme merken, und nie die eines Kindes.</string>
+    <string name="remember_speaker_consent_checkbox">Ich bestätige, dass %1$s damit einverstanden ist, auf diesem Gerät gemerkt zu werden.</string>
+    <string name="remember_speaker_confirm">Merken</string>
+    <string name="remember_speaker_limit_reached">Es sind schon %1$d Stimmen gemerkt, mehr geht in dieser Version nicht. Lösche zuerst eine in den Einstellungen.</string>
+    <string name="ok">OK</string>
+    <string name="remembered_speakers_model_changed_title">Stimmen müssen neu gemerkt werden</string>
+    <string name="settings_remembered_speakers_label">Gemerkte Stimmen</string>
+    <string name="settings_remembered_speakers_count">%1$d von %2$d belegt</string>
+    <string name="settings_wipe_remembered_speakers">Alle gemerkten Stimmen löschen</string>
+    <string name="settings_wipe_remembered_speakers_confirm_title">Alle gemerkten Stimmen löschen?</string>
+    <string name="settings_wipe_remembered_speakers_confirm_body">Damit werden alle gespeicherten Stimmen sofort von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="settings_wipe_confirm_action">Löschen</string>
+    <string name="open_source_licenses">Open-Source-Lizenzen</string>
+    <string name="settings_dim_toggle">Bildschirm nach ein paar Minuten abdunkeln</string>
+    <string name="settings_dim_hint">Die Prozentzahlen bleiben lesbar. Einmal tippen, und der Bildschirm wird wieder hell.</string>
+    <string name="settings_audio_source_label">Mikrofonpfad (nur Debug-Builds)</string>
+    <string name="settings_profiling_toggle">Akku- und Temperaturdaten dieser Sitzung protokollieren (nur Debug-Builds)</string>
+    <string name="navigate_up">Zurück</string>
+
+    <plurals name="remembered_speakers_model_changed_body">
+        <item quantity="one">Mit diesem Update unterscheidet Laberampel Stimmen besser. Die eine gemerkte Stimme konnte dabei nicht übernommen werden und wurde gelöscht — du kannst die Person in der nächsten Sitzung wieder merken.</item>
+        <item quantity="other">Mit diesem Update unterscheidet Laberampel Stimmen besser. Die %1$d gemerkten Stimmen konnten dabei nicht übernommen werden und wurden gelöscht — du kannst diese Personen in der nächsten Sitzung wieder merken.</item>
+    </plurals>
+</resources>

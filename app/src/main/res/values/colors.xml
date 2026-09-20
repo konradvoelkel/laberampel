@@ -3,6 +3,25 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
+    <!-- Brand palette (themes.xml). Hue from the launcher background #332B5C; tones follow
+         Material 3's light/dark role conventions. Light roles first, then their dark twins. -->
+    <color name="brand_primary">#4A4290</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+    <color name="brand_primary_container">#E4DFFF</color>
+    <color name="brand_on_primary_container">#100A47</color>
+    <color name="brand_secondary">#5F5C72</color>
+    <color name="brand_on_secondary">#FFFFFF</color>
+    <color name="brand_secondary_container">#E4E0F9</color>
+    <color name="brand_on_secondary_container">#1B1A2D</color>
+    <color name="brand_primary_dark">#C7BFFF</color>
+    <color name="brand_on_primary_dark">#1A1160</color>
+    <color name="brand_primary_container_dark">#322977</color>
+    <color name="brand_on_primary_container_dark">#E4DFFF</color>
+    <color name="brand_secondary_dark">#C8C3DC</color>
+    <color name="brand_on_secondary_dark">#302E42</color>
+    <color name="brand_secondary_container_dark">#474459</color>
+    <color name="brand_on_secondary_container_dark">#E4E0F9</color>
+
     <!-- Per-speaker bar colors, indexed by speaker slot (cycles if slot >= 8, which shouldn't
          happen given MAX_SPEAKER_COUNT=8 in MainActivity). Chosen for mutual distinguishability,
          not semantic meaning: see DEVELOPMENT_PLAN.md §3.3's closing note. This app shows

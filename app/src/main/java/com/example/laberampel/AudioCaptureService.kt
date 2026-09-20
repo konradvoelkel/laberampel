@@ -121,6 +121,13 @@ class AudioCaptureService : Service() {
 
     private val seenProfileIdsThisSession = mutableSetOf<String>()
 
+    /** Wall-clock time the running session's capture started, 0 when no session is running.
+     * The Activity derives the elapsed-time display from this rather than from its own clock so a
+     * recreated Activity (rotation, process restore) shows the real session age, not zero. */
+    @Volatile
+    var sessionStartedAtMs: Long = 0L
+        private set
+
     private var captureJob: Job? = null
     private val serviceJob = Job()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
@@ -265,6 +272,7 @@ class AudioCaptureService : Service() {
         }
 
         record.startRecording()
+        sessionStartedAtMs = System.currentTimeMillis()
 
         registerRecordingCallback(record)
 
@@ -410,6 +418,7 @@ class AudioCaptureService : Service() {
     private fun stopCapture() {
         captureJob?.cancel()
         captureJob = null
+        sessionStartedAtMs = 0L
         // Dropping this releases the session's embeddings; nothing about them ever touched disk.
         sessionClusterer = null
         recordingCallback?.let { getSystemService(AudioManager::class.java)?.unregisterAudioRecordingCallback(it) }
@@ -446,6 +455,18 @@ class AudioCaptureService : Service() {
             manager.createNotificationChannel(channel)
         }
 
+        // Tapping the notification brings the running session's screen forward
+        // (DEVELOPMENT_PLAN.md §32; before this a tap did nothing at all). MainActivity is
+        // singleTop, so this reuses the existing instance rather than stacking a second one.
+        val openIntent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val openPendingIntent = PendingIntent.getActivity(
+            this,
+            1,
+            openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
         val stopIntent = Intent(this, AudioCaptureService::class.java).setAction(ACTION_STOP)
         val stopPendingIntent = PendingIntent.getService(
             this,
@@ -457,7 +478,10 @@ class AudioCaptureService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(getString(R.string.notification_text))
-            .setSmallIcon(R.mipmap.ic_launcher)
+            // A real alpha-only status-bar icon; the launcher mipmap this used to pass is
+            // flattened to a grey blob by the status bar (§32).
+            .setSmallIcon(R.drawable.ic_notification_24)
+            .setContentIntent(openPendingIntent)
             .setOngoing(true)
             .addAction(0, getString(R.string.notification_stop_action), stopPendingIntent)
             .build()

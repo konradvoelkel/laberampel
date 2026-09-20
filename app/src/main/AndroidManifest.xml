@@ -7,25 +7,46 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The app's privacy promise is structural: with no INTERNET permission nothing can leave the
+         device, airplane mode or not. But a permission is a fact about the *merged* manifest, and
+         any dependency can add one through manifest merging without a line of this file changing.
+         This rule strips INTERNET even if a library asks for it, and the build-time allowlist
+         check in app/build.gradle.kts (verify<Variant>ManifestPermissions) plus
+         ManifestPermissionsTest fail loudly if any permission outside the expected set appears.
+         DEVELOPMENT_PLAN.md §31 (2026-09-19). -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+
+    <!-- allowBackup="false" (DEVELOPMENT_PLAN.md §32): the only thing the template rules were
+         backing up was the settings SharedPreferences (a VAD mode, a float, two booleans), but
+         "nothing leaves the device" has to be literally true, not true-except-for-preferences.
+         Remembered-speaker profiles were never affected either way: they live in
+         noBackupFilesDir, which the platform excludes regardless of this flag. -->
     <application
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Laberampel"
-        tools:targetApi="34">
+        android:theme="@style/Theme.Laberampel">
+        <!-- singleTop so the notification's content intent brings the existing screen forward
+             instead of stacking a second MainActivity over a running session. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ForTheRoomActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
 
         <activity
             android:name=".OpenSourceLicensesActivity"

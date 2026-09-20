@@ -71,15 +71,6 @@
         android:textAppearance="?attr/textAppearanceBodySmall"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <TextView
-        android:id="@+id/tvThresholdValue"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        tools:text="0.40" />
-
     <com.example.laberampel.RotaryKnobView
         android:id="@+id/knobThreshold"
         android:layout_width="wrap_content"

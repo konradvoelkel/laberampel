@@ -1,8 +1,18 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- Brand theme (DEVELOPMENT_PLAN.md §32, 2026-09-20). Until then this was the untouched
+         Material 3 template: stock purple everywhere, next to an indigo launcher icon. The tones
+         below are hand-derived from the icon's own background (#332B5C, ic_launcher_background.xml)
+         at Material 3's standard light roles: primary ~tone 40, container ~tone 90. The dark
+         palette is in values-night/themes.xml. -->
     <style name="Base.Theme.Laberampel" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="colorPrimary">@color/brand_primary</item>
+        <item name="colorOnPrimary">@color/brand_on_primary</item>
+        <item name="colorPrimaryContainer">@color/brand_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/brand_on_primary_container</item>
+        <item name="colorSecondary">@color/brand_secondary</item>
+        <item name="colorOnSecondary">@color/brand_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/brand_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/brand_on_secondary_container</item>
     </style>
 
     <style name="Theme.Laberampel" parent="Base.Theme.Laberampel" />

@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
 
 plugins {
@@ -34,7 +35,10 @@ android {
         minSdk = 29
         targetSdk = 36
         // versionCode must strictly increase with every Play upload, even within closed testing.
-        versionCode = 1
+        // 2 since 2026-09-20: v0.1.0-alpha (versionCode 1) is a published GitHub release, and the
+        // verifyVersionCodeBumped task below refuses a release build whose versionCode is not
+        // above the last v* tag's -- so the first Play upload goes out as 2.
+        versionCode = 2
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -119,6 +123,137 @@ android {
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
         }
+    }
+}
+
+// --- Permission allowlist, checked on every build (DEVELOPMENT_PLAN.md §31, 2026-09-19) ---
+// "No INTERNET permission" is the load-bearing half of the privacy promise, and it is a property
+// of the *merged* manifest: any dependency (a color picker from JitPack, a future billing library)
+// can add a <uses-permission> through manifest merging with no change to this repo's own manifest.
+// AndroidManifest.xml carries a tools:node="remove" for INTERNET; this task is the second lock --
+// it reads the manifest AGP actually merged for each variant and fails the build if the set of
+// requested permissions is anything other than exactly the list below. Exact equality, not a
+// blocklist: a new permission nobody meant to add (network state, storage, ...) is a bug too, and
+// a permission that vanished means the list here has drifted from reality.
+val expectedManifestPermissions = listOf(
+    "android.permission.RECORD_AUDIO",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+    "android.permission.POST_NOTIFICATIONS",
+    // Declared by androidx.core for its own not-exported dynamic receivers; signature-protected,
+    // app-private, and not a capability of any kind.
+    "de.konradvoelkel.laberampel.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+)
+
+abstract class VerifyManifestPermissionsTask : DefaultTask() {
+    @get:InputFile
+    abstract val mergedManifest: RegularFileProperty
+
+    @get:Input
+    abstract val allowedPermissions: ListProperty<String>
+
+    @TaskAction
+    fun verify() {
+        val manifest = mergedManifest.get().asFile
+        val found = Regex("""<uses-permission[^>]*android:name="([^"]+)"""")
+            .findAll(manifest.readText())
+            .map { it.groupValues[1] }
+            .toSet()
+        val allowed = allowedPermissions.get().toSet()
+        val unexpected = found - allowed
+        val missing = allowed - found
+        if (unexpected.isNotEmpty() || missing.isNotEmpty()) {
+            throw GradleException(
+                "Merged manifest permissions differ from the allowlist in app/build.gradle.kts " +
+                    "(${manifest.path}).\n" +
+                    "  unexpected: $unexpected\n" +
+                    "  missing:    $missing\n" +
+                    "If a dependency added a permission, that is exactly what this check exists " +
+                    "to catch -- see DEVELOPMENT_PLAN.md §31 before changing the list.",
+            )
+        }
+        logger.lifecycle("Manifest permissions OK: ${found.sorted()}")
+    }
+}
+
+// --- versionCode must go up with every release (DEVELOPMENT_PLAN.md §32, 2026-09-20) ---
+// Play rejects an upload whose versionCode is not above every previous upload, and it does so at
+// review time, silently, after the AAB is built and the tester list is waiting. The convention
+// this enforces: every published build is tagged `v*`, and a release build must carry a
+// versionCode strictly greater than the one recorded at the newest such tag. Skipped (with a
+// note) when there is no git history or no tag -- a CI shallow checkout, a fresh clone.
+val lastReleaseTag: Provider<String> = providers.exec {
+    commandLine("git", "describe", "--tags", "--abbrev=0", "--match", "v*")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim() }
+
+val versionCodeAtLastReleaseTag: Provider<Int> = lastReleaseTag.flatMap { tag ->
+    if (tag.isEmpty()) {
+        providers.provider { -1 }
+    } else {
+        providers.exec {
+            commandLine("git", "show", "$tag:app/build.gradle.kts")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.map { text ->
+            Regex("""versionCode\s*=\s*(\d+)""").find(text)?.groupValues?.get(1)?.toInt() ?: -1
+        }
+    }
+}
+
+abstract class VerifyVersionCodeBumpedTask : DefaultTask() {
+    @get:Input
+    abstract val currentVersionCode: Property<Int>
+
+    @get:Input
+    abstract val lastTag: Property<String>
+
+    @get:Input
+    abstract val taggedVersionCode: Property<Int>
+
+    @TaskAction
+    fun verify() {
+        val tag = lastTag.get()
+        val tagged = taggedVersionCode.get()
+        if (tag.isEmpty() || tagged < 0) {
+            logger.lifecycle("versionCode check skipped: no v* tag reachable from this checkout")
+            return
+        }
+        val current = currentVersionCode.get()
+        if (current <= tagged) {
+            throw GradleException(
+                "versionCode is $current but the last release tag ($tag) already shipped $tagged. " +
+                    "Bump versionCode in app/build.gradle.kts before building a release " +
+                    "(DEVELOPMENT_PLAN.md §32).",
+            )
+        }
+        logger.lifecycle("versionCode OK: $current > $tagged at $tag")
+    }
+}
+
+val verifyVersionCodeBumped = tasks.register<VerifyVersionCodeBumpedTask>("verifyVersionCodeBumped") {
+    group = "verification"
+    description = "Fails a release build whose versionCode is not above the last v* tag's."
+    currentVersionCode.set(android.defaultConfig.versionCode ?: 0)
+    lastTag.set(lastReleaseTag)
+    taggedVersionCode.set(versionCodeAtLastReleaseTag)
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType == "release") {
+            tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }
+                .configureEach { dependsOn(verifyVersionCodeBumped) }
+        }
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val verify = tasks.register<VerifyManifestPermissionsTask>("verify${variantName}ManifestPermissions") {
+            group = "verification"
+            description = "Fails if the merged $variantName manifest requests any permission outside the allowlist."
+            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            allowedPermissions.set(expectedManifestPermissions)
+        }
+        // Every path that produces an installable: APK (assemble), AAB (bundle), and `check`.
+        tasks.matching { it.name == "assemble$variantName" || it.name == "bundle$variantName" || it.name == "check" }
+            .configureEach { dependsOn(verify) }
     }
 }
 
