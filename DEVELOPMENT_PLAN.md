@@ -810,6 +810,21 @@ Two additions make it both easier to build and more valuable than §31.3 imagine
   app with an enforced no-network build is squarely inside that focus; the family/education story
   is the "gesellschaftlicher Nutzen". This requires the repo to be public (§31.2 lists that as an
   open decision; the fund makes it a prerequisite). **[owner]**
+  Checked on the fund's own pages 2026-09-20 (prototypefund.de/en/application, /en/tracks): three
+  tracks from Class 03 (Innovation, Up and Coming for ≤ 25-year-olds and students, Resilience for
+  alternatives to Big Tech; Laberampel is Innovation); funding 1 Jun-30 Nov 2027, optional Second
+  Stage Dec 2027-Mar 2028 (up to €31 650 individual / €63 000 team, must be requested in the
+  original application); individuals up to €47 500, teams of up to four up to €95 000, paid as a
+  95 % grant with 5 % own contribution shown on a bank statement, quarterly in arrears at a
+  standard €50/h (more with proof); the applicant is a private person resident in Germany or a
+  GbR, never a Verein or company; employed applicants need the employer's release for the hours;
+  the fund's own guideline is 80 % of hours on development; FOSS licence required, proprietary
+  excluded, no "vibe coding"; existing projects are eligible if the funded part is a clearly
+  separable new module; mandatory: a remote application workshop (Feb/Mar 2027), kick-off in
+  Berlin (~1 Jun 2027), Demo Day in Berlin (~30 Nov 2027), regular check-ins, travel paid.
+  Application = ~15 short form questions in German or English (idea, social issue, technical
+  plan, status of the existing project and what is new, similar approaches, users and reach,
+  milestones, hours, a public repository link, background).
 - NLnet / NGI Zero (EU, privacy and trust technology, small grants €5-50 k) is the second fit.
 - German education foundations (DKJS, Robert Bosch, Mercator) fund programmes, not apps; the
   Fortbildung model in 33.5 is what they would fund.
