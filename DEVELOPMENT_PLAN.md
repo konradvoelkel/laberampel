@@ -1269,6 +1269,18 @@ movable tags with no checksum. Two locks, both verified to bite:
    git are the guarantee wanted here. **Any dependency bump means regenerating with the same
    command and reviewing the diff**; a changed checksum for an *unchanged* version is the event
    this file exists to catch, never something to regenerate over.
+
+   **Generate with an empty `GRADLE_USER_HOME`** (2026-09-21). The first metadata was written
+   against the warm local cache and missed two parent POMs (`guava-parent-33.5.0-jre.pom`,
+   `kotlin-bom-1.8.21.pom`): Gradle records only what it resolves during the writing build,
+   and with a warm cache it does not re-read a parent POM it has already parsed, so every CI run
+   from the §36 commit to 2026-09-21 failed at `processDebugNavigationResources` before a single
+   test ran, while local builds passed. The two entries were added by hand, each checksum
+   confirmed against the cached file, a fresh download and Maven Central's own sidecar; then all
+   four configurations were built with `GRADLE_USER_HOME` pointing at an empty directory (on the
+   spare SSD) and passed. That is the procedure for a bump: `GRADLE_USER_HOME=/media/konrad/
+   xtraspace/tmp/gradle-home-fresh ./gradlew --write-verification-metadata sha256 …`, then the
+   same tasks once more without `--write-…` from the same empty home, then the diff review.
 2. **`PrivacyStorageAuditTest` watches MediaStore**: row counts in `Audio.Media`, `Downloads` and
    `Files` (external volume) before and after each pipeline run must be identical. On API 29+ an
    app needs no permission to insert its own files there and, without media permissions, the

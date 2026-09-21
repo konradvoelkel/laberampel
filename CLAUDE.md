@@ -75,8 +75,10 @@ German copy, Play Console).
   alternatives.
 - **Dependency checksums are pinned** in `gradle/verification-metadata.xml` (§36). A version
   bump needs `./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease
-  assembleDebugAndroidTest testDebugUnitTest` and a review of the diff; a checksum that changes
-  for an unchanged version is an incident, not a reason to regenerate.
+  assembleDebugAndroidTest testDebugUnitTest` **run with `GRADLE_USER_HOME` set to an empty
+  directory** (a warm cache silently omits parent POMs and CI then fails on them, §36), followed
+  by the same tasks from that empty home without `--write-…`, and a review of the diff; a
+  checksum that changes for an unchanged version is an incident, not a reason to regenerate.
 - **`onnxruntime-android` stays at 1.28.0** until the §13 checks (`readelf` alignment, no
   `mat-debug` telemetry string, privacy test on a clean install) are redone for a newer version.
 - **`proguard-rules.pro` keeps `com.k2fsa.sherpa.onnx.**`, `ai.onnxruntime.**` and
