@@ -827,6 +827,9 @@ Two additions make it both easier to build and more valuable than §31.3 imagine
   plan, status of the existing project and what is new, similar approaches, users and reach,
   milestones, hours, a public repository link, background).
 - NLnet / NGI Zero (EU, privacy and trust technology, small grants €5-50 k) is the second fit.
+- **What the money should buy** is worked out in `docs/FUNDING_PROPOSALS.md` (2026-09-21): an
+  open children's far-field corpus, a child-aware model, a behaviour study, the institutional
+  paper kit, wait time, and reproducible distribution, with packages per funder.
 - German education foundations (DKJS, Robert Bosch, Mercator) fund programmes, not apps; the
   Fortbildung model in 33.5 is what they would fund.
 - Distribution to activists and educators needs F-Droid (they distrust Play, §31.2); F-Droid
