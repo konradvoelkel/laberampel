@@ -1,6 +1,6 @@
 name: Android CI
 
-# Builds the debug variant and runs unit tests on every push/PR to main.
+# Builds the debug variant and runs unit tests on every push/PR to main. No artifact is uploaded (see the end of the file).
 # Needs a git remote to actually run — see the repo's DEVELOPMENT_PLAN.md
 # (Phase 0) for the local `git init` steps that come before this is live.
 
@@ -68,16 +68,11 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
-      # Since the ABI splits (DEVELOPMENT_PLAN.md §30.12) there is no single app-debug.apk: the
-      # build produces one slice per ABI plus the universal fallback. Only the arm64 slice is
-      # uploaded -- it is the one any real phone installs -- and it is kept for a week, not the
-      # default 90 days: by 2026-09-15 fifteen superseded 113 MB universal APKs had filled the
-      # account's artifact storage quota outright and every upload failed. Anything older is
-      # reproducible from its commit; a CI artifact is a convenience, not a record.
-      - name: Upload debug APK (arm64)
-        uses: actions/upload-artifact@v5
-        with:
-          name: app-arm64-v8a-debug
-          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+      # No APK upload (owner, 2026-09-21). The arm64 debug slice used to be uploaded as an
+      # artifact (7-day retention since 2026-09-15, after fifteen 113 MB universal APKs had filled
+      # the account's storage quota). On 2026-09-21 the upload was refused again with zero
+      # artifacts stored anywhere on the account -- GitHub recalculates usage only every 6-12
+      # hours -- and 95 MB per push against a 500 MB quota will keep doing that, turning a green
+      # build red for a reason unrelated to the code. Any build is reproducible from its commit,
+      # and the release APKs live at laberampel.de/download/ (§37); a CI artifact was only ever a
+      # convenience. Re-add with `continue-on-error: true` if it is wanted again.

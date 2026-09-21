@@ -70,7 +70,8 @@ Build: AGP 9.3.0 / Kotlin 2.4.10 / Gradle 9.7.1, compileSdk 37, targetSdk 36, mi
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build. CI builds debug and runs unit tests on push to `main`; it was red from the
 §36 commit until 2026-09-21 (two parent POMs missing from the verification metadata, §36), fixed
-and reproduced green with an empty Gradle cache locally.
+and reproduced green with an empty Gradle cache locally; the same day the owner dropped the debug-APK
+artifact upload, which had started failing the job on the account's 500 MB storage quota.
 
 Tests: **97 unit** (JVM, including Paparazzi goldens), **27 instrumented**, **63 research-harness**,
 **80 browser (node)**, all passing as of 2026-09-20.
