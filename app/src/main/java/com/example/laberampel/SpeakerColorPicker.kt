@@ -101,6 +101,16 @@ object SpeakerColorPicker {
         }
     }
 
+    /**
+     * The relative luminance at which black and white ink are equally legible: WCAG 2.1 contrast
+     * is (L1+0.05)/(L2+0.05), so white gives 1.05/(Y+0.05) and black gives (Y+0.05)/0.05, and the
+     * two are equal at Y = sqrt(1.05 * 0.05) - 0.05. Above it black wins, below it white does --
+     * there is no judgment left in this number, which is why it is computed and not chosen.
+     * It was 0.35 until 2026-09-24; that put a 2.85:1 check mark on the grey swatch, under the
+     * 3:1 WCAG 1.4.11 asks of a graphical object (DEVELOPMENT_PLAN.md 38.3, 38.7).
+     */
+    const val INK_CROSSOVER_LUMINANCE = 0.17912878474779202  // sqrt(1.05 * 0.05) - 0.05
+
     /** Black or white, whichever reads on [color] -- for the check mark on the chosen swatch. */
     fun contrastingInk(color: Int): Int {
         val r = (color shr 16 and 0xFF) / 255.0
@@ -108,7 +118,7 @@ object SpeakerColorPicker {
         val b = (color and 0xFF) / 255.0
         fun lin(c: Double) = if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
         val luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-        return if (luminance > 0.35) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        return if (luminance > INK_CROSSOVER_LUMINANCE) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
     }
 
     private const val COLUMNS = 4

@@ -15,6 +15,13 @@ export function colourForSlot(slot) {
   return PALETTE[((slot % PALETTE.length) + PALETTE.length) % PALETTE.length];
 }
 
+// The relative luminance at which black and white ink are equally legible: WCAG 2.1 contrast is
+// (L1+0.05)/(L2+0.05), so white gives 1.05/(Y+0.05) and black gives (Y+0.05)/0.05, equal at
+// Y = sqrt(1.05 * 0.05) - 0.05. Above it black wins, below it white does; nothing here is a
+// preference. It was 0.35 until 2026-09-24, which left a 2.85:1 check mark on the grey swatch
+// (DEVELOPMENT_PLAN.md §38.3, §38.7). Keep in step with SpeakerColorPicker.
+export const INK_CROSSOVER_LUMINANCE = 0.17912878474779202; // Math.sqrt(1.05 * 0.05) - 0.05
+
 /** Black or white, whichever reads on `hex` (SpeakerColorPicker.contrastingInk). */
 export function contrastingInk(hex) {
   const n = Number.parseInt(hex.replace('#', ''), 16);
@@ -23,7 +30,7 @@ export function contrastingInk(hex) {
   const g = lin(((n >> 8) & 0xff) / 255);
   const b = lin((n & 0xff) / 255);
   const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.35 ? '#000000' : '#FFFFFF';
+  return luminance > INK_CROSSOVER_LUMINANCE ? '#000000' : '#FFFFFF';
 }
 
 /** Level-only mode's classic Lärmampel colours (decision 16: no person behind them). */

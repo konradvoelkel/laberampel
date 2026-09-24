@@ -1465,10 +1465,10 @@ What the search taught us, so nobody repeats it:
   *worse* than the status quo — 0.013-0.024 — which is why this is recorded as measured, not felt.
 - The palette's floor, 0.020 between `#CC79A7` and `#999999` under deuteranopia, is Okabe-Ito's
   own and out of scope.
-- **Noted, not fixed**: `contrastingInk()` puts a white check mark on `#999999` at **2.85:1**,
-  just under the 3:1 WCAG 1.4.11 asks of a graphical object. Lowering its 0.35 luminance threshold
-  to 0.30 would flip that swatch to a black check at 7.4:1 and change nothing else — but that is an
-  app behaviour change, not a branding one, so it is the owner's call.
+- **Noted, not fixed here**: `contrastingInk()` puts a white check mark on `#999999` at **2.85:1**,
+  just under the 3:1 WCAG 1.4.11 asks of a graphical object. That is an app behaviour change, not a
+  branding one, so it was left to the owner — who took it the same day. §38.7 has the fix, and why
+  the 0.30 threshold suggested here was the wrong number.
 
 `python3 tools/speaker_palette.py --check` re-measures all of this and fails if either the Android
 or the browser list drifts from the other.
@@ -1624,3 +1624,38 @@ override refuses, and `DOWNLOAD_VERSION=0.1.1` builds a tree whose landing page 
 `kontakt@laberampel.de`. A dry run against the live server then reported **every difference as
 timestamp-only** — the repo reproduces the deployed bytes exactly, which is also the proof that
 §39's single-file upload matched what `deploy.sh` would have produced.
+
+### 38.7 `contrastingInk()`: the threshold is a derivation, not a preference (2026-09-24)
+
+§38.3 left the grey swatch's 2.85:1 check mark to the owner and suggested lowering the luminance
+threshold from 0.35 to 0.30. Measuring all twelve swatches before changing anything showed **0.30
+would have been a patch, not a fix**: it repairs `#999999` and leaves `#CC79A7` at 3.06:1, over the
+bar by luck rather than by construction. Nothing about 0.30 — or 0.35 — was derived.
+
+There is no judgment left in this number. WCAG 2.1 contrast is `(L1+0.05)/(L2+0.05)`, so on a
+swatch of relative luminance `Y` white ink scores `1.05/(Y+0.05)` and black scores `(Y+0.05)/0.05`.
+The two curves cross where `(Y+0.05)² = 1.05·0.05`, i.e.
+
+    Y = sqrt(1.05 * 0.05) - 0.05 = 0.179128784747792
+
+Above it black is the better ink, below it white is; testing `Y` against this constant *is* the
+statement "use whichever ink has more contrast". Both apps now carry it as
+`INK_CROSSOVER_LUMINANCE` with the derivation in the comment, and
+`tools/speaker_palette.py --check` re-derives it and fails if either copy drifts.
+
+What it did to the palette, measured:
+
+| threshold | ink flips | worst check mark |
+|---|---|---|
+| 0.35 (before) | — | **2.85:1** `#999999` |
+| 0.30 (§38.3's suggestion) | slot 8 | **3.06:1** `#CC79A7` |
+| 0.1791 (derived) | slots 3, 6, 7, 8 → black | **5.19:1** `#0072B2` |
+
+Four swatches flip from a white check to a black one: `#009E73` 3.42→6.14, `#D55E00` 3.87→5.43,
+`#CC79A7` 3.06→6.86, `#999999` 2.85→7.37. Nothing else in either app reads the threshold, and no
+automatically assigned colour is affected in any other place — the check mark is the only ink
+`contrastingInk()` draws. `INK_MIN = 3.0` in the checker is therefore now a real bar for all
+twelve rather than a note with two exemptions, and the palette clears it with 2.2× headroom.
+
+The Paparazzi goldens for `colorPickerDialog` were re-recorded: the fixture selects slot 2
+(`#009E73`), which is one of the four that flips, so light and dark both changed and both verify.

@@ -104,7 +104,8 @@ German copy, Play Console).
   345) is described in the gitignored `BRANDING.md`, ledger outside the repo.
   `tools/brand_palette.py` generates every brand tone and checks the contrast pairs;
   `tools/speaker_palette.py --check` verifies the twelve speaker colours still agree between
-  Android and the browser app and have not regressed on colour-blind separation. Never nudge a
+  Android and the browser app, have not regressed on colour-blind separation, and that both copies
+  of `INK_CROSSOVER_LUMINANCE` still equal the derivation (§38.7). Never nudge a
   single hex: if something does not fit, the system's L or C move for all six of the owner's
   projects at once. The Ampel colours of the display and the Okabe-Ito speaker eight are outside
   the brand and stay put. A visual change still needs `./gradlew recordPaparazziDebug`.

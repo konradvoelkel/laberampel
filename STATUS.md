@@ -57,7 +57,9 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   licences; debug builds add the profiler toggle and the capture-source selector. Keep-screen-on
   with dimming after three minutes. Landscape layout. Brand theme, light and dark — magenta since
   2026-09-24 (§38), every tone derived in OKLCH from the owner's cross-project system by
-  `tools/brand_palette.py`, 18 contrast pairs checked. German
+  `tools/brand_palette.py`, 18 contrast pairs checked; the picker's check-mark ink switches at the
+  luminance where black and white tie, so every swatch clears WCAG 1.4.11 with 5.19:1 or better
+  (§38.7). German
   localisation drafted (`values-de`).
 - **`ForTheRoomActivity`** — the large-type notice for people who did not install the app.
 - **`RationaleActivity`** — WebView (no JavaScript, no network) over `assets/rationale/`, copied
@@ -141,21 +143,14 @@ both apps ship (§35.1).
 5. **Then**: create the Play closed-testing track (policy URL `https://laberampel.de/privacy`), upload the AAB, invite
    twelve testers for fourteen days (§14.2).
 6. Deferred by the owner: cutesy default speaker names. Not designed.
-7. **`kontakt@laberampel.de`** (§39): the zone is prepared in the infrastructure repo and not
-   applied. Needs the owner to add the domain in Fastmail (with `kontakt@` and the catchall) and
-   to read off which MX pair Fastmail names for it; the Impressum keeps the old address until
-   mail actually resolves.
-8. **Open from §38**: whether `contrastingInk()`'s threshold should move 0.35 → 0.30 so that
-   Okabe-Ito's grey swatch takes a black check mark (2.85:1 → 7.4:1, the picker's only WCAG 1.4.11
-   miss). It changes app behaviour rather than branding, so it was measured and left alone.
-9. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
+7. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
    session history (decision 3's scope); the Prototype Fund application (round 03, 1 Oct-30 Nov
    2026, needs a public repo); the licence choice (§34.10 recommends AGPL-3.0 plus a word mark); a
    neutral name for the educator edition; wait time in the adults-vs-children mode; a placement
    check; a first-run card for "For the room" and reaching it from the notification; a debug-info
-   screen; F-Droid; retaking the store screenshots with the new palette and screens. Hosting the
+   screen; F-Droid. Hosting the
    browser app: live at `laberampel.de/app/` (§37).
-10. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
+8. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
    audit, Play's foreground-service video), the family product (group presets, session-only
    enrolment, turns not seconds, table layout, the local-history decision), the educator edition
    re-scoped around adult/child share and wait time, funding (Prototype Fund round 03, applications

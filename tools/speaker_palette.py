@@ -57,14 +57,20 @@ def simulate(h, kind):
 def d_eok(a, b):
     return math.dist(rgb_to_oklab(hex_to_rgb(a)), rgb_to_oklab(hex_to_rgb(b)))
 
+# The luminance at which black and white ink are equally legible. WCAG 2.1 contrast is
+# (L1+0.05)/(L2+0.05): white on Y gives 1.05/(Y+0.05), black gives (Y+0.05)/0.05, and the two
+# curves cross at sqrt(1.05*0.05) - 0.05. Picking the ink by this number is the same thing as
+# picking whichever ink has more contrast, so it is derived, never tuned (§38.7).
+INK_CROSSOVER_LUMINANCE = math.sqrt(1.05 * 0.05) - 0.05
+
 def ink(h):
     """What SpeakerColorPicker.contrastingInk() will draw on this swatch."""
-    return '#000000' if luminance(h) > 0.35 else '#FFFFFF'
+    return '#000000' if luminance(h) > INK_CROSSOVER_LUMINANCE else '#FFFFFF'
 
 # The ink draws a check mark -- a graphical object, so WCAG 1.4.11 asks 3:1, not the 4.5:1 that
-# text would need. Slot 8 (#999999, Okabe-Ito's grey) sits at 2.85:1: a pre-existing marginal
-# miss, noted in §38.3 and left to the owner, since moving contrastingInk()'s 0.35 threshold is
-# an app behaviour change, not a branding one.
+# text would need. At the crossover every swatch gets the better of the two inks by construction,
+# so this is a real bar for all twelve, not just the hand-picks: the floor is 5.19:1 (slot 5).
+# It was 3.06 for slot 7 and 2.85 for slot 8 while the threshold was 0.35 (§38.3, §38.7).
 INK_MIN = 3.0
 
 def report():
@@ -96,6 +102,16 @@ def sources():
     web = [m.upper() for m in re.findall(r"'(#[0-9A-Fa-f]{6})'", block)]
     return {'android colors.xml': android, 'web colours.js': web}
 
+def ink_thresholds():
+    """The crossover as each app writes it down; both must equal the derivation above."""
+    pat = r'INK_CROSSOVER_LUMINANCE\s*[=:]?\s*=\s*([0-9.]+)'
+    out = {}
+    for name, rel in (('ink SpeakerColorPicker', 'app/src/main/java/com/example/laberampel/SpeakerColorPicker.kt'),
+                      ('ink colours.js', 'web/js/ui/colours.js')):
+        m = re.search(pat, (ROOT / rel).read_text())
+        out[name] = float(m.group(1)) if m else None
+    return out
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
@@ -106,13 +122,15 @@ def main():
         ok = got == [c.upper() for c in PALETTE]
         print(f'{name:22s} {"matches" if ok else "DRIFTED: " + str(got)}')
         bad += not ok
+    for name, got in ink_thresholds().items():
+        ok = got is not None and abs(got - INK_CROSSOVER_LUMINANCE) < 5e-9
+        print(f'{name:22s} {"matches" if ok else f"DRIFTED: {got} != {INK_CROSSOVER_LUMINANCE}"}')
+        bad += not ok
     for i, h in enumerate(PALETTE, 1):
         r = contrast(h, ink(h))
         if r < INK_MIN:
-            known = i <= 8
-            print(f'{"note" if known else "FAIL"} slot {i} {h}: check-mark contrast {r:.2f} < {INK_MIN}'
-                  f'{" (Okabe-Ito, pre-existing, see §38.3)" if known else ""}')
-            bad += not known
+            print(f'FAIL slot {i} {h}: check-mark contrast {r:.2f} < {INK_MIN}')
+            bad += 1
     if worst < MIN_SEPARATION:
         print(f'FAIL separation {worst:.4f} < {MIN_SEPARATION}'); bad += 1
     print('\n' + ('all checks passed' if not bad else f'{bad} problem(s)'))
