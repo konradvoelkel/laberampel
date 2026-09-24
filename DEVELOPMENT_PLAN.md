@@ -1548,6 +1548,13 @@ is still the weak one — the emulator has no microphone, so it shows a running 
 bars. A screenshot of a real conversation still needs the physical device, and the listing is
 thin until it exists.
 
+**Deployed 2026-09-24**, 15 files: the two 0.1.1 APKs, `SHA256SUMS`, and the version
+placeholders on the landing, German and privacy pages. Verified after: the published checksums
+equal the local build's byte for byte (`e21a0083…` arm64, `ce08dc61…` universal), the 0.1.0 names
+404, every path 200, `www.` still 301, and `/app/css/app.css` still serves the brand as
+`oklch(0.52 0.12 345)`. Tagged `v0.1.1`, which arms `verifyVersionCodeBumped`: `assembleRelease`
+now refuses until versionCode passes 3. CI is unaffected — it builds debug only.
+
 **Publishing 0.1.1 replaces 0.1.0 on the download page**: `rsync --delete` removes the superseded
 APKs, so the old file names 404 and their checksums become unverifiable-because-absent rather than
 wrong. That is the intended shape — one published version, one set of checksums — and the reason

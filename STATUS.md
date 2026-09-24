@@ -117,7 +117,8 @@ both apps ship (§35.1).
 - **Themed (monochrome) launcher icon** with the Android 13+ toggle actually on.
 - **The magenta brand on a real screen** (§38): verified in Chrome, in the re-recorded Paparazzi
   goldens and on the emulator (the 0.1.1 release build), never on the Pixel's OLED.
-  `laberampel.de` carries it since 2026-09-24. The store screenshots were retaken at 0.1.1 (§38.6)
+  `laberampel.de` carries it since 2026-09-24, and `/download/` serves the signed **0.1.1**
+  (tagged `v0.1.1`; note `assembleRelease` now refuses until versionCode passes 3). The store screenshots were retaken at 0.1.1 (§38.6)
   — `02_main_listening_light` still shows a session with no bars, because the emulator has no
   microphone; a real-conversation screenshot needs the Pixel.
 - **A friend/family session** beyond the owner's own; needs the repo public or collaborators added.
