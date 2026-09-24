@@ -1560,7 +1560,7 @@ APKs, so the old file names 404 and their checksums become unverifiable-because-
 wrong. That is the intended shape — one published version, one set of checksums — and the reason
 §38.5 refused to overwrite 0.1.0 in place instead.
 
-## 39. kontakt@laberampel.de (2026-09-24, not finished)
+## 39. kontakt@laberampel.de (2026-09-24, done)
 
 The Impressum carries `laberampel [at] konradvoelkel [punkt] com`. The owner wants
 `kontakt@laberampel.de`, done the way `bubatzblick.de` was on 2026-09-24: **Fastmail**, with the
@@ -1584,8 +1584,17 @@ konradvoelkel.com.
    for konradvoelkel.com. The prepared zone assumes `eu1`/`eu2` (what a domain added now should
    get) and says so in its header; read the real pair off that page and correct it before `apply`.
 
-**Order matters.** `site/impressum.html` is deliberately *not* changed yet: an Impressum must name
-a reachable address (§ 5 DDG), so advertising `kontakt@` before mail resolves would be worse than
-the obfuscated address standing there now. The sequence is Fastmail → `inwx.py plan`/`apply` →
-confirm Fastmail's own MX/DKIM/SPF check and send a test mail → *then* flip the Impressum and
-deploy.
+**Order matters**, and it was followed on 2026-09-24: Fastmail first (domain added, `kontakt@`
+plus catchall "sent to me", MX pair read off the instructions page — `eu1`/`eu2`, as the zone
+assumed), then `inwx.py apply --prune`, then Fastmail's own check flipped the domain to "Active.
+MX records set". Verified before touching the Impressum: an SMTP probe against
+`eu1-smtp.messagingengine.com` answers **250 Ok** for `kontakt@laberampel.de` while an unknown
+domain gets "Relay access denied" — so the address really accepts mail. Only then was
+`site/impressum.html` flipped to `kontakt [at] laberampel [punkt] de` and deployed.
+
+The deploy was a **single-file upload**, not `site/deploy.sh`: `build.sh` insists on release APKs
+matching the source version (the tree is at 0.1.2, the published APKs are 0.1.1), and building a
+release is not part of an Impressum change. `impressum.html` plus its `.gz`/`.zst` variants went
+to `/srv/laberampel/www/` by rsync — the compressed copies matter, Caddy serves `precompressed`
+and would otherwise keep handing out the stale text. Next full `deploy.sh` run reproduces the
+same page from the repo.
