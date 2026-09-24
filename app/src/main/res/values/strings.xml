@@ -14,6 +14,19 @@
     <string name="elapsed_caption_summary">session time · %1$s of it was speech</string>
     <string name="status_mic_silenced">Can\'t hear anything — another app or a call is using the microphone.</string>
     <string name="status_mic_failed">The microphone stopped working. Tap Start to try again.</string>
+    <!-- Refused microphone permission (DEVELOPMENT_PLAN.md §40). Nothing can run without it, so
+         it gets a dialog *and* a status line: the dialog explains and offers a way forward, the
+         status line is what is still on screen, and readable to TalkBack, once it is dismissed. -->
+    <string name="status_permission_denied">Not listening — no microphone permission</string>
+    <string name="mic_permission_denied_title">Laberampel needs the microphone</string>
+    <string name="mic_permission_denied_body">It measures how long each voice speaks, and it can\'t do that without hearing the room. Nothing is recorded: no audio is saved, and this app has no internet permission at all.</string>
+    <string name="mic_permission_denied_settings_body">It measures how long each voice speaks, and it can\'t do that without hearing the room. Nothing is recorded: no audio is saved, and this app has no internet permission at all.\n\nAndroid won\'t ask again, so the microphone has to be allowed in this app\'s settings.</string>
+    <string name="ask_again">Ask again</string>
+    <string name="open_app_settings">Open settings</string>
+    <string name="not_now">Not now</string>
+    <!-- Refused notification permission: the session runs regardless, only the shade\'s Stop is
+         gone, so this is one line and not a blocker. -->
+    <string name="notification_permission_denied">Notifications are off, so there is no Stop in the notification shade.</string>
     <string name="notification_channel_name">Laberampel listening</string>
     <string name="notification_title">Laberampel is listening</string>
     <string name="notification_text">Audio is processed on-device and never stored.</string>

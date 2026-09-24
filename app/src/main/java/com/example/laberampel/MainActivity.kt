@@ -10,9 +10,11 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.provider.Settings
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
@@ -244,12 +246,30 @@ class MainActivity : AppCompatActivity() {
 
     private val requestPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-            if (results[Manifest.permission.RECORD_AUDIO] == true) {
+            // Deliberately the real permission state and not results[RECORD_AUDIO]: only the
+            // *missing* permissions are launched, so when the microphone was already granted and
+            // POST_NOTIFICATIONS was the only thing asked for, the map has no RECORD_AUDIO entry
+            // and the old `== true` read that absence as a denial -- the Start tap did nothing.
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                // A denied notification permission does not stop a session: the foreground
+                // service runs either way, it just has no visible notification, so the Stop
+                // action in the shade is gone. Worth one line, not a dialog.
+                if (results[Manifest.permission.POST_NOTIFICATIONS] == false) {
+                    Snackbar.make(
+                        findViewById(R.id.main),
+                        R.string.notification_permission_denied,
+                        Snackbar.LENGTH_LONG,
+                    ).apply {
+                        // Snackbar wraps at two lines and clips the rest; at a large display
+                        // font this sentence needs three, and a half-sentence is worse than none.
+                        view.findViewById<TextView>(MaterialR.id.snackbar_text).maxLines = 3
+                    }.show()
+                }
                 startSession()
             } else {
-                tvStatus.text = getString(R.string.status_stopped)
-                // TODO(Phase 5 accessibility pass): surface denial to the user instead of only
-                // resetting status.
+                showMicrophoneDenied()
             }
         }
 
@@ -263,6 +283,38 @@ class MainActivity : AppCompatActivity() {
                 enrolmentTiles.showStatus(tile, getString(R.string.enrolment_permission_needed))
             }
         }
+
+    /**
+     * The microphone was refused, so there is nothing to listen with and no session can start.
+     * Until 2026-09-25 this only reset the status line, which made a tapped Start look broken;
+     * say what is missing, why the app needs it, and how to change the answer.
+     *
+     * [shouldShowRequestPermissionRationale] is false once a denial is permanent -- Android will
+     * never prompt again, so the only remaining route is the app's own settings page. While it is
+     * still true, asking again is the cheaper offer. The status line carries the same fact after
+     * the dialog is gone, so a screen reader is not left with a stale "Not listening".
+     */
+    private fun showMicrophoneDenied() {
+        tvStatus.text = getString(R.string.status_permission_denied)
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.mic_permission_denied_title)
+            .setNegativeButton(R.string.not_now, null)
+        if (shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+            builder.setMessage(R.string.mic_permission_denied_body)
+                .setPositiveButton(R.string.ask_again) { _, _ -> requestPermissionsThenStart() }
+        } else {
+            builder.setMessage(R.string.mic_permission_denied_settings_body)
+                .setPositiveButton(R.string.open_app_settings) { _, _ ->
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", packageName, null),
+                        )
+                    )
+                }
+        }
+        builder.show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

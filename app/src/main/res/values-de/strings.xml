@@ -16,6 +16,16 @@
     <string name="elapsed_caption_summary">Sitzungsdauer · davon %1$s gesprochen</string>
     <string name="status_mic_silenced">Kein Ton — eine andere App oder ein Anruf benutzt das Mikrofon.</string>
     <string name="status_mic_failed">Das Mikrofon funktioniert nicht mehr. Tippe auf Start, um es noch einmal zu versuchen.</string>
+    <!-- Abgelehnte Mikrofonberechtigung (DEVELOPMENT_PLAN.md §40). -->
+    <string name="status_permission_denied">Hört nicht zu — keine Mikrofonberechtigung</string>
+    <string name="mic_permission_denied_title">Laberampel braucht das Mikrofon</string>
+    <string name="mic_permission_denied_body">Die App misst, wie lange jede Stimme spricht — ohne zuzuhören geht das nicht. Aufgenommen wird nichts: Kein Ton wird gespeichert, und die App hat überhaupt keine Internetberechtigung.</string>
+    <string name="mic_permission_denied_settings_body">Die App misst, wie lange jede Stimme spricht — ohne zuzuhören geht das nicht. Aufgenommen wird nichts: Kein Ton wird gespeichert, und die App hat überhaupt keine Internetberechtigung.\n\nAndroid fragt nicht noch einmal. Das Mikrofon muss deshalb in den Einstellungen dieser App erlaubt werden.</string>
+    <string name="ask_again">Noch einmal fragen</string>
+    <string name="open_app_settings">Einstellungen öffnen</string>
+    <string name="not_now">Jetzt nicht</string>
+    <!-- Abgelehnte Benachrichtigungsberechtigung: die Sitzung läuft trotzdem. -->
+    <string name="notification_permission_denied">Benachrichtigungen sind aus, also gibt es keinen Stopp in der Benachrichtigungsleiste.</string>
     <string name="notification_channel_name">Laberampel hört zu</string>
     <string name="notification_title">Laberampel hört zu</string>
     <string name="notification_text">Audio wird nur auf dem Gerät verarbeitet und nie gespeichert.</string>

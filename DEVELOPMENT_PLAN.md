@@ -1659,3 +1659,48 @@ twelve rather than a note with two exemptions, and the palette clears it with 2.
 
 The Paparazzi goldens for `colorPickerDialog` were re-recorded: the fixture selects slot 2
 (`#009E73`), which is one of the four that flips, so light and dark both changed and both verify.
+
+
+## 40. A refused microphone now says so (2026-09-25)
+
+`MainActivity`'s permission callback held the only code TODO left in the repo: on a denial it set
+the status line back to "Not listening" and stopped there. Tapping Start and getting nothing back
+is indistinguishable from a broken button, and the app's whole case for itself -- that it listens
+without recording -- is exactly the thing a person refusing the microphone has not been told.
+
+Reading the callback to fix it turned up a second, quieter fault in the same four lines. It tested
+`results[RECORD_AUDIO] == true`, but `requestPermissionsThenStart()` launches only the permissions
+that are *missing*: with the microphone already granted and just `POST_NOTIFICATIONS` outstanding,
+the result map has no `RECORD_AUDIO` key at all, the `null == true` read that absence as a refusal,
+and the session never started. The user saw a prompt about notifications, answered it, and watched
+Start do nothing -- reproducible on the emulator by denying notifications once (Android marks it
+`USER_FIXED`, so the second request returns denied without any UI). The callback now asks
+`checkSelfPermission` what is actually true instead of inferring it from which keys came back.
+
+What a denial says now:
+
+- **Microphone, still askable** (`shouldShowRequestPermissionRationale` true) -- a dialog: what the
+  app measures, that nothing is recorded and that it has no internet permission at all, then *Ask
+  again* / *Not now*. Asking again is cheaper for everyone than a trip through Settings.
+- **Microphone, permanently denied** -- the same explanation plus the fact that Android will not
+  prompt again, then *Open settings* (`ACTION_APPLICATION_DETAILS_SETTINGS` for this package) /
+  *Not now*.
+- **Either way**, `tvStatus` becomes "Not listening — no microphone permission", so the reason
+  survives the dialog being dismissed and is there for a screen reader, next to the other capture
+  states (`status_mic_silenced`, `status_mic_failed`) rather than in a new place of its own.
+- **Notifications** -- the session starts regardless, because a foreground service runs with or
+  without a visible notification; it only loses the Stop action in the shade, and the in-app Stop
+  is on screen. That is a one-line Snackbar, not a blocker. Its text needs three lines at a large
+  display font in both languages, so `snackbar_text`'s `maxLines` is raised from the default two:
+  a clipped half-sentence would be worse than saying nothing.
+
+Verified on the emulator (720x1280, debug build) by revoking both permissions and walking each
+path: first denial -> the Ask again dialog; second denial -> the Open settings dialog, whose button
+lands on Laberampel's App info page; microphone granted with notifications `USER_FIXED` -> the
+session starts and the Snackbar appears, which is the case that used to do nothing at all. Repeated
+with the app locale forced to `de-DE` (`cmd locale set-app-locales`) to check the German copy fits.
+
+The TODO was tagged "Phase 5 accessibility pass", a phase numbering this plan no longer uses; there
+is no Phase 5 to defer it to, which is part of why it sat there. The repo now has no `TODO`,
+`FIXME` or `XXX` markers in any source file.
+

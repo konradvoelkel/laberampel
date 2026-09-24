@@ -1,6 +1,6 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-24 (§38: the brand is magenta). What exists in the code right now, what is verified, and what is not.
+_Last reviewed: 2026-09-25 (§40: a refused microphone is explained). What exists in the code right now, what is verified, and what is not.
 `DEVELOPMENT_PLAN.md` has the decisions, measurements and dated writeups (§ references below);
 `CLAUDE.md` is the orientation pointer._
 
@@ -54,7 +54,10 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   `ShareRingView` table view, the `LevelMeterView` in level-only mode, frozen summary with session length and speech total, "New session". Rename
   dialog with the in-house 12-swatch `SpeakerColorPicker` and Remember/Forget plus the consent dialog. Settings: VAD mode by room
   type, the rotary threshold knob (live), remembered speakers count and wipe, dimming toggle,
-  licences; debug builds add the profiler toggle and the capture-source selector. Keep-screen-on
+  licences; debug builds add the profiler toggle and the capture-source selector. A refused
+  microphone is explained instead of swallowed -- what the app measures, that nothing is recorded,
+  and either "Ask again" or a route into Settings once Android has stopped prompting; a refused
+  notification permission is one line, since the session runs either way (§40). Keep-screen-on
   with dimming after three minutes. Landscape layout. Brand theme, light and dark — magenta since
   2026-09-24 (§38), every tone derived in OKLCH from the owner's cross-project system by
   `tools/brand_palette.py`, 18 contrast pairs checked; the picker's check-mark ink switches at the
