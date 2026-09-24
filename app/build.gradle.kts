@@ -35,11 +35,14 @@ android {
         minSdk = 29
         targetSdk = 36
         // versionCode must strictly increase with every Play upload, even within closed testing.
-        // 2 since 2026-09-20: v0.1.0-alpha (versionCode 1) is a published GitHub release, and the
-        // verifyVersionCodeBumped task below refuses a release build whose versionCode is not
-        // above the last v* tag's -- so the first Play upload goes out as 2.
-        versionCode = 2
-        versionName = "0.1.0"
+        // 1 = v0.1.0-alpha, a published GitHub release. 2 = the 0.1.0 APKs that went onto
+        // laberampel.de/download/ on 2026-09-20 -- published, so 2 is spent even though no Play
+        // upload has happened. 3 since 2026-09-24: the brand went magenta (§38) and the download
+        // page must not serve different bytes under a version number people have already
+        // checksummed (§38.5). verifyVersionCodeBumped refuses a release build whose versionCode
+        // is not above the last v* tag's.
+        versionCode = 3
+        versionName = "0.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

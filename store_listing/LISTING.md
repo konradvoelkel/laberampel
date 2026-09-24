@@ -106,9 +106,10 @@ permission — the page has to be reachable before the first release can be roll
 
 ## Screenshots
 
-`store_listing/screenshots/` — retaken 2026-09-20 on the emulator (API 36, release build,
-`de.konradvoelkel.laberampel`) against the current UI (brand theme, listening indicator, session
-timer, "For the room" screen). Captured as real renders with no pixel editing: the emulator display
+`store_listing/screenshots/` — retaken 2026-09-24 on the emulator (API 36, release build 0.1.1,
+`de.konradvoelkel.laberampel`) against the current UI: the magenta brand (§38) and, new since the
+2026-09-20 set, the mode chips, the group presets and the enrolment tiles, none of which the
+earlier screenshots showed. Captured as real renders with no pixel editing: the emulator display
 set to 1344x2680 (`wm size`, under Play's 2:1 ceiling) at density 432 (`wm density`), SystemUI demo
 mode for a clean status bar (10:00, wifi, full battery), saved as 24-bit RGB, which Play requires.
 The procedure is repeatable: boot the AVD, `adb install` the release x86_64 APK, `pm grant` the
@@ -118,7 +119,10 @@ indicator keeps `uiautomator dump` waiting for idle forever, so tap by coordinat
 - `01_main_empty_light.png` — empty state, light theme
 - `02_main_listening_light.png` — a live session ("Listening", the session timer, "Learning
   voices…"; the emulator has no real mic, so this does not show live multi-speaker bars — that
-  screenshot needs the physical device with a real conversation, still open, see `STATUS.md`)
+  screenshot needs the physical device with a real conversation, still open, see `STATUS.md`).
+  This is the one screenshot that does not sell the app: it shows an empty session. The set is
+  submittable without it (Play's minimum is two), but the listing is weak until a real
+  conversation has been photographed.
 - `03_settings_light.png` — Settings, including the remembered-speakers section
 - `04_main_empty_dark.png` — empty state, dark theme
 - `05_for_the_room_light.png` — the "For the room" notice screen
@@ -133,7 +137,9 @@ submission time. Play's hard minimum is two phone screenshots, which the five ab
 - `ic_launcher_hires_512.png` — 512x512 hi-res icon, composited from the real launcher icon layers
   (`ic_launcher_background.xml` + `ic_launcher_foreground.xml`), not hand-drawn separately, so it
   stays in sync with the actual app icon.
-- `feature_graphic_1024x500.png` — draft feature graphic/banner. Tagline is a first pass, worth
+- `feature_graphic_1024x500.png` — recoloured to the magenta brand on 2026-09-24 by
+  `tools/render_store_assets.py` (§38.4), pixel-wise in OKLCH so the text and the three dots are
+  untouched. Draft feature graphic/banner. Tagline is a first pass, worth
   the owner's own review before use.
 
 ## Release track

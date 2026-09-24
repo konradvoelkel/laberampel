@@ -1526,3 +1526,29 @@ rationale; `/download/`'s two checksums, byte sizes and `Last-Modified` unchange
 **The APK on the download page is still the indigo build.** It catches up at the next version
 bump (0.1.1 / versionCode 3, tagged `v*`), which is the owner's release decision — as are the five
 store screenshots, still device captures of the old palette.
+
+### 38.6 0.1.1: the magenta app, and the store screenshots retaken (2026-09-24)
+
+The owner asked for the APK to carry the brand too, which §38.5 had deferred as a release
+decision. So:
+
+**versionCode 3, versionName 0.1.1.** The comment in `app/build.gradle.kts` now records what each
+code was spent on: 1 = the `v0.1.0-alpha` GitHub release, 2 = the 0.1.0 APKs published on
+laberampel.de on 2026-09-20, 3 = this one. No Play upload has ever happened; a code is spent by
+*publishing*, not by Play. `assembleRelease` is signed with the owner's keystore as before —
+verified, `apksigner` reports `442aefdb…654a`, the same certificate the landing page tells people
+to check, so the fingerprint published there stays correct.
+
+**The five store screenshots were retaken** on the emulator by the procedure `store_listing/
+LISTING.md` records (API 36, release build, `wm size 1344x2680`, `wm density 432`, SystemUI demo
+mode, 24-bit RGB), and the emulator's size, density, demo mode and night mode were reset after.
+They needed retaking twice over: the old set was the indigo theme *and* predated §34, so it showed
+neither the mode chips, nor the group presets, nor the enrolment tiles. `02_main_listening_light`
+is still the weak one — the emulator has no microphone, so it shows a running session with no
+bars. A screenshot of a real conversation still needs the physical device, and the listing is
+thin until it exists.
+
+**Publishing 0.1.1 replaces 0.1.0 on the download page**: `rsync --delete` removes the superseded
+APKs, so the old file names 404 and their checksums become unverifiable-because-absent rather than
+wrong. That is the intended shape — one published version, one set of checksums — and the reason
+§38.5 refused to overwrite 0.1.0 in place instead.

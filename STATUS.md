@@ -67,7 +67,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
 Build: AGP 9.3.0 / Kotlin 2.4.10 / Gradle 9.7.1, compileSdk 37, targetSdk 36, minSdk 29, JVM 21;
-`applicationId de.konradvoelkel.laberampel`, `versionCode 2`, `versionName 0.1.0`; R8 on release
+`applicationId de.konradvoelkel.laberampel`, `versionCode 3`, `versionName 0.1.1`; R8 on release
 (verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build. CI builds debug and runs unit tests on push to `main`; it was red from the
@@ -115,11 +115,11 @@ both apps ship (§35.1).
   on-device capture-source comparison (W1.4): the only far-field data is public arrays, not a
   phone's mic, AGC and codec.
 - **Themed (monochrome) launcher icon** with the Android 13+ toggle actually on.
-- **The magenta brand on a real screen** (§38): verified in Chrome and in the re-recorded Paparazzi
-  goldens, never on the Pixel's OLED. `laberampel.de` carries it since 2026-09-24 (§38.5, pages
-  only). Still the old indigo: the **APK at `/download/`** — it is the published 0.1.0 and was
-  deliberately left byte-identical, so it catches up at the next version bump — and the five
-  **store screenshots**, which are device captures needing a real run.
+- **The magenta brand on a real screen** (§38): verified in Chrome, in the re-recorded Paparazzi
+  goldens and on the emulator (the 0.1.1 release build), never on the Pixel's OLED.
+  `laberampel.de` carries it since 2026-09-24. The store screenshots were retaken at 0.1.1 (§38.6)
+  — `02_main_listening_light` still shows a session with no bars, because the emulator has no
+  microphone; a real-conversation screenshot needs the Pixel.
 - **A friend/family session** beyond the owner's own; needs the repo public or collaborators added.
 - **Play Console**: not created. Owner-side steps in §14.2; policy URL `https://laberampel.de/privacy`.
 
