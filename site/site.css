@@ -1,16 +1,18 @@
 /* laberampel.de -- the landing, privacy and Impressum pages. Same tokens as web/css/app.css and
-   docs/rationale; no external resource (the site's CSP is default-src 'self'). */
+   docs/rationale, all derived at hue 345 by tools/brand_palette.py (§38, BRANDING.md); no
+   external resource (the site's CSP is default-src 'self'). --accent is what carries the brand
+   on a page of running text, so it is the readable brand tone, not the darkest one. */
 :root {
   color-scheme: light dark;
-  --brand: #332B5C; --primary: #4A4290; --on-primary: #fff; --primary-container: #E4DFFF;
-  --bg: #FBF9FF; --surface: #fff; --surface-2: #F1EEF9; --ink: #1B1A2D; --muted: #5F5C72;
-  --outline: #C8C3DC; --accent: #332B5C; --focus: #0072B2;
+  --brand: #984979; --primary: #984979; --on-primary: #fff; --primary-container: #FEE7F3;
+  --bg: #FDF9FB; --surface: #fff; --surface-2: #FCEDF5; --ink: #25151E; --muted: #6C5F66;
+  --outline: #CDB6C2; --accent: #984979; --focus: #0072B2;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --primary: #C7BFFF; --on-primary: #1A1160; --primary-container: #322977;
-    --bg: #131220; --surface: #1C1B2B; --surface-2: #26243A; --ink: #E6E1F5; --muted: #B8B3CC;
-    --outline: #474459; --accent: #C7BFFF; }
+  :root { --primary: #E48EBF; --on-primary: #42062F; --primary-container: #66294E;
+    --bg: #170D12; --surface: #261820; --surface-2: #34232C; --ink: #EFE0E8; --muted: #B5A6AE;
+    --outline: #5A4751; --accent: #E48EBF; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.55 var(--font); }

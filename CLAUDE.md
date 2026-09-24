@@ -22,7 +22,7 @@ by `app/scripts/copy_rationale.sh`. None of the 2026-09-20 features has heard a 
 The Android app works end to end and is privacy-sound by construction and by test: no `INTERNET`
 permission (enforced by a build-time allowlist and an instrumented test, §31.4), no audio on disk
 (`PrivacyStorageAuditTest`), one consent-gated exception for remembered voice embeddings (§11.2).
-It has a brand theme, a session timer, a listening indicator, a "For the room" notice for
+It has a brand theme (magenta, §38), a session timer, a listening indicator, a "For the room" notice for
 bystanders, German strings awaiting the owner's review, count chips, a live rotary threshold knob,
 per-speaker colours, blended-row detection, R8-minified per-ABI release builds signed with the
 owner's keystore, Play-ready listing assets, and a research harness with four public corpora and
@@ -100,6 +100,14 @@ German copy, Play Console).
   silently. The browser app's strings live in `web/js/i18n.js`, also both languages.
 - Edit `docs/rationale/*.html`, never the copies under `app/src/main/assets/rationale/`; rerun
   `app/scripts/copy_rationale.sh`.
+- **Brand colours are derived, never typed** (§38). The owner's cross-project system (magenta, hue
+  345) is described in the gitignored `BRANDING.md`, ledger outside the repo.
+  `tools/brand_palette.py` generates every brand tone and checks the contrast pairs;
+  `tools/speaker_palette.py --check` verifies the twelve speaker colours still agree between
+  Android and the browser app and have not regressed on colour-blind separation. Never nudge a
+  single hex: if something does not fit, the system's L or C move for all six of the owner's
+  projects at once. The Ampel colours of the display and the Okabe-Ito speaker eight are outside
+  the brand and stay put. A visual change still needs `./gradlew recordPaparazziDebug`.
 
 ## Keeping these files honest
 

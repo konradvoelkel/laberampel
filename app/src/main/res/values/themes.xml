@@ -1,9 +1,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Brand theme (DEVELOPMENT_PLAN.md §32, 2026-09-20). Until then this was the untouched
-         Material 3 template: stock purple everywhere, next to an indigo launcher icon. The tones
-         below are hand-derived from the icon's own background (#332B5C, ic_launcher_background.xml)
-         at Material 3's standard light roles: primary ~tone 40, container ~tone 90. The dark
-         palette is in values-night/themes.xml. -->
+    <!-- Brand theme (DEVELOPMENT_PLAN.md §32; re-seeded magenta 2026-09-24, §38). The roles map
+         onto Material 3's light ladder — primary ~tone 40, container ~tone 90 — but the values
+         come from the owner's OKLCH system via tools/brand_palette.py, not from the Material
+         theme builder, so all six of the owner's projects stay one system. The dark palette is
+         in values-night/themes.xml. -->
     <style name="Base.Theme.Laberampel" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand_primary</item>
         <item name="colorOnPrimary">@color/brand_on_primary</item>

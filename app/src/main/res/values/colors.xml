@@ -3,24 +3,30 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- Brand palette (themes.xml). Hue from the launcher background #332B5C; tones follow
-         Material 3's light/dark role conventions. Light roles first, then their dark twins. -->
-    <color name="brand_primary">#4A4290</color>
+    <!-- Brand palette (themes.xml), magenta since 2026-09-24 (DEVELOPMENT_PLAN.md §38; the
+         owner's cross-project colour system, BRANDING.md). Every value below is DERIVED, not
+         picked: hue 345 throughout, a fixed ladder of OKLCH lightnesses, chroma reduced only
+         where sRGB cannot hold it. Regenerate with `python3 tools/brand_palette.py` — do not
+         hand-edit one hex, the system falls apart as six unrelated colours if you do.
+         Three of these are the system's fixed anchors: brand_primary oklch(0.52 0.12 345),
+         brand_primary_container oklch(0.95 0.03 345), brand_primary_dark oklch(0.75 0.12 345).
+         Light roles first, then their dark twins; every on-/background pair clears WCAG AA. -->
+    <color name="brand_primary">#984979</color>
     <color name="brand_on_primary">#FFFFFF</color>
-    <color name="brand_primary_container">#E4DFFF</color>
-    <color name="brand_on_primary_container">#100A47</color>
-    <color name="brand_secondary">#5F5C72</color>
+    <color name="brand_primary_container">#FEE7F3</color>
+    <color name="brand_on_primary_container">#400B2E</color>
+    <color name="brand_secondary">#78616E</color>
     <color name="brand_on_secondary">#FFFFFF</color>
-    <color name="brand_secondary_container">#E4E0F9</color>
-    <color name="brand_on_secondary_container">#1B1A2D</color>
-    <color name="brand_primary_dark">#C7BFFF</color>
-    <color name="brand_on_primary_dark">#1A1160</color>
-    <color name="brand_primary_container_dark">#322977</color>
-    <color name="brand_on_primary_container_dark">#E4DFFF</color>
-    <color name="brand_secondary_dark">#C8C3DC</color>
-    <color name="brand_on_secondary_dark">#302E42</color>
-    <color name="brand_secondary_container_dark">#474459</color>
-    <color name="brand_on_secondary_container_dark">#E4E0F9</color>
+    <color name="brand_secondary_container">#F2E3EB</color>
+    <color name="brand_on_secondary_container">#31212A</color>
+    <color name="brand_primary_dark">#E48EBF</color>
+    <color name="brand_on_primary_dark">#42062F</color>
+    <color name="brand_primary_container_dark">#66294E</color>
+    <color name="brand_on_primary_container_dark">#FEE7F3</color>
+    <color name="brand_secondary_dark">#CDB6C2</color>
+    <color name="brand_on_secondary_dark">#392831</color>
+    <color name="brand_secondary_container_dark">#5A4751</color>
+    <color name="brand_on_secondary_container_dark">#F2E3EB</color>
 
     <!-- Per-speaker colours, indexed by speaker slot (DEVELOPMENT_PLAN.md §34.7, 2026-09-20).
          The eight Okabe-Ito colours first, the standard colour-blind-safe set, distinguishable
@@ -29,7 +35,17 @@
          (SpeakerColorPicker), so a hand-picked colour is always one of these. Chosen for mutual
          distinguishability, never for meaning: this app shows relative shares among several
          people, not a pass/fail light (§9 decision 5). The launcher icon keeps its own literal
-         colours. -->
+         colours.
+
+         Slots 1-8 are the only colours the app ever assigns by itself: OnlineClusterer's hard
+         cap is 8 speakers, and speakerColor() indexes this list by slot. Slots 9-12 are picker
+         swatches a person chooses by hand. Until 2026-09-24 those four were the old indigo
+         brand's own hexes; with the brand now magenta (§38) they were re-derived to maximise
+         the smallest perceptual distance to everything else, measured under normal vision and
+         simulated protanopia/deuteranopia/tritanopia: 0.0285 -> 0.0866 Oklab dE, which also
+         retires a protanope collision between #0072B2 and the old #7B6BC4. One of them is the
+         brand itself, so "the app's own colour" is choosable. Verify with
+         `python3 tools/speaker_palette.py`. -->
     <color name="speaker_1">#E69F00</color>
     <color name="speaker_2">#56B4E9</color>
     <color name="speaker_3">#009E73</color>
@@ -38,10 +54,10 @@
     <color name="speaker_6">#D55E00</color>
     <color name="speaker_7">#CC79A7</color>
     <color name="speaker_8">#999999</color>
-    <color name="speaker_9">#332B5C</color>
-    <color name="speaker_10">#4A4290</color>
-    <color name="speaker_11">#7B6BC4</color>
-    <color name="speaker_12">#5F5C72</color>
+    <color name="speaker_9">#1A4901</color>
+    <color name="speaker_10">#602D93</color>
+    <color name="speaker_11">#D4BB82</color>
+    <color name="speaker_12">#984979</color>
 
     <!-- Level-only mode bands (§34.5). The classic Lärmampel colours, allowed ONLY here (§34.1
          decision 16): there is no person behind the colour, it is the room. Nothing in the

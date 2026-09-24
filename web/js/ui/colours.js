@@ -1,10 +1,14 @@
 // The in-house colour picker's palette (DEVELOPMENT_PLAN.md §34.7, decision 18), identical to
 // app/.../SpeakerColorPicker.PALETTE and res/values/colors.xml speaker_1..12: the eight Okabe-Ito
-// colours first (colour-blind safe), then four from the brand indigo family. Slots cycle through
-// the same list, so nothing on screen can be a colour that is not one of these twelve.
+// colours first (colour-blind safe), then four hand-pick swatches. Slots cycle through the same
+// list, so nothing on screen can be a colour that is not one of these twelve -- and since the
+// clusterer caps at 8 speakers, only the Okabe-Ito eight are ever assigned automatically.
+// The last four were the old indigo brand's hexes until 2026-09-24; with the brand now magenta
+// (§38) they were re-derived for maximum separation under normal and colour-blind vision
+// (0.0285 -> 0.0866 Oklab dE). Keep in step with tools/speaker_palette.py, which checks both.
 export const PALETTE = Object.freeze([
   '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999',
-  '#332B5C', '#4A4290', '#7B6BC4', '#5F5C72',
+  '#1A4901', '#602D93', '#D4BB82', '#984979',
 ]);
 
 export function colourForSlot(slot) {

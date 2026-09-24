@@ -1,6 +1,6 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-20 (evening: §37 hosting added). What exists in the code right now, what is verified, and what is not.
+_Last reviewed: 2026-09-24 (§38: the brand is magenta). What exists in the code right now, what is verified, and what is not.
 `DEVELOPMENT_PLAN.md` has the decisions, measurements and dated writeups (§ references below);
 `CLAUDE.md` is the orientation pointer._
 
@@ -55,7 +55,9 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   dialog with the in-house 12-swatch `SpeakerColorPicker` and Remember/Forget plus the consent dialog. Settings: VAD mode by room
   type, the rotary threshold knob (live), remembered speakers count and wipe, dimming toggle,
   licences; debug builds add the profiler toggle and the capture-source selector. Keep-screen-on
-  with dimming after three minutes. Landscape layout. Brand theme, light and dark. German
+  with dimming after three minutes. Landscape layout. Brand theme, light and dark — magenta since
+  2026-09-24 (§38), every tone derived in OKLCH from the owner's cross-project system by
+  `tools/brand_palette.py`, 18 contrast pairs checked. German
   localisation drafted (`values-de`).
 - **`ForTheRoomActivity`** — the large-type notice for people who did not install the app.
 - **`RationaleActivity`** — WebView (no JavaScript, no network) over `assets/rationale/`, copied
@@ -113,6 +115,10 @@ both apps ship (§35.1).
   on-device capture-source comparison (W1.4): the only far-field data is public arrays, not a
   phone's mic, AGC and codec.
 - **Themed (monochrome) launcher icon** with the Android 13+ toggle actually on.
+- **The magenta brand on a real screen** (§38): verified in Chrome and in the re-recorded Paparazzi
+  goldens, never on the Pixel's OLED. The five store screenshots are still the old indigo (device
+  captures, they need a real run), and `laberampel.de` serves the old palette until someone runs
+  `site/deploy.sh` — live infrastructure, owner-gated.
 - **A friend/family session** beyond the owner's own; needs the repo public or collaborators added.
 - **Play Console**: not created. Owner-side steps in §14.2; policy URL `https://laberampel.de/privacy`.
 
@@ -133,14 +139,17 @@ both apps ship (§35.1).
 5. **Then**: create the Play closed-testing track (policy URL `https://laberampel.de/privacy`), upload the AAB, invite
    twelve testers for fourteen days (§14.2).
 6. Deferred by the owner: cutesy default speaker names. Not designed.
-7. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
+7. **Open from §38**: whether `contrastingInk()`'s threshold should move 0.35 → 0.30 so that
+   Okabe-Ito's grey swatch takes a black check mark (2.85:1 → 7.4:1, the picker's only WCAG 1.4.11
+   miss). It changes app behaviour rather than branding, so it was measured and left alone.
+8. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
    session history (decision 3's scope); the Prototype Fund application (round 03, 1 Oct-30 Nov
    2026, needs a public repo); the licence choice (§34.10 recommends AGPL-3.0 plus a word mark); a
    neutral name for the educator edition; wait time in the adults-vs-children mode; a placement
    check; a first-run card for "For the room" and reaching it from the notification; a debug-info
    screen; F-Droid; retaking the store screenshots with the new palette and screens. Hosting the
    browser app: live at `laberampel.de/app/` (§37).
-8. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
+9. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
    audit, Play's foreground-service video), the family product (group presets, session-only
    enrolment, turns not seconds, table layout, the local-history decision), the educator edition
    re-scoped around adult/child share and wait time, funding (Prototype Fund round 03, applications

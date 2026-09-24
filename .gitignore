@@ -26,3 +26,6 @@ web/vendor/
 
 # laberampel.de build output (site/build.sh)
 /site/dist
+
+# Cross-project branding note (owner's, lives outside the repo; ledger in ~/files/personal/orga/)
+BRANDING.md

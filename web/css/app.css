@@ -1,42 +1,45 @@
-/* Laberampel web. Brand indigo from the launcher background #332B5C; tones follow the Android
-   theme (res/values/colors.xml brand_*). Light first, dark under prefers-color-scheme. Sized to be
-   read from a beamer: large figures, high contrast, nothing that depends on hover. */
+/* Laberampel web. Brand magenta oklch(0.52 0.12 345) = #984979 (DEVELOPMENT_PLAN.md §38; the
+   owner's cross-project colour system, BRANDING.md). Every token below is derived at hue 345 by
+   tools/brand_palette.py -- regenerate with that, never nudge one value. oklch() is written
+   directly, as the system asks; the hex after each is the fallback for anything that cannot parse
+   it. Light first, dark under prefers-color-scheme. Sized to be read from a beamer: large
+   figures, high contrast, nothing that depends on hover. */
 :root {
   color-scheme: light dark;
-  --brand: #332B5C;
-  --primary: #4A4290;
+  --brand: #984979;            --brand: oklch(0.52 0.12 345);
+  --primary: #984979;          --primary: oklch(0.52 0.12 345);
   --on-primary: #FFFFFF;
-  --primary-container: #E4DFFF;
-  --on-primary-container: #100A47;
-  --secondary: #5F5C72;
-  --secondary-container: #E4E0F9;
-  --bg: #FBF9FF;
+  --primary-container: #FEE7F3; --primary-container: oklch(0.95 0.03 345);
+  --on-primary-container: #400B2E; --on-primary-container: oklch(0.26 0.09 345);
+  --secondary: #78616E;        --secondary: oklch(0.52 0.035 345);
+  --secondary-container: #F2E3EB; --secondary-container: oklch(0.93 0.02 345);
+  --bg: #FDF9FB;               --bg: oklch(0.985 0.006 345);
   --surface: #FFFFFF;
-  --surface-2: #F1EEF9;
-  --on-surface: #1B1A2D;
-  --muted: #5F5C72;
-  --outline: #C8C3DC;
+  --surface-2: #FCEDF5;        --surface-2: oklch(0.96 0.02 345);
+  --on-surface: #25151E;       --on-surface: oklch(0.22 0.03 345);
+  --muted: #6C5F66;            --muted: oklch(0.50 0.02 345);
+  --outline: #CDB6C2;          --outline: oklch(0.80 0.03 345);
   --danger: #B3261E;
-  --track: rgba(51, 43, 92, 0.12);
+  --track: rgba(152, 73, 121, 0.14);
   --focus: #0072B2;
   --radius: 14px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #C7BFFF;
-    --on-primary: #1A1160;
-    --primary-container: #322977;
-    --on-primary-container: #E4DFFF;
-    --secondary: #C8C3DC;
-    --secondary-container: #474459;
-    --bg: #131220;
-    --surface: #1C1B2B;
-    --surface-2: #26243A;
-    --on-surface: #E6E1F5;
-    --muted: #B8B3CC;
-    --outline: #474459;
-    --track: rgba(199, 191, 255, 0.16);
+    --primary: #E48EBF;        --primary: oklch(0.75 0.12 345);
+    --on-primary: #42062F;     --on-primary: oklch(0.26 0.10 345);
+    --primary-container: #66294E; --primary-container: oklch(0.38 0.10 345);
+    --on-primary-container: #FEE7F3; --on-primary-container: oklch(0.95 0.03 345);
+    --secondary: #CDB6C2;      --secondary: oklch(0.80 0.03 345);
+    --secondary-container: #5A4751; --secondary-container: oklch(0.42 0.03 345);
+    --bg: #170D12;             --bg: oklch(0.175 0.02 345);
+    --surface: #261820;        --surface: oklch(0.23 0.025 345);
+    --surface-2: #34232C;      --surface-2: oklch(0.28 0.03 345);
+    --on-surface: #EFE0E8;     --on-surface: oklch(0.92 0.02 345);
+    --muted: #B5A6AE;          --muted: oklch(0.74 0.02 345);
+    --outline: #5A4751;        --outline: oklch(0.42 0.03 345);
+    --track: rgba(228, 142, 191, 0.18);
   }
 }
 
@@ -64,8 +67,8 @@ button, select, input { font: inherit; }
 .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 700; font-size: 1.15rem; }
 .brand img { width: 30px; height: 30px; }
 .status { display: flex; align-items: center; gap: 8px; margin-left: 4px; flex: 1; min-width: 140px; }
-.dot { width: 14px; height: 14px; border-radius: 50%; background: #8f89b3; display: inline-block; transition: transform 120ms, background 120ms; }
-.dot.listening { background: #C7BFFF; }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: #B5A6AE; display: inline-block; transition: transform 120ms, background 120ms; }
+.dot.listening { background: #E48EBF; }
 .dot.speech { background: #F0E442; animation: pulse 900ms ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.45); } }
 @media (prefers-reduced-motion: reduce) { .dot.speech { animation: none; transform: scale(1.3); } }

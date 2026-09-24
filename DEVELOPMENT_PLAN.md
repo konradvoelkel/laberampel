@@ -1387,3 +1387,106 @@ Not decided by this: whether the German landing copy and the missing German poli
 matter for the Play listing (Play accepts an English policy); a licence page for the browser
 app beyond `THIRD_PARTY_PROVENANCE.md`; the Play badge once a listing exists; whether the
 domain should also carry the future public repository link (§34.10).
+
+## 38. Brand: magenta, derived not picked (2026-09-24)
+
+The owner's six projects (bubatzkarte, laberampel, autokorrektur, datasciencebook, eidlbook,
+eipybook) were put on one colour system on 2026-09-22; the ledger lives outside this repo
+(`~/files/personal/orga/boxes-ledger.html` § Farbsystem) and the project's own copy is
+`BRANDING.md`, gitignored because the owner owns it, not this repo. laberampel's hue is **345°,
+magenta**. The system's rule: all six share lightness and chroma and differ only in hue, worked in
+OKLCH because equal L and C there also *look* equally light and equally colourful; hues stand at
+least 40° apart; **if something does not fit, L or C move for all six, never one hex**.
+
+Why magenta here, in the ledger's words: the app shows speaking shares and has a level mode, so
+red, yellow and green are signal colours of the surface and cannot be the brand. Magenta is far
+from all three. The old seed — the launcher's indigo `#332B5C`, `oklch(0.32 0.084 288)` — was also
+too close to eidlbook's violet 295°.
+
+### 38.1 Three anchors, everything else derived
+
+The ledger fixes three values, and this repo reproduces all three to the last digit
+(`tools/brand_palette.py`, which is also where the check lives):
+
+| role | OKLCH | hex | note |
+|---|---|---|---|
+| brand | `oklch(0.52 0.12 345)` | `#984979` | white on it is **5.89:1**, AA |
+| light surface | `oklch(0.95 0.03 345)` | `#FEE7F3` | badges, hints, containers |
+| dark accent | `oklch(0.75 0.12 345)` | `#E48EBF` | dark mode |
+
+`L = 0.52` is where white text just clears AA; `C = 0.12` is as colourful as sRGB gets at that
+lightness for *every* hue, which is what lets six projects share one number.
+
+Everything else — the Material 3 role ladder, the page furniture for the browser app, the site and
+the rationale pages — is generated at hue 345 from a fixed table of lightnesses, with chroma
+reduced only where sRGB cannot hold it (L and H stay exact). `python3 tools/brand_palette.py`
+prints the table and checks **18 contrast pairs**; all pass, the tightest being white on the brand
+at 5.89:1 and `muted` on `surface-2` at 5.36:1. The Material theme builder was deliberately *not*
+used: it works in HCT and would have produced a seventh, slightly different magenta.
+
+`oklch()` is written directly in CSS as the ledger asks, each line preceded by its hex fallback;
+Chrome resolves the tokens natively (verified: `--brand` computes to `oklch(0.52 0.12 345)`, not
+the fallback). Android, being XML, gets the hex.
+
+### 38.2 What did not change
+
+The **Ampel colours of the display stay** (ledger's instruction): `level_below/near/above` and the
+browser's band labels are untouched. So are the **Okabe-Ito eight**, the colours the app actually
+assigns to speakers (§34.7), and the launcher foreground's three literal dots — they sit inside a
+white speech bubble, not on the background, so the background could change freely.
+
+### 38.3 The speaker palette's last four, re-derived (a judgment call)
+
+`speaker_9..12` were "four from the brand indigo family" — literally the old brand's hexes. With
+the brand magenta they were dead references, so they were replaced. Two facts shaped what by:
+
+- The clusterer's hard cap is 8 (`OnlineClusterer.DEFAULT_HARD_MAX_SPEAKERS`) and `speakerColor()`
+  indexes the list by slot, so **slots 9-12 are never assigned automatically**. They are
+  hand-pick swatches in `SpeakerColorPicker` and nowhere else.
+- Okabe-Ito's reddish purple `#CC79A7` is at hue **346.3°** — 1.3° from the new brand. The brand is
+  perceptually a darker twin of a colour the app already uses.
+
+The four were chosen to maximise the smallest Oklab distance between any pair involving one of
+them, measured under normal vision and simulated protanopia, deuteranopia and tritanopia (Machado
+et al. 2009, severity 1.0). Result **0.0285 → 0.0866**, a 3× improvement, which also retires a real
+defect: the old `#7B6BC4` and Okabe's `#0072B2` are 0.029 apart for a protanope, i.e. the same
+colour. The new four are `#1A4901` forest, `#602D93` purple, `#D4BB82` sand, `#984979` — the brand
+itself, so "the app's own colour" is choosable. Their order keeps the brand out of the 4-column
+grid cell directly under `#CC79A7`.
+
+What the search taught us, so nobody repeats it:
+
+- **Lightness, not hue, separates colours that appear together.** A set at equal L and C — the rule
+  that governs the six *brands*, which never appear together — scores 0.0365, barely above the old
+  four. The cross-project rule is the wrong rule inside one palette.
+- A ladder at the brand hue is impossible: above L≈0.8 magenta washes out against white.
+- A free optimiser reaches for dark olive (hue ~110), perceptually roomy and visually wrong for
+  this app; that band is excluded by hand. Hand-designed alternatives (teal, charcoal) measured
+  *worse* than the status quo — 0.013-0.024 — which is why this is recorded as measured, not felt.
+- The palette's floor, 0.020 between `#CC79A7` and `#999999` under deuteranopia, is Okabe-Ito's
+  own and out of scope.
+- **Noted, not fixed**: `contrastingInk()` puts a white check mark on `#999999` at **2.85:1**,
+  just under the 3:1 WCAG 1.4.11 asks of a graphical object. Lowering its 0.35 luminance threshold
+  to 0.30 would flip that swatch to a black check at 7.4:1 and change nothing else — but that is an
+  app behaviour change, not a branding one, so it is the owner's call.
+
+`python3 tools/speaker_palette.py --check` re-measures all of this and fails if either the Android
+or the browser list drifts from the other.
+
+### 38.4 Surfaces changed
+
+Android `colors.xml` (brand roles and `speaker_9..12`), `values/themes.xml`,
+`values-night/themes.xml`, `ic_launcher_background.xml`; the browser app's token block,
+`ui/colours.js`, `icons/icon.svg` and both `theme-color` metas; `site/site.css`; both rationale
+pages, recopied into the assets by `app/scripts/copy_rationale.sh`. The eight Paparazzi goldens
+that carry brand colour were re-recorded (`shareRing` did not move — it only draws Okabe-Ito).
+
+The Play listing's two brand images are regenerated by `tools/render_store_assets.py`: the 512 px
+icon is rendered from the adaptive-icon vectors themselves, so it cannot drift from the launcher,
+and the feature graphic is recoloured pixel-wise in OKLCH — old-brand hues moved to 345 keeping
+their lightness relationship, so the panel band and every anti-aliased edge survive while the white
+text and the three dots, nowhere near the old hue, are left alone.
+
+**Still to do, owner-gated**: the five store screenshots are device captures of the old palette and
+need a real run (they were already on STATUS.md's list); and `laberampel.de` serves the old colours
+until someone runs `site/deploy.sh`, which is live infrastructure and needs the owner's go-ahead.
