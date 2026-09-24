@@ -1598,3 +1598,29 @@ release is not part of an Impressum change. `impressum.html` plus its `.gz`/`.zs
 to `/srv/laberampel/www/` by rsync — the compressed copies matter, Caddy serves `precompressed`
 and would otherwise keep handing out the stale text. Next full `deploy.sh` run reproduces the
 same page from the repo.
+
+### 39.1 `DOWNLOAD_VERSION`: deploying pages between releases (2026-09-24)
+
+The hand-rsync §39 had to fall back on is now unnecessary. The cause was structural, not a
+one-off: since §38.5 the source tree deliberately runs *ahead* of the published release (0.1.2 in
+the tree, 0.1.1 on the download page), so `build.sh`'s check that the release APKs carry the
+source `versionName` fails for every pages-only deploy — an Impressum fix, a typo, a policy
+edit — and demands a release build that has no reason to exist.
+
+`DOWNLOAD_VERSION` names the version the *site describes*, which is the published one:
+
+    DRY_RUN=1 KEEP_DOWNLOAD=1 DOWNLOAD_VERSION=0.1.1 site/deploy.sh
+
+The APK check still bites — it now compares against the release being described instead of
+against whatever the tree has moved on to — so a wrong value is refused, with the error naming
+`DOWNLOAD_VERSION` as one of the two ways out. Omitted, nothing changes: a full release deploy
+behaves exactly as before. `deploy.sh` passes it through and mentions it next to `KEEP_DOWNLOAD`
+and `APK_BUILD_DATE`, the three switches that together describe "publish the pages, leave the
+release alone".
+
+Checked three ways before use: no override still refuses (0.1.2 vs the 0.1.1 APKs), a nonsense
+override refuses, and `DOWNLOAD_VERSION=0.1.1` builds a tree whose landing page names version
+0.1.1, the 0.1.1 file names and the published build date, and whose Impressum carries
+`kontakt@laberampel.de`. A dry run against the live server then reported **every difference as
+timestamp-only** — the repo reproduces the deployed bytes exactly, which is also the proof that
+§39's single-file upload matched what `deploy.sh` would have produced.

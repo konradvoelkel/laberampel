@@ -8,6 +8,8 @@
 #   VPS_HOST   admin@<server>   (key via ~/.ssh/config)
 #   VPS_WWW    /srv/laberampel/www
 #   DRY_RUN=1  show what rsync would do, upload nothing
+#   DOWNLOAD_VERSION=<v>  passed through to build.sh: describe the published release rather
+#              than the source tree's version. Needed for a pages-only deploy between releases.
 #   KEEP_DOWNLOAD=1  leave the server's /download/ exactly as it is (§38.5). Use whenever the
 #              local release build is not the one already published: build.sh would otherwise
 #              copy different bytes under the same laberampel-<version>-*.apk names and rewrite

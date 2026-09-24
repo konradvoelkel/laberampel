@@ -17,15 +17,28 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-$repo/site/dist}"
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 
-version=$(sed -nE 's/^\s*versionName\s*=\s*"([^"]+)".*/\1/p' "$repo/app/build.gradle.kts")
-[ -n "$version" ] || { echo "build.sh: versionName not found in app/build.gradle.kts" >&2; exit 1; }
+# The version this SITE describes -- which is the version that is *published*, not necessarily
+# the one the source tree is at. Between releases they differ: after v0.1.1 shipped, the tree
+# moved to 0.1.2 so a rebuild could never be confused with the published bytes (§38.5, §38.6),
+# and a pages-only deploy of e.g. an Impressum fix would otherwise be blocked by the APK check
+# below demanding a 0.1.2 release that has no reason to exist yet. DOWNLOAD_VERSION=0.1.1 says
+# "describe the published release"; pair it with deploy.sh KEEP_DOWNLOAD=1 so /download/ is
+# left alone on the server, and with APK_BUILD_DATE if the local APKs are not the published
+# ones. Omitted, everything behaves as before and a full release deploy is unchanged. (§39.1)
+source_version=$(sed -nE 's/^\s*versionName\s*=\s*"([^"]+)".*/\1/p' "$repo/app/build.gradle.kts")
+[ -n "$source_version" ] || { echo "build.sh: versionName not found in app/build.gradle.kts" >&2; exit 1; }
+version="${DOWNLOAD_VERSION:-$source_version}"
+[ "$version" = "$source_version" ] ||
+  echo "build.sh: describing published version $version (source tree is $source_version)"
 apkdir="$repo/app/build/outputs/apk/release"
 for f in app-arm64-v8a-release.apk app-universal-release.apk; do
   [ -f "$apkdir/$f" ] || { echo "build.sh: $apkdir/$f missing; run ./gradlew assembleRelease" >&2; exit 1; }
 done
-# Refuse stale APKs: the build's own metadata must carry the versionName from the source tree.
+# Refuse stale APKs: the build's own metadata must carry the version this site claims to serve.
+# With DOWNLOAD_VERSION that is the published one, so the check still bites -- it just compares
+# against the release being described rather than against whatever the tree has moved on to.
 grep -q "\"versionName\": \"$version\"" "$apkdir/output-metadata.json" ||
-  { echo "build.sh: $apkdir/output-metadata.json is not version $version; rebuild" >&2; exit 1; }
+  { echo "build.sh: $apkdir/output-metadata.json is not version $version; rebuild${DOWNLOAD_VERSION:+ or correct DOWNLOAD_VERSION}" >&2; exit 1; }
 [ -f "$repo/web/vendor/models/silero_vad.onnx" ] ||
   { echo "build.sh: web/vendor/ is empty; run web/scripts/fetch_vendored_deps.sh" >&2; exit 1; }
 for tool in pandoc rsync zstd sha256sum; do
