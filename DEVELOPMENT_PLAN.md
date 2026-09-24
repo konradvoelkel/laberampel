@@ -1490,3 +1490,39 @@ text and the three dots, nowhere near the old hue, are left alone.
 **Still to do, owner-gated**: the five store screenshots are device captures of the old palette and
 need a real run (they were already on STATUS.md's list); and `laberampel.de` serves the old colours
 until someone runs `site/deploy.sh`, which is live infrastructure and needs the owner's go-ahead.
+
+### 38.5 Deploying the brand without republishing the app (2026-09-24)
+
+The owner asked for the site; `site/build.sh` always rebuilds `/download/` from
+`app/build/outputs/apk/release/` and rewrites `SHA256SUMS`, and `deploy.sh` rsyncs with
+`--delete`, so a plain deploy would have republished **different bytes under the same
+`laberampel-0.1.0-*.apk` names**. The local release build (2026-09-21) is not the one that went
+live (2026-09-20): identical sizes to the byte, different hashes — R8 output is not reproducible
+across runs here. Both are pre-branding anyway, so no deploy could have put a magenta APK on the
+page without a version bump. The landing page tells people to check the APK against a published
+SHA-256, and §14.2's rule is that versionCode rises with every published build; silently changing
+what 0.1.0 means would break both. The owner chose **pages only**.
+
+Two switches make that explicit and repeatable:
+
+- `deploy.sh KEEP_DOWNLOAD=1` adds `--exclude=/download/***`. rsync's `--delete` does not remove
+  excluded paths, so the server's APKs and `SHA256SUMS` survive untouched.
+- `build.sh APK_BUILD_DATE=<date>` keeps the page's "built" line describing the *published* APKs
+  rather than the local rebuild. Sizes and file names were already identical, so nothing else on
+  the page needed pinning.
+
+Fixed while there: `deploy.sh` piped rsync into `grep` under `set -o pipefail`, so a non-matching
+grep returned 1 and the script reported failure after a **successful** upload — this rsync's
+`--info=stats1` prints none of the `Number of ...` lines it grepped for. It now keeps rsync's own
+exit status and itemises what moved.
+
+Deployed 2026-09-24: 39 files (the pages, `site.css`, the app's CSS/JS/icons/`sw.js` — whose
+`CACHE_VERSION` restamped itself to `laberampel-web-c96e2287a46f`, so the offline cache
+invalidates — both rationale pages, and the precompressed sidecars). Nothing deleted. Verified
+after: the brand live in `site.css`, `/app/css/app.css` (as `oklch(0.52 0.12 345)`) and the
+rationale; `/download/`'s two checksums, byte sizes and `Last-Modified` unchanged; `/`, `/privacy`,
+`/app/`, the worker, `/docs/rationale/` and `/impressum.html` all 200; `www.` still 301.
+
+**The APK on the download page is still the indigo build.** It catches up at the next version
+bump (0.1.1 / versionCode 3, tagged `v*`), which is the owner's release decision — as are the five
+store screenshots, still device captures of the old palette.

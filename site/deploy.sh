@@ -8,6 +8,13 @@
 #   VPS_HOST   admin@<server>   (key via ~/.ssh/config)
 #   VPS_WWW    /srv/laberampel/www
 #   DRY_RUN=1  show what rsync would do, upload nothing
+#   KEEP_DOWNLOAD=1  leave the server's /download/ exactly as it is (§38.5). Use whenever the
+#              local release build is not the one already published: build.sh would otherwise
+#              copy different bytes under the same laberampel-<version>-*.apk names and rewrite
+#              SHA256SUMS, which is the one thing the landing page asks people to verify against.
+#              Pair it with APK_BUILD_DATE=<the published build's date> so the page keeps saying
+#              when the *published* APKs were built. rsync's --delete does not remove excluded
+#              paths, so the server-side files survive untouched.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./site.env
@@ -18,5 +25,16 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 ./build.sh "$out"
 echo "deploy.sh: https://$SITE_DOMAIN <- $VPS_HOST:$VPS_WWW"
-rsync -a --delete --info=stats1 ${DRY_RUN:+--dry-run} "$out/" "$VPS_HOST:$VPS_WWW/" |
-  grep -E 'Number of (regular files transferred|deleted)|Total transferred'
+# The summary is filtered for readability, but `set -o pipefail` used to let a non-matching
+# grep fail the whole script while the upload had in fact succeeded (seen 2026-09-24: this
+# rsync's --info=stats1 does not print the "Number of ..." lines at all). Keep rsync's own
+# status, and itemise so the summary says which files moved rather than only how many bytes.
+set +o pipefail
+rsync -av --delete --itemize-changes ${DRY_RUN:+--dry-run} \
+  ${KEEP_DOWNLOAD:+--exclude=/download/***} "$out/" "$VPS_HOST:$VPS_WWW/" > "$out.log" 2>&1
+status=$?
+set -o pipefail
+grep -E '^[<>ch.*]' "$out.log" | grep -vE '^\.' | sed 's/^/  /' || true
+echo "deploy.sh: $(grep -cE '^[<>ch]' "$out.log" || true) file(s) changed, rsync exit $status"
+rm -f "$out.log"
+[ $status -eq 0 ] || exit $status

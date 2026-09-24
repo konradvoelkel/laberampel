@@ -92,7 +92,10 @@ cp -p "$apkdir/app-arm64-v8a-release.apk" "$out/download/$apk_arm64"
 cp -p "$apkdir/app-universal-release.apk" "$out/download/$apk_universal"
 (cd "$out/download" && sha256sum "$apk_arm64" "$apk_universal" > SHA256SUMS)
 mb() { echo $(( ($(stat -c %s "$1") + 524288) / 1048576 )); }
-built=$(date -u -r "$apkdir/app-arm64-v8a-release.apk" +%Y-%m-%d)
+# The page's "built" date describes the APKs that are *published*, which is not always the local
+# rebuild: a pages-only deploy (deploy.sh KEEP_DOWNLOAD=1, §38.5) leaves /download/ as it is, so
+# the date must stay the published one. Override it explicitly in that case.
+built=${APK_BUILD_DATE:-$(date -u -r "$apkdir/app-arm64-v8a-release.apk" +%Y-%m-%d)}
 for page in index.html de.html; do
   sed -i -e "s|__VERSION__|$version|g" -e "s|__DATE__|$built|g" \
     -e "s|__APK_ARM64__|$apk_arm64|g" -e "s|__APK_UNIVERSAL__|$apk_universal|g" \

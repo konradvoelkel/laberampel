@@ -116,9 +116,10 @@ both apps ship (§35.1).
   phone's mic, AGC and codec.
 - **Themed (monochrome) launcher icon** with the Android 13+ toggle actually on.
 - **The magenta brand on a real screen** (§38): verified in Chrome and in the re-recorded Paparazzi
-  goldens, never on the Pixel's OLED. The five store screenshots are still the old indigo (device
-  captures, they need a real run), and `laberampel.de` serves the old palette until someone runs
-  `site/deploy.sh` — live infrastructure, owner-gated.
+  goldens, never on the Pixel's OLED. `laberampel.de` carries it since 2026-09-24 (§38.5, pages
+  only). Still the old indigo: the **APK at `/download/`** — it is the published 0.1.0 and was
+  deliberately left byte-identical, so it catches up at the next version bump — and the five
+  **store screenshots**, which are device captures needing a real run.
 - **A friend/family session** beyond the owner's own; needs the repo public or collaborators added.
 - **Play Console**: not created. Owner-side steps in §14.2; policy URL `https://laberampel.de/privacy`.
 
