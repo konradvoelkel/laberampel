@@ -1559,3 +1559,33 @@ now refuses until versionCode passes 3. CI is unaffected — it builds debug onl
 APKs, so the old file names 404 and their checksums become unverifiable-because-absent rather than
 wrong. That is the intended shape — one published version, one set of checksums — and the reason
 §38.5 refused to overwrite 0.1.0 in place instead.
+
+## 39. kontakt@laberampel.de (2026-09-24, not finished)
+
+The Impressum carries `laberampel [at] konradvoelkel [punkt] com`. The owner wants
+`kontakt@laberampel.de`, done the way `bubatzblick.de` was on 2026-09-24: **Fastmail**, with the
+domain's Null-MX removed and MX/SPF/DKIM in its place, plus a catchall.
+
+Today the zone says the opposite of mail on purpose — `MX "."` (Null-MX, RFC 7505), `v=spf1 -all`,
+DMARC reject — so `kontakt@laberampel.de` cannot work until that is replaced. The zone file in the
+infrastructure repo (`~/files/work/server/dns/zones/laberampel.de.yml`) has been **prepared and not
+applied**: Fastmail MX at priority 10/20, one SPF `include:spf.messagingengine.com -all`, the three
+`fm{n}._domainkey` DKIM CNAMEs, DMARC staying at reject with `rua=mailto:kontakt@laberampel.de`.
+SPF is `-all`, not the `?all` Fastmail suggests, as on konradvoelkel.com and bubatzblick.de, and
+there is exactly one SPF record — two is an RFC 7208 permerror, the bug that had to be fixed on
+konradvoelkel.com.
+
+**Two things gate it, neither knowable from a repo:**
+
+1. `laberampel.de` has to exist under Fastmail → Settings → Domains, with `kontakt@` and the
+   catchall. Without it Fastmail refuses mail for the domain and the new MX records only move the
+   bounce. This is an account action on an external service — the owner's.
+2. Fastmail names the MX hosts **per domain**: `eu1`/`eu2` for bubatzblick.de, still `in1`/`in2`
+   for konradvoelkel.com. The prepared zone assumes `eu1`/`eu2` (what a domain added now should
+   get) and says so in its header; read the real pair off that page and correct it before `apply`.
+
+**Order matters.** `site/impressum.html` is deliberately *not* changed yet: an Impressum must name
+a reachable address (§ 5 DDG), so advertising `kontakt@` before mail resolves would be worse than
+the obfuscated address standing there now. The sequence is Fastmail → `inwx.py plan`/`apply` →
+confirm Fastmail's own MX/DKIM/SPF check and send a test mail → *then* flip the Impressum and
+deploy.

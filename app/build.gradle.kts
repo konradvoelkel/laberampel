@@ -40,9 +40,12 @@ android {
         // upload has happened. 3 since 2026-09-24: the brand went magenta (§38) and the download
         // page must not serve different bytes under a version number people have already
         // checksummed (§38.5). verifyVersionCodeBumped refuses a release build whose versionCode
-        // is not above the last v* tag's.
-        versionCode = 3
-        versionName = "0.1.1"
+        // is not above the last v* tag's -- so after tagging v0.1.1 a release build needs 4.
+        // 4 since 2026-09-24: nothing is published at 4 yet; it is the working version. The
+        // versionName moves with it, because 0.1.1 names a binary that is already on the
+        // download page and must keep meaning those bytes (§38.5).
+        versionCode = 4
+        versionName = "0.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
