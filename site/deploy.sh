@@ -32,7 +32,16 @@ echo "deploy.sh: https://$SITE_DOMAIN <- $VPS_HOST:$VPS_WWW"
 # rsync's --info=stats1 does not print the "Number of ..." lines at all). Keep rsync's own
 # status, and itemise so the summary says which files moved rather than only how many bytes.
 set +o pipefail
-rsync -av --delete --itemize-changes ${DRY_RUN:+--dry-run} \
+# --chmod: die Rechte des Servers gehoeren dem Server. Ohne das traegt `rsync -a` die des
+# lokalen Bauverzeichnisses hinueber (umask 002 -> 0775), und /srv/laberampel/www schwankt
+# zwischen jedem Deploy (0775) und jedem `make site` im Infra-Repo (0755).
+# Gesehen am 2026-09-25 im Probelauf dort. Verzeichnisse 755, Dateien 644 -- Caddy liest nur.
+# Ohne --no-perms, das hier erst dazustand: --chmod greift nur bei tatsaechlich uebertragenen
+# Dateien, und --no-perms verbietet rsync zusaetzlich, die Rechte uebersprungener Dateien
+# anzufassen -- ein Deploy ohne Inhaltsaenderung hat also gar nichts geradegezogen (gemessen
+# am 2026-09-25: danach immer noch 133 Dateien 664, 14 Verzeichnisse 775). Mit -p aus -a
+# vergleicht rsync die Rechte auch unveraenderter Dateien, --chmod bestimmt den Sollwert.
+rsync -av --chmod=D755,F644 --delete --itemize-changes ${DRY_RUN:+--dry-run} \
   ${KEEP_DOWNLOAD:+--exclude=/download/***} "$out/" "$VPS_HOST:$VPS_WWW/" > "$out.log" 2>&1
 status=$?
 set -o pipefail

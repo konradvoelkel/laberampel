@@ -1622,8 +1622,36 @@ Checked three ways before use: no override still refuses (0.1.2 vs the 0.1.1 APK
 override refuses, and `DOWNLOAD_VERSION=0.1.1` builds a tree whose landing page names version
 0.1.1, the 0.1.1 file names and the published build date, and whose Impressum carries
 `kontakt@laberampel.de`. A dry run against the live server then reported **every difference as
-timestamp-only** — the repo reproduces the deployed bytes exactly, which is also the proof that
-§39's single-file upload matched what `deploy.sh` would have produced.
+timestamp-only**. Note what that does and does not prove: `<f..t` says the *size* matches and the
+mtime does not, so a same-length edit — a twelve-character hash, say — itemises exactly like an
+untouched file. The bytes were checked separately, by diffing the built pages against what the
+server serves; do that rather than reading reproducibility out of the itemisation.
+
+### 39.2 The docroot's permissions, and an rsync flag that did nothing (2026-09-25)
+
+`rsync -a` carries the *local* build directory's permissions to the server, and `site/build.sh`
+builds under the owner's umask 002, so every deploy left `/srv/laberampel/www` at 0775/0664 while
+`make site` in the infrastructure repo puts it back to 0755/0644. The docroot flipped between the
+two depending on who touched it last. Caddy only ever reads these files, so 755/644 is the answer,
+and `--chmod=D755,F644` is how rsync is told to write that instead of what the umask produced.
+
+The first attempt paired `--chmod` with `--no-perms` — the server's rights are the server's — and
+**that combination normalises nothing**. `--chmod` applies only to files rsync actually transfers,
+and `--no-perms` additionally forbids permission-only updates on the ones it skips; a deploy with
+no content change therefore touches no mode at all. Measured after such a deploy: still 133 files
+at 0664 and 14 directories at 0775, the only 0644 files being the nine `onnxruntime-web` vendor
+blobs, which arrive that way from `fetch_vendored_deps.sh`. Dropping `--no-perms` leaves `-p` (from
+`-a`) comparing modes on unchanged files too, with `--chmod` supplying the target: the next deploy
+itemised 121 `.f...p`, 12 `<f..tp` and 14 directory updates and left 142 files at 0644 and 15
+directories at 0755, no outliers. `/download/` keeps 0775/0664 because `KEEP_DOWNLOAD=1` excludes
+it; fixing that would mean a deploy that republishes the APKs, which is what the flag prevents.
+
+Two things this cost an extra round trip to notice, worth remembering. `deploy.sh`'s summary
+filters itemisation lines beginning with `.`, which is precisely the shape of a permission-only
+update, so all 133 of them were invisible in the script's own output and the run still reported
+"12 file(s) changed" — the evidence came from a separate dry run and `stat` over ssh. And an
+`rsync -n` that prints nothing interesting is not evidence that a flag worked; it is evidence that
+rsync found nothing to do, which is a different sentence.
 
 ### 38.7 `contrastingInk()`: the threshold is a derivation, not a preference (2026-09-24)
 
