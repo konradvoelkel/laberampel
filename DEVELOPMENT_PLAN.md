@@ -174,8 +174,10 @@ The UI is stock Material 3 components (toolbar, extended FAB, cards with linear 
 indicators, alert dialogs), on a brand theme since §32. `strings.xml` is English; `values-de` is
 German (§32); `app_name` is never translated. The launcher icon is a white speech bubble with
 three stacked dots in `speaker_1..3` colours, adaptive with a monochrome variant whose dots are
-`evenOdd` holes; the tail is a V-notch in the outline (§21). `HOW-TO-ANDROID-ONNX.md` (owner-
-provided) is general Android/ONNX guidance.
+`evenOdd` holes; the tail is a V-notch in the outline (§21). The owner-provided
+`HOW-TO-ANDROID-ONNX.md` (general Android/ONNX guidance distilled from AutoKorrektur) was removed
+2026-09-25: the cross-project playbook `~/files/work/PLAYBOOK.md` took its place, and
+`git show 035d0d0:HOW-TO-ANDROID-ONNX.md` has the original.
 
 ## 11. Speaker naming and cross-session re-identification (2026-09-04)
 

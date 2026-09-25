@@ -9,6 +9,12 @@ whether a "done" item carries a verification caveat before treating it as closed
 consolidated 2026-09-20: past narrative was cut, decisions and warnings kept; `git log` has the
 colour.
 
+The lessons shared with AutoKorrektur, bubatzblick and hAInrich live in `~/files/work/PLAYBOOK.md`,
+outside this repo. It replaced `HOW-TO-ANDROID-ONNX.md`, removed 2026-09-25 because its pins no
+longer matched this build (`git show 035d0d0:HOW-TO-ANDROID-ONNX.md` has the original).
+Read its §4 column for Laberampel before an audit, check §7 for what is stale here, and write a
+lesson learned here that is not Laberampel-specific there the same day.
+
 ## Where things stand (2026-09-20, evening)
 
 Two apps share one pipeline: the Android app and the browser app in `web/` (feature parity
