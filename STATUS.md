@@ -152,15 +152,24 @@ both apps ship (§35.1).
    large groups once a runtime signal exists (§30.9).
 5. **Then**: create the Play closed-testing track (policy URL `https://laberampel.de/privacy`), upload the AAB, invite
    twelve testers for fourteen days (§14.2).
-6. Deferred by the owner: cutesy default speaker names. Not designed.
-7. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
+6. **Not started, owner noticed 2026-09-27**: nothing in the app names `laberampel.de` -- not a
+   string in either locale, not the manifest, not the shipped rationale or licences assets. So
+   someone holding the app has no way to find the site, the browser app, the privacy page or the
+   rationale in its web form, and nobody they show it to can be pointed anywhere. An outbound link
+   costs no permission: `ACTION_VIEW` hands the URL to a browser, and the app keeps having no
+   `INTERNET` permission of its own, which is the claim the site itself makes. Natural places: the
+   settings block next to the licences button, and the "For the room" screen, where the people
+   being measured are exactly the ones with a reason to read the rationale. Decide the wording in
+   both locales before building it.
+7. Deferred by the owner: cutesy default speaker names. Not designed.
+8. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
    session history (decision 3's scope); the Prototype Fund application (round 03, 1 Oct-30 Nov
    2026, needs a public repo); the licence choice (§34.10 recommends AGPL-3.0 plus a word mark); a
    neutral name for the educator edition; wait time in the adults-vs-children mode; a placement
    check; a first-run card for "For the room" and reaching it from the notification; a debug-info
    screen; F-Droid. Hosting the
    browser app: live at `laberampel.de/app/` (§37).
-8. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
+9. **Evaluation §33 (2026-09-20)**: security additions (dependency verification, MediaStore in the
    audit, Play's foreground-service video), the family product (group presets, session-only
    enrolment, turns not seconds, table layout, the local-history decision), the educator edition
    re-scoped around adult/child share and wait time, funding (Prototype Fund round 03, applications
