@@ -1,6 +1,6 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-25 (§40: a refused microphone is explained). What exists in the code right now, what is verified, and what is not.
+_Last reviewed: 2026-09-27 (§41: the enrolment tiles survive a rotation, the settings dialog scrolls). What exists in the code right now, what is verified, and what is not.
 `DEVELOPMENT_PLAN.md` has the decisions, measurements and dated writeups (§ references below);
 `CLAUDE.md` is the orientation pointer._
 
@@ -58,7 +58,10 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   microphone is explained instead of swallowed -- what the app measures, that nothing is recorded,
   and either "Ask again" or a route into Settings once Android has stopped prompting; a refused
   notification permission is one line, since the session runs either way (§40). Keep-screen-on
-  with dimming after three minutes. Landscape layout. Brand theme, light and dark — magenta since
+  with dimming after three minutes. Landscape layout: since §41 a rotation keeps each typed name on
+  its own enrolment tile (and the caret on the tile it was in), and the settings dialog scrolls, so
+  its lower half -- the dimming, loudness and chime toggles and the licences button -- is reachable
+  in a window that cannot show it whole. Brand theme, light and dark — magenta since
   2026-09-24 (§38), every tone derived in OKLCH from the owner's cross-project system by
   `tools/brand_palette.py`, 18 contrast pairs checked; the picker's check-mark ink switches at the
   luminance where black and white tie, so every swatch clears WCAG 1.4.11 with 5.19:1 or better
@@ -80,8 +83,9 @@ as part of every build. CI builds debug and runs unit tests on push to `main`; i
 and reproduced green with an empty Gradle cache locally; the same day the owner dropped the debug-APK
 artifact upload, which had started failing the job on the account's 500 MB storage quota.
 
-Tests: **97 unit** (JVM, including Paparazzi goldens), **27 instrumented**, **63 research-harness**,
-**80 browser (node)**, all passing as of 2026-09-20.
+Tests: **99 unit** (JVM, including Paparazzi goldens), **30 instrumented**, **63 research-harness**,
+**80 browser (node)**, all passing; the two Android suites were last run on 2026-09-27 (§41), the
+harness and browser ones on 2026-09-20.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
 1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD

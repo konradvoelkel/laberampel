@@ -1693,7 +1693,11 @@ class MainActivity : AppCompatActivity() {
         // programmatically rather than duplicating dialog_settings.xml into a debug-only layout
         // variant, since it's the one row that differs.
         if (BuildConfig.DEBUG) {
-            (dialogView as LinearLayout).addView(
+            // Into the scroll view's content column, not the dialog's root: since §41.2 the root
+            // is the NestedScrollView that makes the dialog reachable in landscape, and a
+            // ScrollView takes exactly one child.
+            val settingsContent = dialogView.findViewById<LinearLayout>(R.id.settingsContent)
+            settingsContent.addView(
                 MaterialCheckBox(this).apply {
                     text = getString(R.string.settings_profiling_toggle)
                     isChecked = settings.profilingEnabled
@@ -1704,13 +1708,13 @@ class MainActivity : AppCompatActivity() {
             // the whole experiment, so it must be switchable between sessions without a rebuild.
             // Debug-only on purpose -- "audio source" is exactly the internal vocabulary the §29.4
             // W3 copy pass took out of the product UI.
-            dialogView.addView(
+            settingsContent.addView(
                 TextView(this).apply {
                     text = getString(R.string.settings_audio_source_label)
                     setPadding(0, dp(16), 0, 0)
                 },
             )
-            dialogView.addView(
+            settingsContent.addView(
                 RadioGroup(this).apply {
                     orientation = RadioGroup.VERTICAL
                     AppSettings.SELECTABLE_AUDIO_SOURCES.forEachIndexed { index, source ->

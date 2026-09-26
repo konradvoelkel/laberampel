@@ -1734,3 +1734,95 @@ The TODO was tagged "Phase 5 accessibility pass", a phase numbering this plan no
 is no Phase 5 to defer it to, which is part of why it sat there. The repo now has no `TODO`,
 `FIXME` or `XXX` markers in any source file.
 
+
+## 41. Two setup-screen bugs the owner found by turning the phone (2026-09-27)
+
+Reported from real use, and both invisible to every test the repo had: names typed into the
+enrolment tiles came back wrong after a rotation, and the settings dialog could not be scrolled, so
+its lower half was unreachable. Neither is about the pipeline; both are about what the platform does
+with a view tree that was built in code.
+
+### 41.1 One view id for every tile, so every tile got one tile's name
+
+`EnrolmentTilesView` builds one row per expected speaker, and every row's name field is the same
+code, so every one of them carried `R.id.enrolmentTileName`. The view-state map a configuration
+change saves into is a `SparseArray` keyed by view id: the rows are saved in order, each writing at
+that one key, so only the last tile's `TextView.SavedState` survived -- and on the way back every
+tile was restored from it. `EditText.getFreezesText()` is true, so that state carries the text.
+
+Reproduced on the headless emulator (Pixel_9_Pro_XL, debug build) by typing Anna / Bert / Cleo into
+the three tiles and setting `user_rotation`: all three read **Cleo** afterwards, and stayed Cleo
+back in portrait. Worse than a display glitch, because each restore fires the field's
+`doAfterTextChanged`, which writes into `EnrolmentSession` -- so the corrupted names were the ones
+that would have gone on to the session's slots, under someone else's voice and colour. A tile named
+between two empty ones lost its name entirely: the last (empty) tile won, and the watcher then
+removed the entry.
+
+The fix is that the tiles' state is `EnrolmentSession`'s alone: `dispatchFreezeSelfOnly` /
+`dispatchThawSelfOnly` stop the platform saving and restoring the children at all. That is the
+answer rather than a workaround for two reasons. `EnrolmentSession` is a process-scoped object in
+RAM, so it survives a configuration change on its own and `setTileCount` rebuilds every row from it
+-- there was nothing for the platform to restore that was not already there. And it keeps the tiles'
+promise: the hint says the enrolment is gone when the app closes (§34.4), which stays literally true
+if the names never enter a platform Bundle that outlives the process. Giving each tile a unique id
+would have fixed the symptom while quietly making the names a persisted thing.
+
+The same shared id misplaced the caret, which is the second half of the bug and the one that could
+mush names *after* the rotation: the window restores focus by `findViewById` of the focused view's
+id, which finds the first tile whatever tile the user was in, so the keyboard came back on Speaker 1
+and the next letters landed on the wrong person. Found while checking the fix by hand -- a stray
+gesture over the keyboard appended to the wrong tile. `EnrolmentTilesView` now saves the focused
+tile and its caret in its own state and claims focus back in a posted message, since the window's
+focus pass runs after the view state is restored.
+
+Tests, both of which fail on the old code:
+
+- `EnrolmentTilesStateTest` (JVM, Paparazzi's layoutlib context, so it runs on every `./gradlew
+  test` and in CI) drives `saveHierarchyState`/`restoreHierarchyState` directly, which is the
+  mechanism a rotation runs: three names, and the named-tile-between-empty-ones case. Before the
+  fix: `expected:<[Anna, Bert, Cleo]> but was:<[Cleo, Cleo, Cleo]>`.
+- `MainActivityUiTest.enrolmentNamesStayOnTheirOwnTileAcrossARotation` and
+  `theCaretStaysOnTheTileItWasInAcrossARotation` (instrumented) rotate the real Activity both ways
+  -- landscape is a second layout file, so each direction rebuilds a different hierarchy -- and
+  assert the fields, `EnrolmentSession`, and which tile has focus. Before the fix the caret test
+  read `expected:<2> but was:<0>`.
+
+No other view in the app is exposed to this: the enrolment name field is the only `EditText` built
+in code, and the speaker-row and legend TextViews that share ids per row hold no saved state (they
+are neither editable nor selectable) and are re-rendered from the correctly restored `speakerNames`.
+The browser app has no equivalent: its tiles are DOM inputs that no configuration change rebuilds.
+
+### 41.2 `setView` does not scroll, so half the settings dialog was out of reach
+
+The settings dialog is a `LinearLayout` handed to `MaterialAlertDialogBuilder.setView`, and an
+AlertDialog does not scroll a custom view for you -- only its own message panel scrolls. The dialog
+is taller than the window it gets: on the emulator profile (1344x2992, 480 dpi) it ended at "Wipe
+remembered speakers" in **portrait**, with the dimming toggle, the loudness toggle, the chime
+toggle, the licences button and the debug-only microphone-path selector inflated but with no way to
+reach them. Landscape is strictly worse. The owner hit it as "often something would not be readable
+there".
+
+Now a `NestedScrollView` around the content column, the same pattern
+`dialog_remember_speaker_consent.xml` already used. Two things it had to not break, both checked on
+the emulator: the rotary threshold knob still drags (40 % -> 86 % by a drag across the dial, because
+`RotaryKnobView` already asks its parents not to intercept the gesture), and the debug-build rows
+are appended to `R.id.settingsContent` rather than the dialog root, since a `ScrollView` takes one
+child and the old code cast the root to `LinearLayout`. The Paparazzi goldens are unchanged: the
+snapshots render the layout at its natural height, which the wrapper does not alter.
+
+`MainActivityUiTest.theSettingsDialogScrollsToItsLastControlInLandscape` rotates, opens the dialog
+and reaches the licences button with Espresso's `scrollTo()`, which only acts on a view inside a
+scrolling container -- so it fails outright if the dialog goes back to being a plain column.
+
+The browser app needs no counterpart: its dialogs are native `<dialog>` elements, which the user
+agent gives `overflow-y: auto` and a viewport-bounded `max-height` (verified on the settings dialog:
+`max-height: calc(100% - 40px)`, `scrollHeight` 1490, and it scrolls).
+
+### 41.3 The lesson
+
+Repeated rows built in code and given the same view id lose their per-row state, and their focus, at
+every configuration change -- silently, because nothing crashes and the count is right. Either the
+container owns its children's state (`dispatchFreezeSelfOnly`, when the real state lives elsewhere)
+or the rows get distinct ids; there is no third option where the platform guesses. The same class of
+omission sat in the settings dialog: a custom dialog view is not scrolled for you. Both are now in
+`~/files/work/PLAYBOOK.md` for the sibling projects.

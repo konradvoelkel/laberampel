@@ -1,178 +1,192 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?><!--
+    Scrollable, because this dialog is taller than a landscape window and than a portrait one at
+    large display fonts: an AlertDialog's custom view is not scrolled for it, so everything from the
+    dimming toggle down used to be simply unreachable (DEVELOPMENT_PLAN.md §41.2). The same pattern
+    as dialog_remember_speaker_consent.xml. The rotary knob inside keeps its drag, because
+    RotaryKnobView asks its parents not to intercept the gesture.
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/settingsScroll"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingHorizontal="24dp"
-    android:paddingTop="16dp"
-    android:paddingBottom="8dp">
+    android:layout_height="wrap_content">
 
-    <TextView
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:id="@+id/settingsContent"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/settings_vad_sensitivity_label"
-        android:textAppearance="?attr/textAppearanceTitleSmall" />
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="8dp">
 
-    <RadioGroup
-        android:id="@+id/rgVadMode"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp">
-
-        <RadioButton
-            android:id="@+id/rbVadNormal"
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/settings_vad_normal" />
+            android:text="@string/settings_vad_sensitivity_label"
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
 
-        <RadioButton
-            android:id="@+id/rbVadAggressive"
+        <RadioGroup
+            android:id="@+id/rgVadMode"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/settings_vad_aggressive" />
+            android:layout_marginTop="4dp">
 
-        <RadioButton
-            android:id="@+id/rbVadVeryAggressive"
+            <RadioButton
+                android:id="@+id/rbVadNormal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/settings_vad_normal" />
+
+            <RadioButton
+                android:id="@+id/rbVadAggressive"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/settings_vad_aggressive" />
+
+            <RadioButton
+                android:id="@+id/rbVadVeryAggressive"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/settings_vad_very_aggressive" />
+
+        </RadioGroup>
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_applies_next_session"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/settings_threshold_label"
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+        <!-- What the knob is for, in the words someone would use to notice the problem (§29.4 W3's
+             copy pass). The control itself stays visible (the owner declined hiding it under
+             "Advanced"), so the explanation carries the meaning that "threshold" used to. -->
+        <TextView
+            android:id="@+id/tvThresholdExplainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/settings_threshold_hint"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <!-- The group presets (§34.3) again, next to the knob they drive, so a preset can be changed
+             live mid-session the way the knob can; the setup screen carries the same chips. -->
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/settingsPresetChips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:chipSpacingHorizontal="8dp"
+            app:singleLine="true"
+            app:singleSelection="true" />
+
+        <com.example.laberampel.RotaryKnobView
+            android:id="@+id/knobThreshold"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="4dp" />
+
+        <TextView
+            android:id="@+id/tvThresholdHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            tools:text="@string/settings_applies_next_session" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/settings_remembered_speakers_label"
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+        <TextView
+            android:id="@+id/tvRememberedSpeakersCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            tools:text="0 of 8 used" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnWipeRememberedSpeakers"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="-12dp"
             android:minHeight="48dp"
-            android:text="@string/settings_vad_very_aggressive" />
+            android:text="@string/settings_wipe_remembered_speakers" />
 
-    </RadioGroup>
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/cbDimWhileRunning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="48dp"
+            android:text="@string/settings_dim_toggle" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/settings_applies_next_session"
-        android:textAppearance="?attr/textAppearanceBodySmall"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+        <TextView
+            android:id="@+id/tvDimHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_dim_hint"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:text="@string/settings_threshold_label"
-        android:textAppearance="?attr/textAppearanceTitleSmall" />
+        <!-- Loudness marker (§34.5): per mode, default off for Voices and on for the school modes. -->
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/cbShowLoudness"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/settings_show_loudness_toggle" />
 
-    <!-- What the knob is for, in the words someone would use to notice the problem (§29.4 W3's
-         copy pass). The control itself stays visible (the owner declined hiding it under
-         "Advanced"), so the explanation carries the meaning that "threshold" used to. -->
-    <TextView
-        android:id="@+id/tvThresholdExplainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="@string/settings_threshold_hint"
-        android:textAppearance="?attr/textAppearanceBodySmall"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+        <TextView
+            android:id="@+id/tvShowLoudnessHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_show_loudness_hint"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <!-- The group presets (§34.3) again, next to the knob they drive, so a preset can be changed
-         live mid-session the way the knob can; the setup screen carries the same chips. -->
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/settingsPresetChips"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        app:chipSpacingHorizontal="8dp"
-        app:singleLine="true"
-        app:singleSelection="true" />
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/cbChimeAboveLine"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/settings_chime_toggle" />
 
-    <com.example.laberampel.RotaryKnobView
-        android:id="@+id/knobThreshold"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="4dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOpenSourceLicenses"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginStart="-12dp"
+            android:minHeight="48dp"
+            android:text="@string/open_source_licenses" />
 
-    <TextView
-        android:id="@+id/tvThresholdHint"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textAppearance="?attr/textAppearanceBodySmall"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        tools:text="@string/settings_applies_next_session" />
+    </LinearLayout>
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="@string/settings_remembered_speakers_label"
-        android:textAppearance="?attr/textAppearanceTitleSmall" />
-
-    <TextView
-        android:id="@+id/tvRememberedSpeakersCount"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        tools:text="0 of 8 used" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnWipeRememberedSpeakers"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginStart="-12dp"
-        android:minHeight="48dp"
-        android:text="@string/settings_wipe_remembered_speakers" />
-
-    <com.google.android.material.checkbox.MaterialCheckBox
-        android:id="@+id/cbDimWhileRunning"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:minHeight="48dp"
-        android:text="@string/settings_dim_toggle" />
-
-    <TextView
-        android:id="@+id/tvDimHint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/settings_dim_hint"
-        android:textAppearance="?attr/textAppearanceBodySmall"
-        android:textColor="?attr/colorOnSurfaceVariant" />
-
-    <!-- Loudness marker (§34.5): per mode, default off for Voices and on for the school modes. -->
-    <com.google.android.material.checkbox.MaterialCheckBox
-        android:id="@+id/cbShowLoudness"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:minHeight="48dp"
-        android:text="@string/settings_show_loudness_toggle" />
-
-    <TextView
-        android:id="@+id/tvShowLoudnessHint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/settings_show_loudness_hint"
-        android:textAppearance="?attr/textAppearanceBodySmall"
-        android:textColor="?attr/colorOnSurfaceVariant" />
-
-    <com.google.android.material.checkbox.MaterialCheckBox
-        android:id="@+id/cbChimeAboveLine"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:minHeight="48dp"
-        android:text="@string/settings_chime_toggle" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnOpenSourceLicenses"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginStart="-12dp"
-        android:minHeight="48dp"
-        android:text="@string/open_source_licenses" />
-
-</LinearLayout>
+</androidx.core.widget.NestedScrollView>

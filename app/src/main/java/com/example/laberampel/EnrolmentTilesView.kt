@@ -3,13 +3,17 @@ package com.example.laberampel
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.Parcelable
 import android.text.InputType
 import android.util.AttributeSet
+import android.util.SparseArray
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatEditText
+import androidx.core.os.BundleCompat
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -53,6 +57,61 @@ class EnrolmentTilesView @JvmOverloads constructor(
         refreshAll()
     }
 
+    /**
+     * The tiles' state is [EnrolmentSession]'s, not the platform's (DEVELOPMENT_PLAN.md §41.1).
+     *
+     * Every row is built by the same code, so all of them carry the same
+     * [R.id.enrolmentTileName] -- and the view-state map a configuration change saves into is
+     * keyed by view id, so letting the platform save the children keeps one tile's text and hands
+     * that single copy back to every tile, whose watcher then writes it into [EnrolmentSession]:
+     * three names became three copies of the last one on every rotation. Freezing and thawing
+     * self only is the right answer rather than a workaround, because [EnrolmentSession] survives
+     * a configuration change on its own (RAM, process-scoped, §34.4) and [setTileCount] rebuilds
+     * every row from it -- there is nothing for the platform to restore that is not already there.
+     */
+    override fun dispatchSaveInstanceState(container: SparseArray<Parcelable>) {
+        dispatchFreezeSelfOnly(container)
+    }
+
+    override fun dispatchRestoreInstanceState(container: SparseArray<Parcelable>) {
+        dispatchThawSelfOnly(container)
+    }
+
+    /**
+     * Saves which tile the caret was in, because the shared id misplaces that too: the window
+     * restores focus with a plain `findViewById` of the focused view's id, which finds the *first*
+     * tile whatever tile the user was typing in, so after a rotation the keyboard would come back
+     * pointing at Speaker 1 and the next letters would land on the wrong person (§41.1).
+     */
+    override fun onSaveInstanceState(): Parcelable {
+        val focusedTile = (0 until childCount).firstOrNull { nameField(it)?.hasFocus() == true }
+        return Bundle().apply {
+            putParcelable(STATE_SUPER, super.onSaveInstanceState())
+            putInt(STATE_FOCUSED_TILE, focusedTile ?: NO_TILE)
+            putInt(STATE_CARET, focusedTile?.let { nameField(it)?.selectionEnd } ?: NO_TILE)
+        }
+    }
+
+    override fun onRestoreInstanceState(state: Parcelable?) {
+        val bundle = state as? Bundle
+        if (bundle == null) {
+            super.onRestoreInstanceState(state)
+            return
+        }
+        super.onRestoreInstanceState(BundleCompat.getParcelable(bundle, STATE_SUPER, Parcelable::class.java))
+        val tile = bundle.getInt(STATE_FOCUSED_TILE, NO_TILE)
+        if (tile == NO_TILE) return
+        val caret = bundle.getInt(STATE_CARET, NO_TILE)
+        // The window's own focus pass runs *after* this one and would take the focus to the first
+        // tile, so claim it back once that pass is over rather than fighting it inside it.
+        post {
+            nameField(tile)?.apply {
+                requestFocus()
+                if (caret >= 0) setSelection(minOf(caret, text?.length ?: 0))
+            }
+        }
+    }
+
     fun setTilesEnabled(enabled: Boolean) {
         tilesEnabled = enabled
         refreshAll()
@@ -85,6 +144,8 @@ class EnrolmentTilesView @JvmOverloads constructor(
 
     private fun statusView(tile: Int): TextView? = getChildAt(tile)?.findViewById(R.id.enrolmentTileStatus)
 
+    private fun nameField(tile: Int): AppCompatEditText? = getChildAt(tile)?.findViewById(R.id.enrolmentTileName)
+
     private fun displayName(tile: Int): String =
         EnrolmentSession.names[tile]?.trim()?.ifEmpty { null }
             ?: context.getString(R.string.speaker_row_format, tile + 1)
@@ -109,7 +170,7 @@ class EnrolmentTilesView @JvmOverloads constructor(
         clear.visibility = if (hasSomething) View.VISIBLE else View.INVISIBLE
         clear.isEnabled = tilesEnabled && recordingTile == null
         clear.contentDescription = context.getString(R.string.enrolment_clear_description, name)
-        row.findViewById<AppCompatEditText>(R.id.enrolmentTileName).isEnabled = tilesEnabled
+        nameField(tile)?.isEnabled = tilesEnabled
         if (!recording) {
             val status = statusView(tile)
             if (status != null && status.text == context.getString(R.string.enrolment_recording)) status.visibility = View.GONE
@@ -184,5 +245,12 @@ class EnrolmentTilesView @JvmOverloads constructor(
         row.addView(line)
         row.addView(status)
         return row
+    }
+
+    private companion object {
+        const val STATE_SUPER = "super"
+        const val STATE_FOCUSED_TILE = "focusedTile"
+        const val STATE_CARET = "caret"
+        const val NO_TILE = -1
     }
 }
