@@ -1,6 +1,6 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-27 (§41: the enrolment tiles survive a rotation, the settings dialog scrolls). What exists in the code right now, what is verified, and what is not.
+_Last reviewed: 2026-09-27 (§41 fixed two setup-screen bugs; §42 published them as 0.1.2). What exists in the code right now, what is verified, and what is not.
 `DEVELOPMENT_PLAN.md` has the decisions, measurements and dated writeups (§ references below);
 `CLAUDE.md` is the orientation pointer._
 
@@ -13,8 +13,8 @@ enrolment ("say your name"), a table ring view, loudness, a level-only Lärmampe
 adults-vs-children mode (§34, §35). Verified on the emulator, in Chrome, and (Android, earlier
 work) on the owner's Pixel 10 Pro; signed release build; measured accuracy across four public
 corpora. Not yet in anyone else's hands: repo private, no Play track; **`laberampel.de` is live** since 2026-09-20 (§37): landing page,
-`/privacy`, the browser app at `/app/`, the 0.1.0 APKs at `/download/` (arm64 sideload verified on the
-owner's Pixel). Everything
+`/privacy`, the browser app at `/app/`, the 0.1.2 APKs at `/download/` (§42, verified on the emulator;
+the arm64 sideload these docs record on the owner's Pixel is 0.1.0). Everything
 built on 2026-09-20 has never heard a real microphone.
 
 Accuracy, in the product's own metric (identity-matched per-speaker share error, after the 2 s
@@ -75,7 +75,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
 Build: AGP 9.3.0 / Kotlin 2.4.10 / Gradle 9.7.1, compileSdk 37, targetSdk 36, minSdk 29, JVM 21;
-`applicationId de.konradvoelkel.laberampel`, `versionCode 3`, `versionName 0.1.1`; R8 on release
+`applicationId de.konradvoelkel.laberampel`, published at `versionCode 4` / `0.1.2` (§42), tree at 5 / 0.1.3; R8 on release
 (verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build. CI builds debug and runs unit tests on push to `main`; it was red from the
@@ -112,6 +112,9 @@ both apps ship (§35.1).
 - **Battery/thermal over a real 45-minute session** (§14.1): the logger exists and is verified to
   write; no field run has been logged or analysed. The app has never been instrumented for its
   full intended duration on a physical device.
+- **The published 0.1.2 on a physical device** (§42): the release build was driven by hand on the
+  emulator only -- names across a rotation under R8, the scrolling settings dialog, the licences and
+  For-the-room screens, no crash. The last sideload these docs record on the Pixel is 0.1.0 (§37).
 - **A second physical device** (2023 mid-range class): everything on-device so far is one Pixel.
 - **Real-voice interaction checks** that the emulator cannot do: the remembered-speaker round trip
   across two sessions (§11.2), slot eviction in a real noisy room (§25), the blended-row hint on a
@@ -125,9 +128,9 @@ both apps ship (§35.1).
   phone's mic, AGC and codec.
 - **Themed (monochrome) launcher icon** with the Android 13+ toggle actually on.
 - **The magenta brand on a real screen** (§38): verified in Chrome, in the re-recorded Paparazzi
-  goldens and on the emulator (the 0.1.1 release build), never on the Pixel's OLED.
-  `laberampel.de` carries it since 2026-09-24, and `/download/` serves the signed **0.1.1**
-  (tagged `v0.1.1`; note `assembleRelease` now refuses until versionCode passes 3). The store screenshots were retaken at 0.1.1 (§38.6)
+  goldens and on the emulator (the 0.1.1 and now the 0.1.2 release build), never on the Pixel's OLED.
+  `laberampel.de` carries it since 2026-09-24, and `/download/` serves the signed **0.1.2** since
+  2026-09-27 (tagged `v0.1.2`; note `assembleRelease` now refuses until versionCode passes 4). The store screenshots were retaken at 0.1.1 (§38.6)
   — `02_main_listening_light` still shows a session with no bars, because the emulator has no
   microphone; a real-conversation screenshot needs the Pixel.
 - **A friend/family session** beyond the owner's own; needs the repo public or collaborators added.

@@ -1826,3 +1826,37 @@ container owns its children's state (`dispatchFreezeSelfOnly`, when the real sta
 or the rows get distinct ids; there is no third option where the platform guesses. The same class of
 omission sat in the settings dialog: a custom dialog view is not scrolled for you. Both are now in
 `~/files/work/PLAYBOOK.md` for the sibling projects.
+
+## 42. 0.1.2 published (2026-09-27)
+
+The §41 fixes shipped, because a bug the owner hits by turning the phone is not fixed until the
+download page serves the fix.
+
+**versionCode 4, versionName 0.1.2**, signed with the owner's keystore: `apksigner` reports
+`442aefdb…654a` on both published slices, the same certificate as 0.1.1 and 0.1.0, so the
+fingerprint the landing page asks people to check (`44:2a:ef:db:…:65:4a`) is still correct. No Play
+upload; a versionCode is spent by publishing, not by Play (§38.6).
+
+**The R8-minified release build was driven by hand on the emulator** (x86_64 slice, debug build
+uninstalled first for the signature), which is the rule the instrumented suite cannot cover because
+it tests debug: three names typed into the tiles survived a rotation both ways under R8, the
+settings dialog scrolled to the licences button, the licences and For-the-room screens opened, and
+`logcat -b crash` was empty. Worth doing rather than assuming: the §41.1 fix is a pair of framework
+overrides and §41.2 leans on `NestedScrollView`, both the kind of thing shrinking can touch.
+
+**Deployed the same day**, 15 files, the shape §38.6 describes: the two 0.1.2 APKs added,
+`SHA256SUMS` rewritten, the two 0.1.1 APKs removed by `rsync --delete` so their names 404 rather
+than serve bytes whose published checksums are gone, and the version placeholders on the landing,
+German and privacy pages. Verified after: the published checksums equal the local build byte for
+byte (`4c844138…` arm64, `4687fd2c…` universal), the sizes on the server match the local files,
+every path 200 (`/`, `/privacy`, `/app/`, `/docs/rationale/`, both APKs, `SHA256SUMS`), the 0.1.1
+names 404, `www.` still 301, and the landing page reads "Version 0.1.2, built 2026-09-26" -- the
+date is UTC (`date -u -r` on the APK, §39.1), and the build happened just after local midnight.
+
+**The tree moved to versionCode 5 / 0.1.3** immediately, by the rule 4 was set under (§38.5): 0.1.2
+now names bytes people can checksum, so the source tree must not claim to be it. A pages-only deploy
+between releases therefore needs `DOWNLOAD_VERSION=0.1.2 KEEP_DOWNLOAD=1` again (§39.1).
+
+What this release does *not* change: the store listing (no visual change -- the Paparazzi goldens
+are unchanged, so the §38.6 screenshots still show the app as it looks), and nothing about the
+open verification items in `STATUS.md`. 0.1.2 is 0.1.1 plus two fixed bugs.
