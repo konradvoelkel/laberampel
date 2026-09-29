@@ -63,6 +63,7 @@
     <string name="for_the_room_not_recorded">Nothing is recorded. No audio is saved, and nothing is sent anywhere — this app has no internet permission at all.</string>
     <string name="for_the_room_no_identity">It does not know who you are. It only tells voices apart; any names on the screen were typed in by the person running it.</string>
     <string name="for_the_room_rough">It is rough. Two similar voices can be counted as one, and quiet voices can be missed. Treat it as a mirror for the group, not a measurement of anyone.</string>
+    <string name="for_the_room_website">What it does and why, for anyone who wants to read it: laberampel.de</string>
     <string name="for_the_room_opt_out">If you would rather not be part of this, say so. The person running the phone can stop at any time, and everything on the screen disappears when the app is closed.</string>
     <string name="settings_vad_sensitivity_label">Background noise</string>
     <string name="settings_vad_normal">Normal room (recommended)</string>
@@ -103,6 +104,13 @@
     <string name="settings_wipe_remembered_speakers_confirm_title">Wipe all remembered speakers?</string>
     <string name="settings_wipe_remembered_speakers_confirm_body">This deletes every saved voice from this device immediately. It can\'t be undone.</string>
     <string name="settings_wipe_confirm_action">Wipe</string>
+    <!-- The site, and the browser version (§43). The app's only outbound link: ACTION_VIEW hands
+         the URL to a browser, so the app still has no INTERNET permission of its own. -->
+    <string name="settings_website_label">Laberampel on the web</string>
+    <string name="settings_website_hint">laberampel.de says how the app decides who spoke and how accurate that is. The same measurement also runs in a web browser at laberampel.de/app — on a laptop or a beamer, with nothing to install.</string>
+    <string name="settings_open_website">Open laberampel.de</string>
+    <string name="settings_open_website_description">Open laberampel.de in a browser</string>
+    <string name="website_no_browser">This phone has no app that can open a web page.</string>
     <string name="open_source_licenses">Open source licenses</string>
     <string name="settings_dim_toggle">Dim the screen after a few minutes</string>
     <string name="settings_dim_hint">The percentages stay readable. Tap the screen to bring the brightness back.</string>

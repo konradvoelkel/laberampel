@@ -1,6 +1,6 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-27 (§41 fixed two setup-screen bugs; §42 published them as 0.1.2). What exists in the code right now, what is verified, and what is not.
+_Last reviewed: 2026-09-29 (§43: the app names laberampel.de and the browser version; §41/§42 before it). What exists in the code right now, what is verified, and what is not.
 `DEVELOPMENT_PLAN.md` has the decisions, measurements and dated writeups (§ references below);
 `CLAUDE.md` is the orientation pointer._
 
@@ -54,7 +54,9 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   `ShareRingView` table view, the `LevelMeterView` in level-only mode, frozen summary with session length and speech total, "New session". Rename
   dialog with the in-house 12-swatch `SpeakerColorPicker` and Remember/Forget plus the consent dialog. Settings: VAD mode by room
   type, the rotary threshold knob (live), remembered speakers count and wipe, dimming toggle,
-  licences; debug builds add the profiler toggle and the capture-source selector. A refused
+  licences, and since §43 "Laberampel on the web": the site, the browser version named next to it,
+  and one `ACTION_VIEW` button -- the app's only outbound link, and still no `INTERNET` permission;
+  debug builds add the profiler toggle and the capture-source selector. A refused
   microphone is explained instead of swallowed -- what the app measures, that nothing is recorded,
   and either "Ask again" or a route into Settings once Android has stopped prompting; a refused
   notification permission is one line, since the session runs either way (§40). Keep-screen-on
@@ -67,7 +69,9 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   luminance where black and white tie, so every swatch clears WCAG 1.4.11 with 5.19:1 or better
   (§38.7). German
   localisation drafted (`values-de`).
-- **`ForTheRoomActivity`** — the large-type notice for people who did not install the app.
+- **`ForTheRoomActivity`** — the large-type notice for people who did not install the app, ending
+  since §43 with the address to read later, in type as large as the rest and deliberately not a
+  button.
 - **`RationaleActivity`** — WebView (no JavaScript, no network) over `assets/rationale/`, copied
   from `docs/rationale/{index,de}.html`, the page on why share and turns, loudness, accuracy, the
   educator use and §87 BetrVG / MAVO, and privacy.
@@ -83,8 +87,8 @@ as part of every build. CI builds debug and runs unit tests on push to `main`; i
 and reproduced green with an empty Gradle cache locally; the same day the owner dropped the debug-APK
 artifact upload, which had started failing the job on the account's 500 MB storage quota.
 
-Tests: **99 unit** (JVM, including Paparazzi goldens), **30 instrumented**, **63 research-harness**,
-**80 browser (node)**, all passing; the two Android suites were last run on 2026-09-27 (§41), the
+Tests: **102 unit** (JVM, including Paparazzi goldens), **31 instrumented**, **63 research-harness**,
+**80 browser (node)**, all passing; the two Android suites were last run on 2026-09-29 (§43), the
 harness and browser ones on 2026-09-20.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
@@ -152,15 +156,9 @@ both apps ship (§35.1).
    large groups once a runtime signal exists (§30.9).
 5. **Then**: create the Play closed-testing track (policy URL `https://laberampel.de/privacy`), upload the AAB, invite
    twelve testers for fourteen days (§14.2).
-6. **Not started, owner noticed 2026-09-27**: nothing in the app names `laberampel.de` -- not a
-   string in either locale, not the manifest, not the shipped rationale or licences assets. So
-   someone holding the app has no way to find the site, the browser app, the privacy page or the
-   rationale in its web form, and nobody they show it to can be pointed anywhere. An outbound link
-   costs no permission: `ACTION_VIEW` hands the URL to a browser, and the app keeps having no
-   `INTERNET` permission of its own, which is the claim the site itself makes. Natural places: the
-   settings block next to the licences button, and the "For the room" screen, where the people
-   being measured are exactly the ones with a reason to read the rationale. Decide the wording in
-   both locales before building it.
+6. ~~Nothing in the app names `laberampel.de`~~ done 2026-09-29 (§43): the settings block, which
+   also names the browser version, and the last line of "For the room". Not in a published build
+   yet -- `/download/` still serves 0.1.2.
 7. Deferred by the owner: cutesy default speaker names. Not designed.
 8. **§33's suggestions the owner has not yet decided on**: Play's foreground-service video; local
    session history (decision 3's scope); the Prototype Fund application (round 03, 1 Oct-30 Nov

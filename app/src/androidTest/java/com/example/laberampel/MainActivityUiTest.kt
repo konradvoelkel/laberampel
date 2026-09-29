@@ -11,6 +11,7 @@ import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -18,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.chip.Chip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
+import org.hamcrest.CoreMatchers.containsString
 import org.hamcrest.CoreMatchers.not
 import org.junit.After
 import org.junit.BeforeClass
@@ -90,6 +92,28 @@ class MainActivityUiTest {
     }
 
     /**
+     * The one link out of the app (DEVELOPMENT_PLAN.md §43): the site, and the browser version
+     * named next to it. Checks the control is reachable and labelled -- the button carries its own
+     * content description because "Open laberampel.de" read aloud does not say that it leaves the
+     * app -- and that the copy still names the address [SiteLinks.BROWSER_APP] points at.
+     *
+     * Does not assert that a browser exists: since Android 11 `resolveActivity` answers only for
+     * packages the app can see, and this app declares no `<queries>`, so it cannot see browsers at
+     * all -- deliberately, since enumerating them would tell it something about the device for no
+     * benefit (§43). The app's own answer to that is a try/catch around `startActivity`, and the
+     * tap itself is verified by hand on the emulator; clicking here would hand the screen to a
+     * browser mid-suite.
+     */
+    @Test
+    fun theSettingsDialogOffersTheWebsiteAndNamesTheBrowserVersion() {
+        onView(withId(R.id.action_settings)).perform(click())
+
+        onView(withId(R.id.btnWebsite)).perform(scrollTo()).check(matches(isDisplayed()))
+        onView(withId(R.id.btnWebsite)).check(matches(withContentDescription(R.string.settings_open_website_description)))
+        onView(withId(R.id.tvWebsiteHint)).check(matches(withText(containsString(SiteLinks.BROWSER_APP.removePrefix("https://").trimEnd('/')))))
+    }
+
+    /**
      * The settings dialog reaches its last control in landscape (DEVELOPMENT_PLAN.md §41.2).
      *
      * An AlertDialog does not scroll the view handed to `setView`, so this dialog -- taller than a
@@ -103,8 +127,11 @@ class MainActivityUiTest {
         rotateTo(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, Configuration.ORIENTATION_LANDSCAPE)
 
         onView(withId(R.id.action_settings)).perform(click())
+        // Each in its own scroll: since §43 the dialog is long enough that the chime toggle and
+        // the licences button no longer share a landscape screen, which is the point -- what
+        // matters is that every control can be reached, not that any two are visible at once.
+        onView(withId(R.id.cbChimeAboveLine)).perform(scrollTo()).check(matches(isDisplayed()))
         onView(withId(R.id.btnOpenSourceLicenses)).perform(scrollTo()).check(matches(isDisplayed()))
-        onView(withId(R.id.cbChimeAboveLine)).check(matches(isDisplayed()))
     }
 
     /**

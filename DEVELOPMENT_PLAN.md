@@ -1860,3 +1860,71 @@ between releases therefore needs `DOWNLOAD_VERSION=0.1.2 KEEP_DOWNLOAD=1` again 
 What this release does *not* change: the store listing (no visual change -- the Paparazzi goldens
 are unchanged, so the §38.6 screenshots still show the app as it looks), and nothing about the
 open verification items in `STATUS.md`. 0.1.2 is 0.1.1 plus two fixed bugs.
+
+## 43. The app says where it comes from (2026-09-29)
+
+Until now the traffic was one-way: `laberampel.de` sends people to the app, and the app named the
+site nowhere -- not a string in either locale, not the manifest, not the shipped assets (the only
+URLs in the APK were third-party attribution notices on the licences screen). So nobody holding the
+app could reach the rationale in its web form, the privacy page as a citable URL, or the browser
+version, and nobody they showed it to could be pointed anywhere. Owner's call, filed 2026-09-27,
+built now.
+
+### 43.1 Two places, because they address different people
+
+**Settings, "Laberampel on the web"**: a paragraph and one button, `Open laberampel.de`. The
+paragraph is where the browser version is named -- laberampel.de/app, "on a laptop or a beamer,
+with nothing to install" -- because on a phone that is information, not an action: the person who
+wants it is standing at a laptop, not tapping here. The button carries its own content description
+("Open laberampel.de in a browser"), since the label read aloud does not say that it leaves the
+app, and the `ic_open_in_new_24` arrow is the only such glyph in the app: in an app whose whole
+claim is that nothing leaves the phone, the one control that hands something to another app should
+not look like every other button.
+
+**"For the room", the last line**: the address in the same large type as the rest of the notice,
+in the brand colour, *not* tappable. That screen is held up for the people being measured, on
+someone else's phone; what helps them is something they can read across a table and type into their
+own phone later. A button there would only take the notice away from the person reading it.
+
+### 43.2 A link that keeps the app's one promise
+
+`ACTION_VIEW` hands the address to a browser and this process opens no connection, so the app still
+has no `INTERNET` permission -- the allowlist and `ManifestPermissionsTest` (§31.4) are untouched,
+which is what lets the "no internet permission at all" line on the same screens stay true.
+
+Two things followed from that, and both are the point rather than details:
+
+- **No `<queries>` element.** Since Android 11 `resolveActivity` answers only about packages the app
+  can see, and this app declares none, so it cannot see browsers at all. Adding the element would
+  have let it enumerate them -- a small piece of device fingerprinting, for an app that is supposed
+  to learn nothing. So the app does not ask whether a browser exists; it starts the intent and
+  catches `ActivityNotFoundException`. A phone with nothing that handles http is rare but real (a
+  locked-down school device), and a button that does nothing when tapped is the worst option.
+- **The failure message is a `Toast`**, not the `Snackbar` the rest of the app uses: the settings
+  dialog is its own window and is on top at that moment, so a Snackbar anchored in the Activity
+  below would be delivered behind it.
+
+### 43.3 What is tested, and the one thing that cannot be
+
+`SiteLinksTest` (JVM, in CI) holds the copy to [SiteLinks]: both locales must name the host, and
+both must name `laberampel.de/app`. The failure this guards is not a broken URL but a sentence in
+one locale that still names an address the code no longer opens -- invisible, because a missing
+German key falls back to English silently and nothing crashes. Checked by mutation: dropping
+`/app` from the German sentence fails the test.
+
+`MainActivityUiTest.theSettingsDialogOffersTheWebsiteAndNamesTheBrowserVersion` scrolls to the
+button, asserts its content description and that the copy still names the browser app. It does
+*not* assert that a browser exists -- that was the first version, and it failed on the emulator,
+which was the useful failure: `resolveActivity` returned null while `cmd package resolve-activity`
+resolved the same intent to Chrome, which is §43.2's package visibility in action. A test cannot
+see what the app deliberately cannot see. So the tap itself was verified by hand: on the emulator
+the button handed the URL to Chrome and `laberampel.de` loaded.
+
+Also fixed: `theSettingsDialogScrollsToItsLastControlInLandscape` asserted that the chime toggle and
+the licences button were visible at the same time. This block pushed them apart, so it now scrolls
+to each in turn -- what §41.2 is about is that every control can be *reached*, not that any two
+share a screen. The dialog gained a block a week after it was made scrollable; without §41.2 this
+one would have been unreachable on the day it shipped.
+
+The German copy was read on the device in both screens (`cmd locale set-app-locales de-DE`), and the
+Paparazzi goldens were re-recorded for the two settings snapshots.

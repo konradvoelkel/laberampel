@@ -177,6 +177,35 @@
             android:minHeight="48dp"
             android:text="@string/settings_chime_toggle" />
 
+        <!-- The site and the browser version (§43). Last block before the licences button, and
+             only reachable at all because §41.2 made this dialog scroll. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/settings_website_label"
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+        <TextView
+            android:id="@+id/tvWebsiteHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/settings_website_hint"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnWebsite"
+            style="@style/Widget.Material3.Button.TextButton.Icon"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="-12dp"
+            android:minHeight="48dp"
+            android:text="@string/settings_open_website"
+            app:icon="@drawable/ic_open_in_new_24" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnOpenSourceLicenses"
             style="@style/Widget.Material3.Button.TextButton"

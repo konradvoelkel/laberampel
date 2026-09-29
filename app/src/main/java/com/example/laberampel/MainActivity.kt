@@ -2,6 +2,7 @@ package com.example.laberampel
 
 import android.Manifest
 import android.animation.ValueAnimator
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -25,11 +26,13 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -1573,6 +1576,27 @@ class MainActivity : AppCompatActivity() {
         renderStatusLine()
     }
 
+    /**
+     * The app's one link out (DEVELOPMENT_PLAN.md §43). `ACTION_VIEW` hands the address to whatever
+     * browser the phone has; this process opens no connection, which is why the app can point at
+     * its own site and still hold no INTERNET permission (§31.4).
+     *
+     * A phone with nothing that handles http is rare but real -- a locked-down school or work
+     * device -- and a button that does nothing when tapped is the worst of the options. The
+     * message is a Toast rather than the Snackbar the rest of the app uses: the settings dialog is
+     * its own window and is on top at this moment, and a Snackbar anchored in the Activity below
+     * would be delivered behind it.
+     */
+    private fun openWebsite() {
+        val intent = Intent(Intent.ACTION_VIEW, SiteLinks.WEBSITE.toUri())
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.website_no_browser, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showSettingsDialog() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_settings, null)
         val rgVadMode = dialogView.findViewById<RadioGroup>(R.id.rgVadMode)
@@ -1584,6 +1608,10 @@ class MainActivity : AppCompatActivity() {
         val btnOpenSourceLicenses = dialogView.findViewById<MaterialButton>(R.id.btnOpenSourceLicenses)
         btnOpenSourceLicenses.setOnClickListener {
             startActivity(Intent(this, OpenSourceLicensesActivity::class.java))
+        }
+        dialogView.findViewById<MaterialButton>(R.id.btnWebsite).apply {
+            contentDescription = getString(R.string.settings_open_website_description)
+            setOnClickListener { openWebsite() }
         }
 
         fun renderRememberedSpeakersCount() {
