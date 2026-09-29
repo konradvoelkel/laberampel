@@ -9,7 +9,7 @@
 #                     with a hash of the tree so a release invalidates the offline cache by itself
 #   /download/        the release APKs (arm64-v8a and universal) named with the versionName,
 #                     plus SHA256SUMS
-# Then precompresses text files (brotli if installed, zstd, gzip) for Caddy's `precompressed`.
+# Then precompresses text files (brotli, zstd, gzip) for Caddy's `precompressed`.
 # Needs: a release build (./gradlew assembleRelease), web/vendor/ (web/scripts/fetch_vendored_deps.sh),
 # pandoc, rsync, zstd. Deploying is site/deploy.sh. Nothing here touches the network.
 set -euo pipefail
@@ -41,7 +41,7 @@ grep -q "\"versionName\": \"$version\"" "$apkdir/output-metadata.json" ||
   { echo "build.sh: $apkdir/output-metadata.json is not version $version; rebuild${DOWNLOAD_VERSION:+ or correct DOWNLOAD_VERSION}" >&2; exit 1; }
 [ -f "$repo/web/vendor/models/silero_vad.onnx" ] ||
   { echo "build.sh: web/vendor/ is empty; run web/scripts/fetch_vendored_deps.sh" >&2; exit 1; }
-for tool in pandoc rsync zstd sha256sum; do
+for tool in pandoc rsync zstd brotli sha256sum; do
   command -v "$tool" >/dev/null || { echo "build.sh: $tool not installed" >&2; exit 1; }
 done
 
@@ -121,7 +121,7 @@ done
 find "$out" -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.mjs' -o -name '*.json' \
   -o -name '*.svg' -o -name '*.txt' -o -name '*.md' -o -name '*.webmanifest' -o -name '*.wasm' \) -print0 |
   xargs -0 -r -P "$(nproc)" -I{} sh -c '
-    command -v brotli >/dev/null && brotli -kf "$1"
+    brotli -kf "$1"
     zstd -q -kf -19 "$1"
     gzip -kf -9 "$1"' _ {}
 
