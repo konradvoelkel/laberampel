@@ -1928,3 +1928,25 @@ one would have been unreachable on the day it shipped.
 
 The German copy was read on the device in both screens (`cmd locale set-app-locales de-DE`), and the
 Paparazzi goldens were re-recorded for the two settings snapshots.
+
+### 43.4 Published as 0.1.3 (2026-09-29)
+
+**versionCode 5, versionName 0.1.3**, tagged `v0.1.3` at the commit the APKs were built from,
+signed with the owner's keystore: `apksigner` reports `442aefdb…654a` on both slices, unchanged
+since 0.1.0, so the fingerprint on the landing page stays correct.
+
+**The R8-minified build was driven by hand on the emulator** (x86_64 slice) before publishing, the
+rule §42 followed: three names across a rotation both ways (§41 still holding under R8), the
+settings block reachable and labelled in English and German, and the button actually opening
+`laberampel.de` in Chrome -- the one thing no test asserts, for §43.3's reason. `logcat -b crash`
+empty.
+
+**Deployed the same day**, 19 files rather than §42's 15: the site now also ships Brotli copies
+(`2405420`, brotli required rather than optional), and `curl -H "Accept-Encoding: br"` confirms the
+server hands them out (5822 B page, 2056 B on the wire). Both 0.1.3 APKs in, `SHA256SUMS` rewritten,
+both 0.1.2 APKs removed by `--delete` so their names 404. Verified after: the published checksums
+equal the local build byte for byte (`30614ae8…` arm64, `6195a599…` universal), every path 200, the
+0.1.2 names 404, `www.` still 301, and the page reads "Version 0.1.3, built 2026-09-29".
+
+**The tree moved to versionCode 6 / 0.1.4** by the same rule as before (§38.5), so a pages-only
+deploy between releases now needs `DOWNLOAD_VERSION=0.1.3 KEEP_DOWNLOAD=1`.
