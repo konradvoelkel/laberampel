@@ -1,0 +1,30 @@
+= Scenario: Bob
+:persona: Bob
+:tool-type: web
+
+== Persona
+
+Bob is a 47-year-old school IT coordinator.
+Context / device: at his desk on a Linux desktop with a 24" monitor, keyboard and mouse, Firefox
+open in one tab and the school's data-protection policy open in another.
+Expertise: expert with web tools and privacy/security review in general, but a complete novice
+with this specific app — he has never seen Laberampel before.
+Mindset: skeptical and cautious. A teacher asked him to approve "an app that listens to the
+classroom" for school-wide use, and before he says yes he wants to verify, using only what the
+app itself tells him, that no audio leaves the device and that he can control what gets stored.
+
+== Goal
+
+Bob wants to find and read whatever the app itself says about privacy/data handling, then set it
+up the way he'd recommend for school use (e.g. check what's stored locally, see if anything can
+be disabled), without running an actual session — he is evaluating it, not using it yet.
+
+== Starting point
+
+Bob opens `http://localhost:8765/` cold, no prior visit, no saved settings.
+
+== Success criteria
+
+Bob can state, based only on what he found inside the app's own UI (not README files or source
+code), whether audio/data leaves the device, what if anything is stored, and he has found the
+settings he'd want to check or change before recommending the tool to colleagues.

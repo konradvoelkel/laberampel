@@ -8,6 +8,7 @@ import { SessionMode, GroupPreset, GROUP_PRESET_THRESHOLD, thresholdFor, matchin
 import { PALETTE, colourForSlot, contrastingInk, LEVEL_BAND_COLOURS, CLASS_COLOURS } from './colours.js';
 import { drawRing } from './ring.js';
 import { Capture, listMicrophones } from '../audio/capture.js';
+import { ReplayCapture } from '../audio/replay_capture.js';
 import { SHOW_ABOVE_DB, MIN_LINE_DB, MAX_LINE_DB, SILENCE_DBFS } from '../pipeline/loudness.js';
 import { SLOT_ADULTS, SLOT_CHILDREN } from '../pipeline/adult_child.js';
 import { DEFAULT_HARD_MAX_SPEAKERS } from '../pipeline/online_clusterer.js';
@@ -20,6 +21,11 @@ const MAX_SPEAKER_COUNT = 8;
 const DEFAULT_EXPECTED_SPEAKERS = 3;
 
 const $ = (id) => document.getElementById(id);
+
+// ?replay=1 drives the app from a recorded fixture instead of the microphone (see
+// js/audio/replay_capture.js) -- for manual testing, demos, or a browser-automation UX run with
+// no real mic available. Never set by the app itself; a tester opts in via the URL.
+const REPLAY_MODE = new URLSearchParams(location.search).get('replay') === '1';
 
 const state = {
   phase: 'setup', // setup | running | summary
@@ -37,6 +43,7 @@ const state = {
   classifierAvailable: false,
   last: null, // last worker state
   lastAt: 0,
+  everHeardSpeech: false, // true once the VAD has seen speech at least once this session
   tableView: false,
   bigscreen: false,
   dimTimer: null,
@@ -46,7 +53,8 @@ const state = {
 };
 
 const worker = new Worker(new URL('../audio/pipeline_worker.js', import.meta.url), { type: 'module' });
-const capture = new Capture(new URL('../audio/capture_worklet.js', import.meta.url).href);
+const workletUrl = new URL('../audio/capture_worklet.js', import.meta.url).href;
+const capture = REPLAY_MODE ? new ReplayCapture(workletUrl) : new Capture(workletUrl);
 
 // ------------------------------------------------------------------------------ language
 function initLanguage() {
@@ -57,11 +65,11 @@ function initLanguage() {
     const url = new URL(location.href);
     url.searchParams.set('lang', currentLanguage());
     history.replaceState(null, '', url);
-    $('linkRationale').href = currentLanguage() === 'de' ? '../docs/rationale/de.html' : '../docs/rationale/index.html';
+    $('linkRationale').href = currentLanguage() === 'de' ? 'rationale/de.html' : 'rationale/index.html';
     $('linkForTheRoom').href = `for-the-room.html?lang=${currentLanguage()}`;
     retranslate();
   });
-  $('linkRationale').href = lang === 'de' ? '../docs/rationale/de.html' : '../docs/rationale/index.html';
+  $('linkRationale').href = lang === 'de' ? 'rationale/de.html' : 'rationale/index.html';
   $('linkForTheRoom').href = `for-the-room.html?lang=${lang}`;
 }
 
@@ -237,6 +245,16 @@ function micErrorText(e) {
 
 async function refreshMicrophones() {
   const select = $('micSelect');
+  if (REPLAY_MODE) {
+    select.replaceChildren();
+    const o = document.createElement('option');
+    o.value = '';
+    o.textContent = t('web_replay_fixture_label');
+    select.append(o);
+    select.disabled = true;
+    $('micStatus').textContent = '';
+    return;
+  }
   const devices = await listMicrophones().catch(() => []);
   select.replaceChildren();
   const def = document.createElement('option');
@@ -295,6 +313,7 @@ async function startSession() {
   });
   state.phase = 'running';
   state.last = null;
+  state.everHeardSpeech = false;
   showView();
   armDimming();
 }
@@ -385,8 +404,8 @@ function renderSession() {
     renderLevel(s);
     return;
   }
-  if (state.tableView) renderRing(visible, total, s);
-  else renderRows(visible, total, s);
+  if (state.tableView) renderRing(visible, total, s, elapsedMs);
+  else renderRows(visible, total, s, elapsedMs);
 
   const footer = $('hintFooter');
   const slotCount = Object.keys(s?.durations ?? {}).length;
@@ -399,6 +418,29 @@ function renderSession() {
   } else {
     footer.hidden = true;
   }
+}
+
+// How long to wait, with zero speech detected at all, before swapping the live "listening" dot
+// for an explicit "check your microphone" hint -- avoids both a false alarm in the first few
+// seconds and a silent multi-minute wait with no diagnosis (see improvements-001.adoc finding 2).
+const NO_SOUND_HINT_AFTER_MS = 6000;
+
+function warmupHint(elapsedMs) {
+  const p = document.createElement('p');
+  p.className = 'placeholder-hint';
+  if (!state.everHeardSpeech && elapsedMs > NO_SOUND_HINT_AFTER_MS) {
+    p.classList.add('warn');
+    p.textContent = t('web_no_sound_yet');
+    return p;
+  }
+  const dot = document.createElement('span');
+  dot.className = 'dot listening small';
+  const speaking = !!state.last?.isSpeech;
+  dot.classList.toggle('speech', speaking);
+  const label = document.createElement('span');
+  label.textContent = speaking ? t('listening_indicator_speech') : t('listening_indicator_silence');
+  p.append(dot, label);
+  return p;
 }
 
 function buildRow(slot) {
@@ -439,14 +481,15 @@ function buildRow(slot) {
   return row;
 }
 
-function renderRows(visible, total, s) {
+function renderRows(visible, total, s, elapsedMs) {
   const list = $('listView');
   if (visible.length === 0) {
     state.rows.clear();
     const p = document.createElement('p');
     p.className = 'placeholder';
     p.textContent = state.phase === 'running' ? t('speaker_warming_up') : t('speaker_empty_state');
-    list.replaceChildren(p);
+    const children = state.phase === 'running' ? [p, warmupHint(elapsedMs)] : [p];
+    list.replaceChildren(...children);
     return;
   }
   const keep = new Set(visible.map(([slot]) => slot));
@@ -490,7 +533,7 @@ function renderRows(visible, total, s) {
   if (list.children.length !== ordered.length || ordered.some((r, i) => list.children[i] !== r)) list.replaceChildren(...ordered);
 }
 
-function renderRing(visible, total, s) {
+function renderRing(visible, total, s, elapsedMs) {
   const canvas = $('ring');
   const dark = matchMedia('(prefers-color-scheme: dark)').matches || state.bigscreen;
   const items = visible.map(([slot, ms]) => ({ slot, fraction: ms / total, colour: slotColour(slot), turns: s?.turns?.[slot]?.turns ?? 0, current: state.phase === 'running' && s?.currentSlot === slot }));
@@ -502,6 +545,7 @@ function renderRing(visible, total, s) {
     p.className = 'placeholder';
     p.textContent = state.phase === 'running' ? t('speaker_warming_up') : t('ring_description_empty');
     legend.append(p);
+    if (state.phase === 'running') legend.append(warmupHint(elapsedMs));
     canvas.setAttribute('aria-label', t('ring_description_empty'));
     return;
   }
@@ -688,6 +732,7 @@ worker.onmessage = (e) => {
     case 'state':
       state.last = m;
       state.lastAt = performance.now();
+      if (m.isSpeech) state.everHeardSpeech = true;
       if (state.phase === 'running' && !m.running) { /* stop acknowledged */ }
       renderStatus();
       renderSession();
@@ -764,6 +809,7 @@ function registerServiceWorker() {
 
 function boot() {
   initLanguage();
+  $('replayNotice').hidden = !REPLAY_MODE;
   state.tableView = settings.tableView(matchMedia('(orientation: landscape)').matches && window.innerWidth > 900);
   $('btnTableView').setAttribute('aria-pressed', String(state.tableView));
   wireControls();

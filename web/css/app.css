@@ -88,6 +88,7 @@ h2 { font-size: 1.15rem; margin: 22px 0 6px; }
 .hint { color: var(--muted); margin: 0 0 8px; }
 .notice { background: var(--surface-2); border-radius: var(--radius); padding: 10px 14px; margin: 10px 0; }
 .notice.error { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); }
+.notice.warn { border: 2px solid #F0E442; font-weight: 600; }
 
 /* ---------- chips ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
@@ -136,6 +137,9 @@ h2 { font-size: 1.15rem; margin: 22px 0 6px; }
 .row .sub { grid-column: 1 / -1; color: var(--muted); font-size: 0.95rem; display: flex; gap: 14px; flex-wrap: wrap; }
 .row .row-hint { grid-column: 1 / -1; font-size: 0.95rem; color: var(--on-primary-container); background: var(--primary-container); border-radius: 8px; padding: 4px 8px; }
 .placeholder { color: var(--muted); font-style: italic; padding: 12px 0; }
+.placeholder-hint { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; color: var(--muted); margin: -4px 0 12px; }
+.placeholder-hint .dot.small { width: 10px; height: 10px; flex: none; }
+.placeholder-hint.warn { color: var(--danger); font-weight: 600; }
 .subtle { color: var(--muted); font-size: 0.95rem; }
 
 /* ---------- ring ---------- */

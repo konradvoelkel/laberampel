@@ -104,8 +104,8 @@ German copy, Play Console).
 - Quote no accuracy number without its corpus caveat (§30.2); use share error, not only DER.
 - When new strings are added, add German in `values-de` too; a missing key falls back to English
   silently. The browser app's strings live in `web/js/i18n.js`, also both languages.
-- Edit `docs/rationale/*.html`, never the copies under `app/src/main/assets/rationale/`; rerun
-  `app/scripts/copy_rationale.sh`.
+- Edit `docs/rationale/*.html`, never the copies under `app/src/main/assets/rationale/` or
+  `web/rationale/`; rerun `app/scripts/copy_rationale.sh` and `web/scripts/copy_rationale.sh`.
 - **Brand colours are derived, never typed** (§38). The owner's cross-project system (magenta, hue
   345) is described in the gitignored `BRANDING.md`, ledger outside the repo.
   `tools/brand_palette.py` generates every brand tone and checks the contrast pairs;

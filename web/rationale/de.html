@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laberampel – warum Anteil und Wortmeldungen</title>
+<!-- Statische Seite ohne Skripte und externe Ressourcen. Wird in der App (WebView, ohne
+     JavaScript, ohne Netz) angezeigt und aus der Browser-Version verlinkt. Englische Fassung:
+     index.html. Zahlen: DEVELOPMENT_PLAN.md §30 und §34; beide Fassungen zusammen pflegen.
+     Entwurf einer Session, vom Eigentümer zu prüfen. -->
+<style>
+  :root { color-scheme: light dark; --ink:#25151E; --muted:#6C5F66; --accent:#984979; --bg:#FDF9FB; --rule:#CDB6C2; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#EFE0E8; --muted:#B5A6AE; --accent:#E48EBF; --bg:#170D12; --rule:#5A4751; } }
+  body { margin:0; padding:1.5rem 1.25rem 3rem; background:var(--bg); color:var(--ink); font:18px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width:42rem; margin-inline:auto; }
+  h1 { font-size:1.9rem; line-height:1.2; margin:0 0 .5rem; color:var(--accent); }
+  h2 { font-size:1.25rem; margin:2rem 0 .5rem; color:var(--accent); }
+  p, li { margin:.6rem 0; }
+  .lede { color:var(--muted); }
+  .note { border-left:4px solid var(--accent); padding:.25rem 0 .25rem 1rem; color:var(--muted); }
+  a { color:var(--accent); }
+  nav { font-size:.95rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<nav><a href="index.html">English</a></nav>
+<h1>Warum Anteil und Wortmeldungen</h1>
+<p class="lede">Was die Laberampel misst, was die Zahlen sagen können und was nicht, und warum sie so gebaut ist.</p>
+
+<h2>Zwei Zahlen, nicht eine</h2>
+<p>Jede Stimme bekommt zwei Werte: ihren <strong>Anteil</strong> an der gesamten Redezeit und die Zahl ihrer <strong>Wortmeldungen</strong>. Der Anteil beantwortet „wer hat den Raum gefüllt“. Die Wortmeldungen beantworten „wer ist überhaupt zu Wort gekommen“.</p>
+<p>Die Forschung zeigt auf die Wortmeldungen. Als Anita Woolley und Kollegen untersucht haben, was Gruppen gut darin macht, gemeinsam Probleme zu lösen (<em>Science</em>, 2010), war das stärkste Signal, wie gleichmäßig sich die Leute abwechseln, nicht wie viel jemand gesagt hat. Als Rachel Romeo und Kollegen gezählt haben, was zu Hause zwischen kleinen Kindern und Erwachsenen passiert (<em>Psychological Science</em>, 2018), sagte die Zahl der Hin-und-her-Wechsel die Sprachentwicklung der Kinder voraus, die bloße Zahl der Wörter nicht. Der faire Anteil einer Vierjährigen am Abendessen ist nicht ein Viertel der Sekunden. Es ist eine Wortmeldung, wann immer sie eine will.</p>
+<p>Der Anteil zählt trotzdem, denn ein Tisch, an dem jemand jede zweite Wortmeldung nimmt und jedes Mal eine Minute redet, ist auch nicht ausgewogen. Deshalb werden beide gezeigt, und die Familie, die Gruppe oder die Klasse entscheidet, welches „fair“ heute gemeint ist.</p>
+
+<h2>Was als Wortmeldung zählt</h2>
+<p>Eine Wortmeldung beginnt, wenn eine Stimme nach jemand anderem zu sprechen anfängt oder nachdem sie selbst zwei Sekunden still war. Sie endet, wenn eine andere Stimme spricht. Unter jedem Namen steht, wie viele Wortmeldungen die Stimme hatte und wie lang die längste war.</p>
+<p class="note">Ein kurzes „mhm“ von jemand anderem beendet eine Wortmeldung. Wer oft unterbrochen wird, hat also mehr und kürzere Wortmeldungen. Das ist Absicht: So sehen Unterbrechungen in Zahlen aus.</p>
+<p>Wenn jemand, der schon gesprochen hat, fünf Minuten lang keine Wortmeldung mehr hatte, während andere weiterredeten, steht das in seiner Zeile. Das ist ein Hinweis an die Erwachsenen am Tisch, nie ein Urteil, und es stellt nie die Person heraus, die am meisten redet.</p>
+
+<h2>Lautstärke</h2>
+<p>Wenn „Lautstärke anzeigen“ eingeschaltet ist, kann in einer Zeile stehen, dass eine Stimme um ein paar Dezibel lauter oder leiser ist als die Gruppe. Nehmt das nicht zu genau. Telefone und Laptops regeln die Mikrofonverstärkung selbst, und wer näher am Gerät sitzt, klingt lauter, ohne lauter zu sprechen. Unterschiede unter drei Dezibel werden gar nicht gezeigt.</p>
+<p>Der Modus <strong>nur Lautstärke</strong> ist etwas anderes: Er misst die Lautstärke im Raum und sonst nichts. Keine Stimmen werden unterschieden. Das ist die Laberampel als klassische Lärmampel, mit einer Linie, die ihr selbst setzt, indem ihr „so ist es zu laut“ antippt, während es gerade so laut ist.</p>
+
+<h2>Wie genau das ist</h2>
+<p>Stimmen mit einem Mikrofon auf dem Tisch zu unterscheiden ist ungefähr, und die App sagt das auf jedem Bildschirm. Gemessen an öffentlichen Aufnahmen von Besprechungen (ein echtes Tischmikrofon mit fünf bis sieben Personen, abgespielte Sprache mit acht) liegt der Anteil jeder Stimme meist um <strong>zwei bis fünf Prozentpunkte</strong> daneben, in einem großen Raum um bis zu neun. Die erste Minute jeder Sitzung ist unzuverlässig, solange die App die Stimmen noch lernt.</p>
+<p>Zwei Dinge bewegen die Zahl mehr als jede Einstellung: <strong>Abstand</strong> (Gerät in die Mitte des Tisches) und <strong>Alter</strong>. Kinderstimmen sind schwerer zu unterscheiden: Zwei nicht verwandte Zehnjährige werden etwa dreimal so oft als eine Person gezählt wie zwei Erwachsene. Die Voreinstellung „Kinder“ legt die Hürde höher, zu einer bestehenden Stimme dazugezählt zu werden; das hilft. Vor der Sitzung den Namen zu sagen hilft mehr, weil die App dann weiß, wen sie erwartet, statt zu raten. Kinder unter etwa sieben kommen in keiner Aufnahmesammlung vor, an der wir messen konnten; ihre Zeilen sind grob.</p>
+<p>Das sind Zahlen über die Gruppe, keine Beweise über eine Person. Wenn eine Zeile falsch aussieht, ist sie es wahrscheinlich: umbenennen, Namen neu sagen, oder drüber lachen.</p>
+
+<h2>Für Familien</h2>
+<p>Telefon in die Mitte des Tisches, jeder tippt eine Farbe an und sagt seinen Namen, dann wird gegessen. Ab und zu auf den Ring schauen. Es geht nicht darum, gleiche Zahlen zu erreichen. Es geht darum, dass die Person, die immer redet, es merkt, und dass die, die nie zu Wort kommt, sieht, dass es jemand gemerkt hat.</p>
+
+<h2>Für Kitas und Schulen</h2>
+<p>Die App passt in Rituale, die es schon gibt: Morgenkreis und Kinderkonferenz in der Kita, Klassenrat in der Grundschule. Sie ist das Werkzeug für das Kind, das die Zeit im Blick hat.</p>
+<p>Der Modus <strong>Erwachsene und Kinder</strong> ist für Fachkräfte gedacht, die ihren eigenen Redeanteil sehen wollen. Er unterscheidet Kinder nicht voneinander und ordnet niemandem eine Identität zu; er sortiert jedes Stück Sprache nur in „erwachsen“ oder „Kind“. Jahrzehnte Unterrichtsforschung sagen, dass Erwachsene die meiste Zeit reden und dass Kinder mehr lernen, wenn sie es nicht tun. Mary Budd Rowe hat in den 1970ern gezeigt, dass Lehrkräfte nach einer Frage etwa eine Sekunde warten, und dass drei Sekunden Warten die Antworten der Kinder um ein Mehrfaches verlängern. Eine spätere Version zeigt diese Wartezeit an.</p>
+<p class="note">Bekannte Schwäche, gemessen: Die Einteilung in erwachsen und Kind ist an Stimmen von sechs bis dreiundvierzig Jahren gelernt und funktioniert gut für Kinder unter zwölf und Erwachsene über fünfundzwanzig, hält aber junge Frauen Anfang zwanzig fast jedes zweite Mal für ein Kind. In einem Kita-Team sind das viele. Bis das besser wird, lest die Zahlen aus „Erwachsene und Kinder“ als Tendenz über eine Sitzung, nicht als Zählung, und rechnet damit, dass der Kinderbalken zu hoch ausfällt, wenn die Fachkraft eine junge Frau ist.</p>
+<p><strong>Ein Hinweis zum Recht.</strong> Den eigenen Redeanteil einer Fachkraft zu messen ist, formal betrachtet, eine technische Einrichtung, die das Verhalten von Beschäftigten überwachen kann. In Deutschland unterliegt das der Mitbestimmung des Betriebsrats (§ 87 Abs. 1 Nr. 6 BetrVG) und bei kirchlichen Trägern den entsprechenden Regeln der MAVO. Die Laberampel ist so gebaut, dass es bei persönlicher Reflexion bleibt: Sie führt keine Historie, exportiert nichts, zeigt Ergebnisse nur auf dem Bildschirm der Person, die sie gestartet hat, und ist <strong>freiwillig, von der Fachkraft, für sich selbst</strong> gedacht. Ein Träger, der sie einsetzen will, sollte das schriftlich festhalten, mit der Mitarbeitervertretung vereinbaren und nie verlangen, jemandes Zahlen zu sehen. Kinder werden in diesen Modi nicht identifiziert; keine Stimme wird gespeichert.</p>
+
+<h2>Datenschutz in einem Absatz</h2>
+<p>Die Laberampel hat keine Berechtigung für das Internet, also kann nichts das Gerät verlassen. Audio wird nirgends geschrieben; es wird verarbeitet, wie es ankommt, und verworfen. Was auf dem Bildschirm steht, ist der einzige Ort, an dem die Information existiert, und sie ist weg, wenn die App geschlossen wird. Die eine Ausnahme, nur auf Android, ist „Diese Stimme merken“, das ihr pro Person und mit deren Einverständnis einschalten müsst; sie wird verschlüsselt auf dem Gerät gespeichert und nach fünf Tagen ohne diese Stimme gelöscht. Die App empfiehlt, nur sich selbst zu merken und nie ein Kind.</p>
+
+<h2>Quellen</h2>
+<ul>
+  <li>Woolley, Chabris, Pentland, Hashmi, Malone. Evidence for a collective intelligence factor in the performance of human groups. <em>Science</em> 330 (2010).</li>
+  <li>Romeo et al. Beyond the 30-million-word gap: children's conversational exposure is associated with language-related brain function. <em>Psychological Science</em> 29 (2018).</li>
+  <li>Demszky et al. Does feedback on talk time increase student engagement? Evidence from a randomized controlled trial. <em>LAK</em> (2024).</li>
+  <li>Rowe. Wait time: slowing down may be a way of speeding up. <em>Journal of Teacher Education</em> 37 (1986).</li>
+  <li>Sedova et al. Do those who talk more learn more? <em>Learning and Instruction</em> 63 (2019).</li>
+</ul>
+</body>
+</html>

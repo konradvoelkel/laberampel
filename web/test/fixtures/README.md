@@ -23,3 +23,20 @@ five runs of at least 0.5 s, capped at 2.0 s), so a re-run with the same inputs 
 
 The VAD parity test needs no copy: it reads the fixture and reference in place from
 `app/src/androidTest/assets/` and `research/results/`.
+
+## `composed5_fixture.wav`, `composed5_fixture_ATTRIBUTION.md`
+
+A straight copy of `app/src/androidTest/assets/composed5_fixture.wav` (120 s, five real AMI
+speakers composed onto one timeline; see the attribution file for the corpus citation and the
+per-speaker share). Not used by any `*.test.mjs` — it is the audio `js/audio/replay_capture.js`
+plays through the real capture/worklet/worker path when the app is opened with `?replay=1`, so the
+setup → running → summary screens can be driven end to end (manually, or by a browser-automation
+UX test) without a real microphone. Deliberately kept under `test/`, which `site/build.sh` already
+excludes from the deployed `/app/` tree, so the fixture (and the replay mode itself, which fetches
+it by a `test/fixtures/...` URL) is never part of the public site.
+
+Re-copy after a regeneration of the Android fixture with:
+
+```bash
+cp app/src/androidTest/assets/composed5_fixture.wav app/src/androidTest/assets/composed5_fixture_ATTRIBUTION.md web/test/fixtures/
+```

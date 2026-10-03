@@ -137,6 +137,10 @@ const EN = {
   web_close: 'Close',
   web_summary_speech_total: 'Speech total',
   web_turns_short: 'turns',
+  web_privacy_policy_link: 'Privacy policy',
+  web_no_sound_yet: "No sound heard yet — check that the right microphone is selected and that someone is talking.",
+  web_replay_notice: 'Test mode (?replay=1): playing a recorded fixture, not the microphone. Not for real use.',
+  web_replay_fixture_label: 'Test fixture (not a real microphone)',
 };
 
 const DE = {
@@ -264,6 +268,10 @@ const DE = {
   web_close: 'Schließen',
   web_summary_speech_total: 'Gesprochen insgesamt',
   web_turns_short: 'Redebeiträge',
+  web_privacy_policy_link: 'Datenschutz',
+  web_no_sound_yet: 'Noch kein Ton gehört — prüfe, ob das richtige Mikrofon ausgewählt ist und ob jemand spricht.',
+  web_replay_notice: 'Testmodus (?replay=1): Eine aufgezeichnete Testdatei wird abgespielt, nicht das Mikrofon. Nicht für den echten Gebrauch.',
+  web_replay_fixture_label: 'Testdatei (kein echtes Mikrofon)',
 };
 
 export const LANGUAGES = Object.freeze({ en: EN, de: DE });

@@ -30,7 +30,9 @@ function stripComments(source, file) {
 }
 
 const files = walk(WEB);
-const FETCH_ALLOWED = new Set(['js/pipeline/ort.js', 'js/audio/pipeline_worker.js', 'sw.js', 'test/parity.js']);
+// js/audio/replay_capture.js fetches the test fixture for ?replay=1 (manual/automated UX testing
+// without a microphone, never user-facing) -- same-origin only, like the other three.
+const FETCH_ALLOWED = new Set(['js/pipeline/ort.js', 'js/audio/pipeline_worker.js', 'sw.js', 'test/parity.js', 'js/audio/replay_capture.js']);
 const STORAGE_ALLOWED = new Set(['js/settings.js']);
 
 describe('no network, no storage (static scan of web/)', () => {

@@ -34,7 +34,8 @@
     <button id="btnBigScreen" type="button" hidden></button>
     <button id="btnSettings" type="button" data-i18n="settings"></button>
     <a id="linkForTheRoom" class="button" href="for-the-room.html" data-i18n="for_the_room_title"></a>
-    <a id="linkRationale" class="button" href="../docs/rationale/index.html" data-i18n="rationale_title"></a>
+    <a id="linkRationale" class="button" href="rationale/index.html" data-i18n="rationale_title"></a>
+    <a id="linkPrivacy" class="button" href="privacy.html" data-i18n="web_privacy_policy_link"></a>
     <label class="visually-hidden" for="langSelect" data-i18n="web_language"></label>
     <select id="langSelect" aria-label="Language">
       <option value="en">English</option>
@@ -45,6 +46,7 @@
 
 <main>
   <div id="loadNotice" class="notice" role="status"></div>
+  <div id="replayNotice" class="notice warn" role="status" data-i18n="web_replay_notice" hidden></div>
 
   <section id="viewSetup" class="setup-only">
     <h1 id="setupHeadline" data-i18n="setup_headline"></h1>

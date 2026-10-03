@@ -1,6 +1,8 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-09-29 (§43 links the app to laberampel.de, published as 0.1.3; §41/§42 before it). What exists in the code right now, what is verified, and what is not.
+_Last reviewed: 2026-10-03 (§44: a browser-app UX test and three fixes it led to, including a
+recorded-fixture replay mode for testing without a microphone; §43 links the app to laberampel.de,
+published as 0.1.3; §41/§42 before it). What exists in the code right now, what is verified, and what is not.
 `DEVELOPMENT_PLAN.md` has the decisions, measurements and dated writeups (§ references below);
 `CLAUDE.md` is the orientation pointer._
 
@@ -88,15 +90,19 @@ and reproduced green with an empty Gradle cache locally; the same day the owner 
 artifact upload, which had started failing the job on the account's 500 MB storage quota.
 
 Tests: **102 unit** (JVM, including Paparazzi goldens), **31 instrumented**, **63 research-harness**,
-**80 browser (node)**, all passing; the two Android suites were last run on 2026-09-29 (§43), the
-harness and browser ones on 2026-09-20.
+**84 browser (node)**, all passing; the two Android suites were last run on 2026-09-29 (§43), the
+harness on 2026-09-20, the browser ones on 2026-10-03 (§44).
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
 1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
 parity 0/625 mismatches and embedding parity cosine 1.000000 against the harness, in node and
 Chrome; strict CSP; PWA manifest and service worker; vendored binaries fetched by
 `web/scripts/fetch_vendored_deps.sh` into gitignored `web/vendor/`. Remembered speakers are not
-in the browser app.
+in the browser app. Since §44: the rationale and privacy-policy links work when `web/` is served
+standalone (own local copies, `scripts/copy_rationale.sh` / `scripts/render_privacy.sh`), the
+"Learning voices…" screen shows a live listening/no-sound hint instead of staying silent, and
+`?replay=1` drives the whole setup → running → summary flow from a recorded fixture instead of the
+microphone, for testing without one (the fixture is excluded from the deployed site).
 
 Research (`research/`): Python 3.13 harness mirroring the app's pipeline with exact VAD parity;
 corpora AMI, ICSI, AISHELL-4, LibriCSS, speechocean762 on `/media/konrad/xtraspace`; results as

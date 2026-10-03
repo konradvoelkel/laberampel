@@ -1,0 +1,30 @@
+= Scenario: Carol
+:persona: Carol
+:tool-type: web
+
+== Persona
+
+Carol is a 34-year-old volunteer facilitator for a German-speaking neighborhood book club.
+Context / device: on her iPad in a community room, using Safari-like touch interactions (tap,
+no keyboard shortcuts), balancing the tablet while also greeting arriving members.
+Expertise: intermediate — comfortable with apps in general, but distracted and only half-focused
+on the screen.
+Mindset: distracted and a bit impatient; she started setting things up for six people but two
+more just arrived, and separately she'd prefer the app in German since that's the group's
+language.
+
+== Goal
+
+Carol wants to (1) switch the app's language to German and (2) correct the expected number of
+speakers from six to eight after people kept arriving — ideally without having to restart
+everything she's already set up, and then start the session.
+
+== Starting point
+
+Carol opens `http://localhost:8765/` on a touch-emulated tablet viewport, no prior visit, no
+saved settings.
+
+== Success criteria
+
+Carol ends up on a running (or ready-to-run) session configured for 8 speakers with the UI in
+German, having found both controls herself from visible on-screen affordances.

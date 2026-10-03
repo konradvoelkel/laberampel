@@ -1,0 +1,29 @@
+= Scenario: Alice
+:persona: Alice
+:tool-type: web
+
+== Persona
+
+Alice is a 29-year-old middle-school teacher.
+Context / device: on her school-issued Windows laptop, Chrome, plugged into the classroom
+projector, five minutes before the bell for her next period.
+Expertise: novice with this kind of tool — she has used classroom timers and noise-meter apps
+before, but never a speaker-diarization tool.
+Mindset: rushed and a little stressed; she heard about "Laberampel" from a colleague in the
+staff room this morning and wants to just try it before class starts, without reading anything.
+
+== Goal
+
+Alice wants to start a listening session for her next group-work period so she can see, at a
+glance, which students are dominating the discussion and which are silent — without reading any
+documentation first.
+
+== Starting point
+
+Alice opens `http://localhost:8765/` for the first time (no prior visit, no saved settings).
+
+== Success criteria
+
+Alice reaches a running session screen that is actively showing per-speaker activity (or a
+believable equivalent, since this environment has no real microphone and uses a mocked audio
+input), and she understands, from the screen alone, who is talking and who is not.

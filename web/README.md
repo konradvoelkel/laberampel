@@ -44,11 +44,41 @@ the runtime the browser loads.
 | `test/no_network.test.mjs` | static scan: no absolute URLs, no network API but same-origin `fetch()` in three named files, no storage API outside `settings.js`, the CSP directives below present |
 | `test/parity.html` | the two parity checks run **in a browser** (needs the repository root served, e.g. `python3 -m http.server` from the repo root, then `/web/test/parity.html`); prints PASS/FAIL |
 
+### Driving the UI without a microphone (manual or automated testing)
+
+None of the above exercises the setup → running → summary screens themselves. To click or script
+through the live UI in an environment with no microphone (headless CI, a browser-automation agent,
+a laptop with the mic disabled), override `getUserMedia` *before* pressing Start — paste into the
+page's console, or run via whatever script-injection the automation tool offers:
+
+```js
+navigator.mediaDevices.getUserMedia = async () => {
+  const ctx = new AudioContext();
+  const osc = ctx.createOscillator();
+  osc.frequency.value = 220;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.05;
+  const dest = ctx.createMediaStreamDestination();
+  osc.connect(gain).connect(dest);
+  osc.start();
+  return dest.stream;
+};
+```
+
+This gets the UI into the "Listening" state and exercises the capture/worklet/worker plumbing, but
+a plain tone does **not** register as speech to the VAD (§13, `vad_parity.test.mjs`'s fixture is
+real recorded speech) — the session summary will correctly report no speech detected. It is a UI
+smoke test, not a substitute for `test/vad_parity.test.mjs` / `test/embedding_parity.test.mjs` or
+for a real-microphone check.
+
 ## What is in here
 
 ```
 index.html            the app (setup / running / summary), CSP meta tag
 for-the-room.html     the notice for people who did not open the app (§32), five paragraphs
+rationale/            copy of docs/rationale/*.html, kept in sync by scripts/copy_rationale.sh --
+                       edit docs/rationale/, never this copy, then rerun the script (same pattern
+                       as app/src/main/assets/rationale/ on Android)
 js/i18n.js            every string, English and German (Android wording)
 js/settings.js        localStorage, only the settings Android keeps
 js/pipeline/          the ported pipeline (see below)
@@ -58,7 +88,7 @@ css/app.css           light/dark via prefers-color-scheme, brand indigo, beamer-
 manifest.webmanifest, sw.js, icons/   PWA
 models/adult_child_logreg.json        the §34.6 classifier weights (committed; small)
 vendor/               NOT in git: fetched by scripts/fetch_vendored_deps.sh (see THIRD_PARTY_PROVENANCE.md)
-scripts/              fetch_vendored_deps.sh, gen_icons.py
+scripts/              fetch_vendored_deps.sh, gen_icons.py, copy_rationale.sh
 test/                 node tests, fixtures, parity page
 ```
 

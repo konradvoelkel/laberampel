@@ -1950,3 +1950,66 @@ equal the local build byte for byte (`30614ae8…` arm64, `6195a599…` universa
 
 **The tree moved to versionCode 6 / 0.1.4** by the same rule as before (§38.5), so a pages-only
 deploy between releases now needs `DOWNLOAD_VERSION=0.1.3 KEEP_DOWNLOAD=1`.
+
+## 44. Browser-app UX test, and three fixes it led to (2026-10-03)
+
+A structured think-aloud usability pass (three personas: a rushed teacher on first run, a skeptical
+IT coordinator checking privacy claims, a distracted facilitator mid-setup on a tablet) against
+`web/`, run with a weaker model so it would stumble where a real novice would rather than reason
+past confusing UI. Scenarios, reports and the distilled, ranked findings are in `web/scenarios/`
+and `web/reports/` (`improvements-001.adoc`). Three of the findings were fixed the same day.
+
+### 44.1 The in-app rationale link was broken exactly when the README says to run the app
+
+`index.html`'s "Why share and turns?" pointed at `../docs/rationale/index.html`, which only
+resolves once `site/build.sh` has assembled `web/` and `docs/rationale/` as siblings. Serving
+`web/` standalone -- `web/README.md`'s own quick start, and this repo's `.claude/launch.json` `web`
+config -- 404s it. Fixed by giving the browser app its own local copy, the same pattern
+`app/scripts/copy_rationale.sh` already used for Android: `web/scripts/copy_rationale.sh` copies
+`docs/rationale/*.html` into `web/rationale/` (committed, like the Android copy), and both links in
+`index.html`/`js/ui/app.js` now point there instead. `site/build.sh` needed no change -- its
+existing `web/` → `/app/` rsync carries the new local copy along for free, and the top-level
+`/docs/rationale/` route `site/index.html`/`de.html` link to directly is untouched.
+
+The same gap existed for the privacy policy, which the app never linked at all. Same fix, new
+script: `web/scripts/render_privacy.sh` renders `PRIVACY_POLICY.md` with the same pandoc step
+`site/build.sh` uses for the hosted `/privacy` page, into `web/privacy.html`, with a line clarifying
+that the browser app has no "remember this speaker" feature (that section of the policy is
+Android-only). Linked from the header as "Privacy policy" / "Datenschutz". No absolute URL to the
+hosted copy is in the page -- `test/no_network.test.mjs` caught the first draft, which had one, and
+that test staying strict is correct, so the cross-reference was dropped rather than excepted.
+
+### 44.2 "Learning voices…" was silent for as long as a minute
+
+Nothing on screen distinguished "still warming up, wait" from "the microphone isn't picking anything
+up" -- a session could run a full minute with zero speech detected and the UI would say nothing
+different than at second two. `js/ui/app.js` now tracks whether the VAD has seen speech at all this
+session and shows a live hint under the placeholder (in both list and ring view): a pulsing dot plus
+"Someone is speaking" / "Quiet right now" (reusing the existing header-dot strings) while anything
+has been heard, escalating to an explicit "No sound heard yet — check that the right microphone is
+selected…" (`web_no_sound_yet`, new, both languages) if nothing has been heard at all after 6
+seconds.
+
+### 44.3 A recorded-fixture replay mode, for testing without a microphone
+
+Every UX-test persona hit the same wall this repo's own `web/README.md` already names under "Not
+verified here": no microphone in the environment, so no scenario could reach real speaker data. The
+only way to test the setup → running → summary flow at all was hand-injecting a `getUserMedia`
+override each time.
+
+`js/audio/replay_capture.js` adds `ReplayCapture`, a `Capture` subclass that feeds
+`test/fixtures/composed5_fixture.wav` (120 s, five real AMI speakers composed onto one timeline,
+CC BY 4.0, already used by the Android instrumented suite) through the same worklet/worker path a
+real microphone uses, instead of opening one. `?replay=1` switches the app to it: a loud "Test
+mode" banner, a disabled mic selector reading "Test fixture", `test/no_network.test.mjs`'s
+`FETCH_ALLOWED` extended by one entry with a comment explaining why (the test's own documented
+process for a deliberate exception). The fixture and its attribution file were copied into
+`web/test/fixtures/`, deliberately under `test/`, which `site/build.sh` already excludes from the
+deployed `/app/` tree -- so `?replay=1` ships inert to production (the fixture fetch 404s there) and
+never becomes a public download. Verified against the live app: four of the five composed speakers
+separated out within 20 seconds, turn counts and the "heard more voices than you estimated" hint
+fired correctly, and the session summary correctly reported real, non-zero speech time.
+
+Browser tests: 84 (`npm test` in `web/`), up from 80 -- one new file (`replay_capture.js`) picked up
+by the static scan, `privacy.html` and `rationale/{index,de}.html` added to the same scan and
+passing it.
