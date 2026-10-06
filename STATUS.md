@@ -1,6 +1,8 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-03 (§44: a browser-app UX test and three fixes it led to, including a
+_Last reviewed: 2026-10-06 (§45: every page of laberampel.de now has an Open Graph sharing
+card, generated from the brand palette and checked by the site build — built and verified
+locally, **not deployed**; §44: a browser-app UX test and three fixes it led to, including a
 recorded-fixture replay mode for testing without a microphone; §43 links the app to laberampel.de,
 published as 0.1.3; §41/§42 before it). What exists in the code right now, what is verified, and what is not.
 `DEVELOPMENT_PLAN.md` has the decisions, measurements and dated writeups (§ references below);
@@ -16,6 +18,7 @@ adults-vs-children mode (§34, §35). Verified on the emulator, in Chrome, and (
 work) on the owner's Pixel 10 Pro; signed release build; measured accuracy across four public
 corpora. Not yet in anyone else's hands: repo private, no Play track; **`laberampel.de` is live** since 2026-09-20 (§37): landing page,
 `/privacy`, the browser app at `/app/`, the 0.1.3 APKs at `/download/` (§43.4, verified on the emulator;
+since §45 every page also carries an Open Graph card, built but **not yet deployed**;
 the arm64 sideload these docs record on the owner's Pixel is 0.1.0). Everything
 built on 2026-09-20 has never heard a real microphone.
 
@@ -90,8 +93,8 @@ and reproduced green with an empty Gradle cache locally; the same day the owner 
 artifact upload, which had started failing the job on the account's 500 MB storage quota.
 
 Tests: **102 unit** (JVM, including Paparazzi goldens), **31 instrumented**, **63 research-harness**,
-**84 browser (node)**, all passing; the two Android suites were last run on 2026-09-29 (§43), the
-harness on 2026-09-20, the browser ones on 2026-10-03 (§44).
+**86 browser (node)**, all passing; the two Android suites were last run on 2026-09-29 (§43), the
+harness on 2026-09-20, the browser ones on 2026-10-06 (§45).
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
 1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
@@ -143,6 +146,11 @@ both apps ship (§35.1).
   2026-09-29 (tagged `v0.1.3`; note `assembleRelease` now refuses until versionCode passes 5). The store screenshots were retaken at 0.1.1 (§38.6)
   — `02_main_listening_light` still shows a session with no bars, because the emulator has no
   microphone; a real-conversation screenshot needs the Pixel.
+- **How a shared `laberampel.de` link actually renders** (§45): the tags and both card images were
+  verified against the built tree served locally — every page returns the expected `og:url`,
+  `og:title` and `og:image`, and each card is served as `image/png`. Nothing is deployed, so no
+  crawler has seen them; whether Signal, WhatsApp, Mastodon, Slack or LinkedIn pick the card up as
+  intended can only be checked after a deploy, and only by the owner.
 - **A friend/family session** beyond the owner's own; needs the repo public or collaborators added.
 - **Play Console**: not created. Owner-side steps in §14.2; policy URL `https://laberampel.de/privacy`.
 

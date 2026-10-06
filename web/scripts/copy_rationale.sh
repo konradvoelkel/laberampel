@@ -13,7 +13,9 @@ cp "$src/index.html" "$dst/index.html"
 [ -f "$src/de.html" ] && cp "$src/de.html" "$dst/de.html"
 # The page must stay static: the app's CSP (web/index.html) is default-src 'self', so any script
 # or external resource on this page would be blocked when it's opened from within the app.
-if grep -qiE '<script|https?://' "$dst"/*.html; then
+# <meta property="og:..."> and <link rel="canonical"> name absolute URLs by definition (§45);
+# no renderer ever fetches them, so they are not external *resources*. Everything else is.
+if grep -vhiE '<(meta property="og:|link rel="canonical")' "$dst"/*.html | grep -qiE '<script|https?://'; then
   echo "warning: the rationale page references scripts or external URLs; the CSP will block them" >&2
 fi
 echo "copied to $dst"

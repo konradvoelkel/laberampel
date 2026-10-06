@@ -2013,3 +2013,91 @@ fired correctly, and the session summary correctly reported real, non-zero speec
 Browser tests: 84 (`npm test` in `web/`), up from 80 -- one new file (`replay_capture.js`) picked up
 by the static scan, `privacy.html` and `rationale/{index,de}.html` added to the same scan and
 passing it.
+
+## 45. Open Graph: what a shared laberampel.de link looks like (2026-10-06)
+
+Every page of the site had `<title>` and (on the two landing pages) a `<meta name="description">`,
+and nothing else. Pasted into Signal, WhatsApp, Mastodon, Slack, LinkedIn or a forum, a
+`laberampel.de` link therefore rendered as a bare URL or, at best, a grey favicon chip — which for
+a project whose whole pitch has to be made *before* anyone installs anything is the worst place to
+be invisible. Fixed across all seven public pages.
+
+### 45.1 The card image is generated, not drawn
+
+`tools/render_social_card.py` renders `site/social/card-en.png` and `card-de.png`, 1200×630 (the
+size every crawler scales from; below 600×315 several of them silently fall back to the small
+square card). The script builds an SVG and shells out to inkscape, exactly as
+`tools/render_store_assets.py` already does for the Play icon, and the PNGs are committed —
+`site/build.sh` must not start depending on inkscape, and the cards change about as often as the
+launcher icon does.
+
+Not one colour is typed in it (§38). The magenta gradient is `light.primary` → `light.on_primary_container`
+from `tools/brand_palette.py`, the quieter lines are `light.primary_container`, and the three bars
+are the first three of the Okabe-Ito eight from `tools/speaker_palette.py` — the same three the app
+icon draws, in the icon's own proportions. So the picture is the product's own: three voices, three
+very unequal shares of the room. Changing the brand hue regenerates the card; it cannot drift.
+
+The first draft had the English tagline running underneath the bars, which is invisible in a
+one-line SVG diff and obvious in the PNG. `check_fit()` now measures every line with PIL against
+the 600 px text column before rendering and refuses to write a card whose text would collide — the
+fonts installed differ per machine, so this is a per-render check, not a one-off. `--check`
+re-renders into a temporary directory and compares, so a stale committed PNG is detectable.
+
+### 45.2 The tags, and why `site/build.sh` checks them
+
+All seven pages (`/`, `/de.html`, `/impressum`, `/privacy`, `/docs/rationale/` and its German
+twin, and `/app/`) now carry `og:type/site_name/locale/locale:alternate/url/title/description/image`
+with `og:image:{type,width,height,alt}`, plus `twitter:card=summary_large_image` and a
+`rel="canonical"`. German pages point at `card-de.png` and declare `de_DE`; English ones at
+`card-en.png` and `en_GB`. Three pages that had no `<meta name="description">` at all (Impressum,
+both rationale pages, the browser app) gained one, since `og:description` would otherwise have had
+nothing to agree with. `/privacy` is generated, so its head lives in `site/build.sh`'s heredoc.
+
+Open Graph resolves nothing relative, so each page has to name `https://laberampel.de` in its own
+head — the kind of string that rots in silence, because a wrong card is something only a crawler
+ever sees. So `site/build.sh` now sources `site/site.env` (the one file that names the domain) and,
+before precompressing, re-reads the built tree: the seven pages must each carry a complete card,
+and *every* absolute `og:`/canonical URL anywhere in the output must start with
+`https://$SITE_DOMAIN` and resolve to a file this build actually produced (with `/privacy` →
+`privacy.html`, as Caddy serves it). Both halves were negative-tested: a renamed card and a changed
+`SITE_DOMAIN` each fail the build with exit 1.
+
+### 45.3 The one deliberate exception to the browser app's no-URL rule
+
+`web/index.html` and `web/rationale/*.html` are inside `web/`, which `test/no_network.test.mjs`
+scans for *any* absolute http(s) URL — and it duly failed on the new tags, which is the whole point
+of that test. §44.1 hit the same wall three days earlier and resolved it the other way: a
+cross-reference to the hosted privacy policy was **dropped rather than excepted**, and that was
+right. This case is genuinely different and the difference is worth naming, because "§44 said no"
+is otherwise the obvious objection:
+
+* that link was for a human to follow, and a relative one worked just as well; Open Graph has no
+  relative form at all, so the alternative here is not a different URL but no card;
+* a `<meta property="og:…">` is read by crawlers off the *served* HTML. The page never fetches it,
+  no browser requests it, and the CSP is untouched — nothing about the app's behaviour changes.
+
+The exception is kept narrow and made to pay for itself: `SOCIAL_TAG` cuts only
+`<meta property="og:…" content="…">` and `<link rel="canonical" href="…">` out of the per-file
+scan, and two new tests then re-read what was cut — every URL let through must be on
+`https://laberampel.de`, at least three must exist (so the scan cannot pass by the tags having
+quietly vanished), and `index.html` must carry a complete, correctly-sized card. The third-party
+script/stylesheet test skips `rel="canonical"`, which is metadata rather than a loaded resource.
+Negative-tested: repointing one `og:image` at `evil.example` fails the suite. Browser tests: **86**,
+up from 84.
+
+`app/scripts/copy_rationale.sh` and `web/scripts/copy_rationale.sh` warn on external URLs in the
+rationale page for the same reason (offline WebView, `default-src 'self'`); both now exclude the
+same two tag shapes, with the same argument in a comment. The copies under
+`app/src/main/assets/rationale/` and `web/rationale/` therefore carry the tags too — inert in a
+WebView with JavaScript and network off, and the canonical tag correctly points the hosted
+duplicate at `/docs/rationale/`.
+
+### 45.4 Not deployed
+
+Verified end to end against the built tree served locally: all seven pages return the expected
+`og:url`, `og:title`, `og:image` and `twitter:card`, each card image is served as `image/png`, and
+the landing page itself is unchanged visually (the only requests it makes are still `site.css` and
+the icon). **Nothing was deployed** — `site/deploy.sh` is live infrastructure and needs the owner's
+go-ahead. When it is deployed, note that platforms cache cards aggressively: already-shared links
+keep their old blank preview until each platform re-crawls, and Facebook's and LinkedIn's debuggers
+force that by hand if it matters.

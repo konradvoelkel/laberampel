@@ -34,6 +34,15 @@ const files = walk(WEB);
 // without a microphone, never user-facing) -- same-origin only, like the other three.
 const FETCH_ALLOWED = new Set(['js/pipeline/ort.js', 'js/audio/pipeline_worker.js', 'sw.js', 'test/parity.js', 'js/audio/replay_capture.js']);
 const STORAGE_ALLOWED = new Set(['js/settings.js']);
+// Open Graph (DEVELOPMENT_PLAN.md §45). A sharing card is worthless with relative URLs, so
+// <meta property="og:..."> and <link rel="canonical"> are the one place in web/ allowed to name
+// a host. They are metadata read by crawlers off the served HTML; the page itself never fetches
+// them, so nothing here widens the CSP. The hole is kept narrow on purpose: these tags are cut
+// out before the per-file scan below, and the test right after it re-reads every URL that was
+// cut out and insists it points at the site's own origin and nowhere else.
+const SITE_ORIGIN = 'https://laberampel.de';
+const SOCIAL_TAG = /<meta property="og:[a-z_:]+" content="[^"]*"|<link rel="canonical" href="[^"]*"/g;
+const socialUrls = (html) => (html.match(SOCIAL_TAG) ?? []).flatMap((t) => t.match(/https?:\/\/[^\s'"`<>)]+/g) ?? []);
 
 describe('no network, no storage (static scan of web/)', () => {
   test('scans a meaningful set of files', () => {
@@ -42,7 +51,7 @@ describe('no network, no storage (static scan of web/)', () => {
 
   for (const file of files) {
     const rel = relative(WEB, file);
-    const code = stripComments(readFileSync(file, 'utf8'), file);
+    const code = stripComments(readFileSync(file, 'utf8'), file).replace(SOCIAL_TAG, '');
     test(`${rel}: no absolute URLs, no network APIs beyond allowed same-origin fetch, no storage`, () => {
       const urls = code.match(/https?:\/\/[^\s'"`<>)]+/g) ?? [];
       assert.deepEqual(urls, [], `absolute URL(s) in ${rel}: ${urls.join(', ')}`);
@@ -87,9 +96,36 @@ describe('no network, no storage (static scan of web/)', () => {
     for (const file of files.filter((f) => f.endsWith('.html'))) {
       const html = readFileSync(file, 'utf8');
       for (const m of html.matchAll(/<(?:script|link)[^>]*(?:src|href)="([^"]+)"/g)) {
+        if (m[0].startsWith('<link rel="canonical"')) continue; // metadata, not a loaded resource
         assert.ok(!/^(https?:)?\/\//.test(m[1]), `${relative(WEB, file)} references ${m[1]}`);
       }
     }
+  });
+
+  test('the only absolute URLs in web/ are sharing-card tags pointing at the site itself', () => {
+    let found = 0;
+    for (const file of files.filter((f) => f.endsWith('.html'))) {
+      for (const url of socialUrls(readFileSync(file, 'utf8'))) {
+        assert.ok(url.startsWith(`${SITE_ORIGIN}/`),
+          `${relative(WEB, file)}: ${url} is not on ${SITE_ORIGIN}`);
+        found += 1;
+      }
+    }
+    // If the tags ever vanish the scan above would pass for the wrong reason, so say so here.
+    assert.ok(found >= 3, `only ${found} og:/canonical URLs found; index.html should carry a card`);
+  });
+
+  test('index.html carries a complete Open Graph card', () => {
+    const html = readFileSync(join(WEB, 'index.html'), 'utf8');
+    for (const tag of ['og:type', 'og:title', 'og:description', 'og:url', 'og:image',
+                       'og:image:width', 'og:image:height', 'og:image:alt']) {
+      assert.match(html, new RegExp(`<meta property="${tag}" content="[^"]+"`), `no ${tag}`);
+    }
+    assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+    assert.match(html, /<link rel="canonical" href="[^"]+">/);
+    // The card is 1200x630 (tools/render_social_card.py); the declared size must be the real one.
+    assert.match(html, /<meta property="og:image:width" content="1200">/);
+    assert.match(html, /<meta property="og:image:height" content="630">/);
   });
 
   test('the vendored onnxruntime-web is present and its CDN fallback is overridden (informational)', (t) => {
