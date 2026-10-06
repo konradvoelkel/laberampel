@@ -112,8 +112,21 @@ HTML
 rm "$out/privacy.body.md"
 
 # --- /app/ ---------------------------------------------------------------------------------------
+# This is a denylist, so anything added to web/ later ships unless someone remembers to add it
+# here -- reports/ and scenarios/ (§44, 2026-10-03) were a deploy away from being published at
+# /app/reports/ before the check below was written. Add new non-app directories here AND rely on
+# the guard: the deployed app is HTML/CSS/JS/binaries, so a .md or .adoc in it is a working
+# document that leaked, not a page.
 rsync -a --exclude='test/' --exclude='scripts/' --exclude='package.json' --exclude='README.md' \
-  --exclude='node_modules/' --exclude='.*' "$repo/web/" "$out/app/"
+  --exclude='node_modules/' --exclude='.*' --exclude='reports/' --exclude='scenarios/' \
+  "$repo/web/" "$out/app/"
+# THIRD_PARTY_PROVENANCE.md is the exception and is meant to be here: site/impressum.html links
+# it as the browser app's licence list, so it is a published page, not a leaked working document.
+stray=$(find "$out/app" -type f \( -name '*.md' -o -name '*.adoc' \) \
+  ! -name 'THIRD_PARTY_PROVENANCE.md' -printf '%P\n')
+[ -z "$stray" ] || { echo "build.sh: working documents would be published under /app/:" >&2
+  echo "$stray" | sed 's/^/  /' >&2
+  echo "build.sh: exclude their directory in the rsync above, or move them out of web/" >&2; exit 1; }
 # CACHE_VERSION = hash of every file the worker would cache, so the offline copy refreshes exactly
 # when something changed (web/README.md: otherwise a manual bump per release).
 apphash=$(cd "$out/app" && find . -type f ! -name sw.js -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12)
