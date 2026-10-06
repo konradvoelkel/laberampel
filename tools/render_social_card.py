@@ -14,7 +14,7 @@ bars from the speaker palette's Okabe-Ito eight (tools/speaker_palette.py), whic
 the app icon draws. The bars are the app's own picture of itself -- three voices, three shares
 of the room -- so the card shows what the product does rather than a logo.
 """
-import argparse, hashlib, shutil, subprocess, sys, tempfile
+import argparse, hashlib, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from brand_palette import build as brand_tokens
@@ -23,6 +23,20 @@ from speaker_palette import OKABE
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'site/social'
 W, H = 1200, 630
+
+def site_domain():
+    """The card prints the domain, so it reads it where site/site.env says it is kept.
+
+    bubatzblick's equivalent (deploy/img/og.py) deliberately keeps the domain *out* of its card,
+    which is the cheaper choice: its image survives a rename untouched. This card shows it,
+    because a link shared where the URL itself is hidden (a Mastodon card, a Slack unfurl) should
+    still say where it goes -- the cost is that a domain change means re-rendering, which is why
+    the string is read rather than typed. site/build.sh checks the HTML against the same file.
+    """
+    for line in (ROOT / 'site/site.env').read_text(encoding='utf-8').splitlines():
+        if line.startswith('SITE_DOMAIN='):
+            return line.split('=', 1)[1].strip()
+    raise SystemExit('render_social_card: no SITE_DOMAIN in site/site.env')
 
 # The wording is the pages' own: <title> and <meta name="description"> compressed to what fits
 # on a card at thumbnail size. Keep in step with site/index.html and site/de.html. Lines must
@@ -48,7 +62,7 @@ def lines(card):
     for l in card['lede']:
         yield l, 34, False
     yield card['claim'], 30, True
-    yield 'laberampel.de', 28, False
+    yield site_domain(), 28, False
 
 def check_fit(lang):
     """Refuse to render text that would run into the bar column (fonts differ per machine)."""
@@ -95,7 +109,7 @@ def svg(lang):
 <text x="{TEXT_X}" y="288" font-size="34" fill="{white}">{card['lede'][0]}</text>
 <text x="{TEXT_X}" y="334" font-size="34" fill="{white}">{card['lede'][1]}</text>
 <text x="{TEXT_X}" y="428" font-size="30" font-weight="600" fill="{tint}">{card['claim']}</text>
-<text x="{TEXT_X}" y="540" font-size="28" fill="{tint}" opacity="0.85">laberampel.de</text>
+<text x="{TEXT_X}" y="540" font-size="28" fill="{tint}" opacity="0.85">{site_domain()}</text>
 </g>
 </svg>'''
 
