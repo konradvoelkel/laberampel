@@ -2092,12 +2092,28 @@ same two tag shapes, with the same argument in a comment. The copies under
 WebView with JavaScript and network off, and the canonical tag correctly points the hosted
 duplicate at `/docs/rationale/`.
 
-### 45.4 Not deployed
+### 45.4 Deployed 2026-10-07, and what the dry run caught first
 
-Verified end to end against the built tree served locally: all seven pages return the expected
-`og:url`, `og:title`, `og:image` and `twitter:card`, each card image is served as `image/png`, and
-the landing page itself is unchanged visually (the only requests it makes are still `site.css` and
-the icon). **Nothing was deployed** — `site/deploy.sh` is live infrastructure and needs the owner's
-go-ahead. When it is deployed, note that platforms cache cards aggressively: already-shared links
-keep their old blank preview until each platform re-crawls, and Facebook's and LinkedIn's debuggers
-force that by hand if it matters.
+Verified against the built tree served locally first, then on the owner's go-ahead deployed with
+`DOWNLOAD_VERSION=0.1.3 APK_BUILD_DATE=2026-09-29 KEEP_DOWNLOAD=1` — the pages-only shape (§39.1),
+since the tree is at 0.1.4 while 0.1.3 is published. 64 files, `/download/` untouched.
+
+**The dry run earned its keep.** It showed `web/reports/` and `web/scenarios/` — §44's think-aloud
+UX reports and persona scenarios — going up as `/app/reports/` and `/app/scenarios/`. Nothing links
+to them and nothing ever meant to publish them: `site/build.sh`'s rsync exclude list predates
+2026-10-03, when §44 added those directories. §44 had been careful about exactly this for the audio
+fixture, which it put under `test/` so it would ship inert; that care had no effect on a directory
+the denylist had never heard of. Fixed before deploying, and because a denylist cannot be repaired
+only by extending it, the build now also fails on any `.md`/`.adoc` left under the assembled
+`/app/` — which is a working document that leaked, since the deployed app is HTML, CSS, JS and
+binaries. `THIRD_PARTY_PROVENANCE.md` is excepted by name, because `site/impressum.html` links it
+as the browser app's licence list. The guard told those two cases apart on its first run.
+
+Confirmed live afterwards: all seven pages return the expected `og:url`, `og:title`, `og:image`,
+`og:image:alt` and `twitter:card`; both cards are served as `image/png` (122 kB / 126 kB); the
+reports, the scenarios and the audio fixture all 404; `/download/SHA256SUMS` still lists the 0.1.3
+APKs unchanged. This deploy also carried §44's browser-app work live for the first time — the
+replay mode, `app/privacy.html` and the local rationale copies.
+
+Platforms cache cards aggressively: links shared before today keep their old blank preview until
+each platform re-crawls, and Facebook's and LinkedIn's debuggers force that by hand if it matters.
