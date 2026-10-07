@@ -173,6 +173,9 @@ both apps ship (§35.1).
 
 ## Next steps
 
+0a. **Owner, a decision**: §47 ranks what to do next (testing, refactoring, upgrades); 47.5 has
+   the proposed order, and 47.3 item 5 (the deprecated Jetpack Security library under the
+   profile store) needs the owner's route.
 0. **Owner, ten minutes with the Pixel**: sideload the Compose build (`assembleRelease`, the
    `app-arm64-v8a-release.apk` slice; versionCode 6 / 0.1.4 is unpublished, nothing on
    `/download/` changes) and walk through §46.7's "not verified" list, TalkBack on.

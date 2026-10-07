@@ -62,14 +62,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -103,9 +103,11 @@ data class MainScreenActions(
 fun MainScreen(vm: MainScreenModel, actions: MainScreenActions, modifier: Modifier = Modifier) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        vm.snackbars.receiveAsFlow().collect { res -> snackbarHostState.showSnackbar(context.getString(res)) }
+    // LocalResources, not LocalContext: it follows configuration changes, so a snackbar after a
+    // locale switch reads in the new language.
+    val resources = LocalResources.current
+    LaunchedEffect(resources) {
+        vm.snackbars.receiveAsFlow().collect { res -> snackbarHostState.showSnackbar(resources.getString(res)) }
     }
     val mode = vm.effectiveMode()
     val tableView = vm.tableViewFor(isLandscape)
@@ -564,7 +566,7 @@ private fun RingBlock(vm: MainScreenModel, mode: SessionMode, visible: Map<Int, 
             isCurrent = vm.isSessionRunning && vm.currentSpeakerSlot == slot,
         )
     }
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     val description = if (slices.isEmpty()) {
         stringResource(R.string.ring_description_empty)
     } else {
@@ -605,7 +607,7 @@ private fun LegendRow(vm: MainScreenModel, mode: SessionMode, slice: RingSlice, 
                 .size(14.dp)
                 .clip(CircleShape)
                 .background(Color(slice.color))
-                .semantics { invisibleToUser() },
+                .semantics { hideFromAccessibility() },
         )
         Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         Text(

@@ -65,10 +65,12 @@ German copy, Play Console).
   the emulator by hand (§30.12).
 - After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`. The
   goldens are composables rendered through `PreviewMainModel` (test source set), not layouts.
-- Two Compose traps that cost a device run each (§46.7): Material 3's extended FAB keeps its
-  text out of the merged semantics, so a button that must be found by its label needs an explicit
-  `contentDescription`; and `rememberSaveable` without a `key` is positional, so state that must
-  survive a portrait/landscape switch (two call sites) needs `key = "..."`.
+- Two Compose traps that cost a device run each (§46.7, §46.8): Material 3's extended FAB keeps
+  its text out of the merged semantics, so a button that must be found by its label needs an
+  explicit `contentDescription`; and `rememberSaveable` is positional (and its `key` parameter is
+  deprecated), so state that must survive a portrait/landscape switch composed from two call
+  sites belongs in the ViewModel -- the focused enrolment tile goes freeze → arm → take through
+  `EnrolmentTilesState` around the recreation.
 - `origin` is `https://github.com/konradvoelkel/laberampel`, local `master` tracks `origin/main`,
   **private** (verify with `gh api`, not `git ls-remote`). Pushing or changing visibility needs the
   owner's explicit go-ahead each session. `gh` is authenticated as the owner.

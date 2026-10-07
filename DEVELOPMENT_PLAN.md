@@ -2336,3 +2336,157 @@ code review, since the emulator has no voices to make a speaker card; the one ne
 a session's draft. On the 465 dp tall AVD the Level-only band label sits under the floating button
 until the page is scrolled, as it did under the CoordinatorLayout's FAB -- a Pixel is taller, but
 look once.
+
+### 46.8 Lint and deprecations the migration left behind (2026-10-07, later)
+
+`lintDebug` after the migration: 3 errors, 43 warnings. The errors were all §46's own -- two
+indentation leftovers from splitting the dialog bodies out, and the snackbar reading strings
+through `LocalContext` (not configuration-aware; `LocalResources` is the Compose way) -- and are
+fixed. The compiler's deprecation list, also §46's own, is fixed too: `invisibleToUser()` →
+`hideFromAccessibility()`; the deprecated `databaseEnabled` on the WebView dropped; the UI suites
+on `junit4.v2.createAndroidComposeRule` (StandardTestDispatcher); and the keyed `rememberSaveable`
+the rotation fix relied on is gone -- Compose deprecates the `key` parameter outright. The tiles'
+field values and the focused tile now live in `EnrolmentTilesState`, which the ViewModel owns and
+which therefore survives the recreation by itself; the one thing a recreation still has to carry
+is *which* tile had the caret at save time, and that goes freeze → arm → take: `MainActivity`
+freezes it in `onSaveInstanceState` (before the teardown's own focus loss), arms it in `onCreate`
+only when `savedInstanceState != null`, and the new composition takes it once. A freeze with no
+recreation after it arms nothing, so a backgrounding never focuses a stale tile. Two JVM cases
+pin the hand-over and the raw-text-vs-trimmed-name split; 105 unit tests. Lint is now **0 errors,
+41 warnings**, almost all older than §46 (§47.1 has the list). The `Service` reference in the
+ViewModel is a deliberate `@SuppressLint("StaticFieldLeak")`: released in `detachService()` and
+`onSessionStopping()`, it never outlives the binding.
+
+## 47. After Compose: testing, refactoring, modernisation -- an assessment (2026-10-07)
+
+The owner asked, right after §46 landed, what more solid testing, what refactoring and what
+further modernising the project could use. This is the survey and a ranked answer; nothing in it
+is implemented. Effort estimates are in sessions of a few hours.
+
+### 47.1 Where things stand
+
+**Versions** (stable releases checked 2026-10-07):
+
+| Component | Have | Latest stable | Note |
+|---|---|---|---|
+| AGP | 9.3.0 | 9.4.1 | |
+| Kotlin + Compose compiler plugin | 2.4.10 | 2.4.20 | one `version.ref` |
+| Gradle | 9.7.1 | 9.8.1 | |
+| Compose BOM | 2026.09.00 | 2026.09.00 | current |
+| kotlinx-coroutines | catalog 1.7.3, resolves 1.9.0 | 1.11.0 | the catalog lies by two minors |
+| android-vad (JitPack) | 2.0.6 | 2.0.10 | check its onnxruntime transitive against §13 first |
+| onnxruntime-android | 1.28.0 | 1.30.0 | pinned by §13; a bump needs the three checks |
+| security-crypto | 1.1.0 | 1.1.0 | **the library is deprecated**; `MasterKey`/`EncryptedFile` warn at 9 sites |
+| Paparazzi | 2.0.0-alpha05 | 2.0.0-alpha05 | current |
+| compileSdk / targetSdk | 37 / 36 | 37 / 37 | lint `OldTargetApi`; Android 17's behaviour changes to read |
+
+**Lint** (`lintDebug`, 0 errors, 41 warnings): `UseKtx` ×12 (every `prefs.edit()` in
+`AppSettings`), `UnusedResources` ×9 (`black`, `white`, `ic_add_24`, `ic_remove_24` and five
+strings of the old +/− stepper), `PluralsCandidate` ×6 (`%1$d people` is one; `percent`, `days`,
+`used` are judgment calls), `NewerVersionAvailable` ×5 and `AndroidGradlePluginVersion` ×2,
+`ObsoleteSdkInt` ×3 (minSdk 29 makes two `SDK_INT` checks and the `mipmap-anydpi-v26` folder
+redundant), `InlinedApi`, `OldTargetApi`, `DataExtractionRules`, `NotShrinkingResources`
+(deliberate, §30.12).
+Lint is not part of CI; `lintVitalRelease` runs on release builds only.
+
+**CI** (`android-ci.yml`): unit tests and `assembleDebug` on push to `main`. No lint, no
+instrumented run, actions not pinned by SHA (playbook §4). `./gradlew --configuration-cache help`
+works today; `gradle.properties` does not enable it and there is no `gradle-daemon-jvm.properties`.
+
+**Shape**: `AudioCaptureService` 787 lines, `MainViewModel` 763, `MainScreen` 727, `MainDialogs`
+428; one flat package of 36 files; `org.json` in two classes; `AppSettings` is SharedPreferences
+mirrored by hand into ten snapshot-state properties of the ViewModel plus three sync functions.
+
+### 47.2 Testing, ranked by what it would catch
+
+1. **Compose UI tests against a fake model, no service.** `createComposeRule()` +
+   `MainScreen(fake)` can drive the flows the emulator cannot reach because it has no voices:
+   tap a card → rename → colour → consent (disabled until ticked) → remember → forget; settings
+   Save / Reset / Cancel and the live knob; table-view toggle; the level-only block and its
+   button. A mutable `FakeMainModel` in `androidTest` (the Paparazzi one in `test/` is fixed by
+   design; a small shared source set would serve both). One session; closes the largest hole left
+   by §46.7.
+2. **A wider Paparazzi matrix.** The fake model takes parameters: running state with three cards,
+   bars, the current-speaker outline, a "might be two people" and a quiet hint; the summary; the
+   ring with a legend; level-only running; landscape; the rename body of a remembered speaker;
+   the consent body. Half a session; the cheapest regression net the project can have.
+3. **Locale parity test** (playbook §3.7, AK's `StringResourceLocalizationTest`): key, plural and
+   array parity EN↔DE, placeholder parity, no identical copy. Half a session; the one testing ✗ in
+   the playbook's LA column.
+4. **ViewModel tests on the JVM.** Needs 47.3 item 2 first; then `applyEnrolmentNames`'s slot
+   mapping, the start Intent's extras, freeze/clear of the summary, rename/forget bookkeeping, and
+   a `SavedStateHandle` round trip -- all pure logic today, all untested. One session with the
+   refactor.
+5. **CI that runs what exists**: `lintDebug` (0 errors now, so it can gate), the instrumented
+   suite on an emulator job (KVM runner; the model fetch step is already there), actions pinned by
+   SHA. One session; the biggest gain per hour, because nobody runs the 31 instrumented tests
+   locally before a push.
+6. **The release drive as a script.** What §46.7 did by hand -- install the slice, grant, walk
+   every screen, both orientations, read logcat -- as `app/scripts/drive_release.sh`, so the R8
+   check of §30.12 is repeatable. Half a session.
+7. **Small additions to the existing UI suite**: the overflow → rationale item (the playbook's
+   "menus are untested surface"), the knob's `ProgressBarRangeInfo` and the chips' selectable
+   semantics (what TalkBack sees). An hour.
+
+### 47.3 Refactoring, ranked by what it unlocks
+
+1. **Observable settings instead of the mirror.** `AppSettings` keeps SharedPreferences but holds
+   its values as snapshot state itself (one `mutableStateOf` per key, written through), and the
+   ViewModel reads it directly: about 80 lines of mirror and three sync functions go, and a
+   setting can never be stale on screen. DataStore would do the same with a new dependency and an
+   async API; not needed. Half a session.
+2. **Interfaces for `AppSettings` and `SpeakerProfileStore`**, constructor-injected through a
+   `ViewModelProvider.Factory` in `MainActivity` (no DI framework): the ViewModel becomes a plain
+   JVM subject (47.2 item 4). Half a session.
+3. **Split by concern.** `MainViewModel` → `SpeakerIdentities` (names, colours, profile ids,
+   remember/forget), `SessionSummary` (the frozen values and their saved state), the ViewModel as
+   coordinator; `MainScreen.kt` → `SetupBlock.kt`, `SpeakerList.kt`, `RingBlock.kt`,
+   `LevelBlock.kt`. Hygiene; do it together with 1 and 2. One session.
+4. **`SavedStateHandle.saved()` delegates** (lifecycle 2.9+, kotlinx-serialization, which is
+   already on the classpath transitively) replace the fifteen keys and five restore functions.
+   Half a session, about 100 lines fewer.
+5. **`SpeakerProfileStore` off the deprecated Jetpack Security.** The library has no successor;
+   the options are Android Keystore AES-GCM directly (about 60 lines, no dependency: `security-
+   crypto`, Tink and the four `-dontwarn` rules leave, the metadata loses a dozen components) or
+   Tink directly (keeps the dependency). Either needs a migration for existing profiles or a
+   purge-and-say-so like §30.9. This is the one consented persistence path (§11.2), so the owner
+   decides the route. One session plus the decision. `org.json` → kotlinx-serialization in the
+   same pass.
+6. **The VAD library's `Mode` enum in the UI contract** (`MainScreenModel.commitSettings(Mode)`):
+   wrap in a three-value `VadSensitivity` of the app's own, so the screen depends on no library
+   type. An hour.
+7. **`AudioCaptureService`'s capture loop as a `SessionPipeline` class** with a frame source
+   interface, testable on the JVM with recorded frames (the harness already mirrors it in Python).
+   Larger, and §46 left the pipeline untouched on purpose; listed, not recommended now.
+8. **Package structure** (`ui`, `session`, `pipeline`, `store`): defer. Comments and this file cite
+   class names, and the manifest's `.MainActivity` would need full names.
+
+### 47.4 Modernisation, ranked
+
+1. **One toolchain bump through the §36 ritual**: AGP 9.4.1, Kotlin 2.4.20 with its Compose
+   plugin, Gradle 9.8.1, the coroutines catalog aligned to what resolves (or 1.11.0), android-vad
+   2.0.10 after its changelog and the §13 checks on its onnxruntime transitive; targetSdk 37 after
+   reading Android 17's behaviour changes. Half a session plus the ritual.
+2. **Build plumbing**: `gradle-daemon-jvm.properties` (the `JAVA_HOME` trap in CLAUDE.md goes
+   away), `org.gradle.configuration-cache=true` (works today), lint in CI. An hour.
+3. **Adaptive layout**: `material3-adaptive`'s `WindowSizeClass` instead of
+   `LocalConfiguration.orientation` -- tablets, foldables and split screen get the two columns by
+   width, a phone in landscape still does. Half a session; a few new artifacts.
+4. **Baseline profile** for Compose cold start (a macrobenchmark module, a managed device,
+   regenerated per release): the measurable answer to §46.1's startup worry on the 2023 mid-range
+   tier of decision 2. One session.
+5. **Lint hygiene**: the nine unused resources, `prefs.edit { }` ×12, the two `SDK_INT` checks,
+   the plurals worth being plurals; then `warningsAsErrors` or a baseline so it stays clean. Half
+   a session.
+6. **Material 3 Expressive** (`MaterialExpressiveTheme`): optional and a brand question (§38).
+   Predictive back: on by default at targetSdk 36; check the dialogs once. JUnit 5 on the JVM tier:
+   not worth the plugin and its supply chain.
+
+### 47.5 Recommended order
+
+1. 47.4 items 1, 2 and 5 with 47.2 item 5: one session -- current toolchain, clean lint, CI
+   that runs lint and the instrumented suite.
+2. 47.3 items 1-3 with 47.2 items 1, 2 and 4: one to two sessions -- the ViewModel testable and
+   smaller, the screens' states all under Paparazzi, the dialog flows under Compose UI tests.
+3. 47.3 item 5 after the owner's decision on the Keystore route; 47.3 item 4 alongside.
+4. 47.4 items 3 and 4 when a tablet or a slow phone is in reach to measure on.

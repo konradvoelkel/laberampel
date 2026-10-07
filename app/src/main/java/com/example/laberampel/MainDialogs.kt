@@ -221,119 +221,119 @@ internal fun SettingsDialogBody(
     onKnob: (Float) -> Unit,
 ) {
     val running = vm.isSessionRunning
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .testTag(TestTags.SETTINGS_SCROLL),
-            ) {
-                SectionTitle(stringResource(R.string.settings_vad_sensitivity_label))
-                // VAD sensitivity is read only at AudioCaptureService.onStartCommand -- a
-                // mid-session change would do nothing, so the control stays disabled while running.
-                Column(Modifier.selectableGroup().padding(top = 4.dp).testTag(TestTags.SETTINGS_VAD_GROUP)) {
-                    AppSettings.SELECTABLE_VAD_MODES.forEach { mode ->
-                        RadioRow(
-                            text = stringResource(
-                                when (mode) {
-                                    Mode.AGGRESSIVE -> R.string.settings_vad_aggressive
-                                    Mode.VERY_AGGRESSIVE -> R.string.settings_vad_very_aggressive
-                                    else -> R.string.settings_vad_normal
-                                },
-                            ),
-                            selected = draftVadMode == mode.name,
-                            onSelect = { onVadMode(mode.name) },
-                            enabled = !running,
-                        )
-                    }
-                }
-                Hint(stringResource(R.string.settings_applies_next_session), Modifier.padding(top = 8.dp))
-
-                SectionTitle(stringResource(R.string.settings_threshold_label), Modifier.padding(top = 20.dp))
-                // What the knob is for, in the words someone would use to notice the problem
-                // (§29.4 W3). The control itself stays visible (decision 8).
-                Hint(stringResource(R.string.settings_threshold_hint), Modifier.padding(top = 2.dp))
-                PresetChips(
-                    selected = GroupPreset.matching(draftKnob),
-                    onSelect = vm::applyPreset,
-                    modifier = Modifier.padding(top = 8.dp),
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .testTag(TestTags.SETTINGS_SCROLL),
+    ) {
+        SectionTitle(stringResource(R.string.settings_vad_sensitivity_label))
+        // VAD sensitivity is read only at AudioCaptureService.onStartCommand -- a
+        // mid-session change would do nothing, so the control stays disabled while running.
+        Column(Modifier.selectableGroup().padding(top = 4.dp).testTag(TestTags.SETTINGS_VAD_GROUP)) {
+            AppSettings.SELECTABLE_VAD_MODES.forEach { mode ->
+                RadioRow(
+                    text = stringResource(
+                        when (mode) {
+                            Mode.AGGRESSIVE -> R.string.settings_vad_aggressive
+                            Mode.VERY_AGGRESSIVE -> R.string.settings_vad_very_aggressive
+                            else -> R.string.settings_vad_normal
+                        },
+                    ),
+                    selected = draftVadMode == mode.name,
+                    onSelect = { onVadMode(mode.name) },
+                    enabled = !running,
                 )
-                RotaryKnob(
-                    value = draftKnob,
-                    onValueChange = onKnob,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
-                )
-                Hint(
-                    stringResource(if (running) R.string.settings_threshold_applies_live else R.string.settings_applies_next_session),
-                    Modifier.padding(top = 8.dp),
-                )
+            }
+        }
+        Hint(stringResource(R.string.settings_applies_next_session), Modifier.padding(top = 8.dp))
 
-                SectionTitle(stringResource(R.string.settings_remembered_speakers_label), Modifier.padding(top = 24.dp))
-                Text(
-                    stringResource(R.string.settings_remembered_speakers_count, vm.rememberedSpeakerCount, SpeakerProfileStore.MAX_PROFILES),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-                TextButton(onClick = vm::requestWipeConfirm, modifier = Modifier.padding(top = 4.dp).offset(x = (-12).dp).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.settings_wipe_remembered_speakers))
-                }
+        SectionTitle(stringResource(R.string.settings_threshold_label), Modifier.padding(top = 20.dp))
+        // What the knob is for, in the words someone would use to notice the problem
+        // (§29.4 W3). The control itself stays visible (decision 8).
+        Hint(stringResource(R.string.settings_threshold_hint), Modifier.padding(top = 2.dp))
+        PresetChips(
+            selected = GroupPreset.matching(draftKnob),
+            onSelect = vm::applyPreset,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        RotaryKnob(
+            value = draftKnob,
+            onValueChange = onKnob,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+        )
+        Hint(
+            stringResource(if (running) R.string.settings_threshold_applies_live else R.string.settings_applies_next_session),
+            Modifier.padding(top = 8.dp),
+        )
 
-                // Live, like the knob: someone who turns dimming off mid-session means "stop
-                // dimming now", not "stop dimming next time".
-                CheckboxRow(stringResource(R.string.settings_dim_toggle), vm.dimWhileRunning, vm::updateDimWhileRunning, Modifier.padding(top = 16.dp))
-                Hint(stringResource(R.string.settings_dim_hint))
-                // "Show loudness" (§34.5) for the mode in force, live like dimming.
-                CheckboxRow(stringResource(R.string.settings_show_loudness_toggle), vm.showLoudness(vm.effectiveMode()), vm::setShowLoudness, Modifier.padding(top = 8.dp))
-                Hint(stringResource(R.string.settings_show_loudness_hint))
-                CheckboxRow(
-                    stringResource(R.string.settings_chime_toggle),
-                    vm.chimeAboveLine,
-                    vm::updateChimeAboveLine,
-                    Modifier.padding(top = 8.dp).testTag(TestTags.SETTINGS_CHIME),
-                )
+        SectionTitle(stringResource(R.string.settings_remembered_speakers_label), Modifier.padding(top = 24.dp))
+        Text(
+            stringResource(R.string.settings_remembered_speakers_count, vm.rememberedSpeakerCount, SpeakerProfileStore.MAX_PROFILES),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        TextButton(onClick = vm::requestWipeConfirm, modifier = Modifier.padding(top = 4.dp).offset(x = (-12).dp).heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.settings_wipe_remembered_speakers))
+        }
 
-                // The site and the browser version (§43): the app's only outbound link.
-                SectionTitle(stringResource(R.string.settings_website_label), Modifier.padding(top = 24.dp))
-                Hint(stringResource(R.string.settings_website_hint), Modifier.padding(top = 2.dp).testTag(TestTags.SETTINGS_WEBSITE_HINT))
-                val websiteDescription = stringResource(R.string.settings_open_website_description)
-                TextButton(
-                    onClick = actions.onOpenWebsite,
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .offset(x = (-12).dp)
-                        .heightIn(min = 48.dp)
-                        .testTag(TestTags.SETTINGS_WEBSITE)
-                        .semantics { contentDescription = websiteDescription },
-                ) {
-                    Icon(painterResource(R.drawable.ic_open_in_new_24), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.settings_open_website))
-                }
-                TextButton(
-                    onClick = actions.onOpenLicenses,
-                    modifier = Modifier.padding(top = 16.dp).offset(x = (-12).dp).heightIn(min = 48.dp).testTag(TestTags.SETTINGS_LICENSES),
-                ) {
-                    Text(stringResource(R.string.open_source_licenses))
-                }
+        // Live, like the knob: someone who turns dimming off mid-session means "stop
+        // dimming now", not "stop dimming next time".
+        CheckboxRow(stringResource(R.string.settings_dim_toggle), vm.dimWhileRunning, vm::updateDimWhileRunning, Modifier.padding(top = 16.dp))
+        Hint(stringResource(R.string.settings_dim_hint))
+        // "Show loudness" (§34.5) for the mode in force, live like dimming.
+        CheckboxRow(stringResource(R.string.settings_show_loudness_toggle), vm.showLoudness(vm.effectiveMode()), vm::setShowLoudness, Modifier.padding(top = 8.dp))
+        Hint(stringResource(R.string.settings_show_loudness_hint))
+        CheckboxRow(
+            stringResource(R.string.settings_chime_toggle),
+            vm.chimeAboveLine,
+            vm::updateChimeAboveLine,
+            Modifier.padding(top = 8.dp).testTag(TestTags.SETTINGS_CHIME),
+        )
 
-                // Debug-build-only field-test controls: BuildConfig.DEBUG decides whether the
-                // *controls* are shown; BatteryThermalProfiler's per-build-type source sets decide
-                // whether logging is structurally possible at all. §29.4 W1.4's capture-source
-                // selector must be switchable between sessions without a rebuild.
-                if (BuildConfig.DEBUG) {
-                    CheckboxRow(stringResource(R.string.settings_profiling_toggle), vm.profilingEnabled, vm::updateProfilingEnabled, Modifier.padding(top = 8.dp))
-                    Text(stringResource(R.string.settings_audio_source_label), modifier = Modifier.padding(top = 16.dp))
-                    Column(Modifier.selectableGroup()) {
-                        AppSettings.SELECTABLE_AUDIO_SOURCES.forEachIndexed { index, source ->
-                            RadioRow(
-                                text = MainViewModel.AUDIO_SOURCE_LABELS[index],
-                                selected = vm.audioSource == source,
-                                onSelect = { vm.updateAudioSource(source) },
-                            )
-                        }
-                    }
+        // The site and the browser version (§43): the app's only outbound link.
+        SectionTitle(stringResource(R.string.settings_website_label), Modifier.padding(top = 24.dp))
+        Hint(stringResource(R.string.settings_website_hint), Modifier.padding(top = 2.dp).testTag(TestTags.SETTINGS_WEBSITE_HINT))
+        val websiteDescription = stringResource(R.string.settings_open_website_description)
+        TextButton(
+            onClick = actions.onOpenWebsite,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .offset(x = (-12).dp)
+                .heightIn(min = 48.dp)
+                .testTag(TestTags.SETTINGS_WEBSITE)
+                .semantics { contentDescription = websiteDescription },
+        ) {
+            Icon(painterResource(R.drawable.ic_open_in_new_24), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.settings_open_website))
+        }
+        TextButton(
+            onClick = actions.onOpenLicenses,
+            modifier = Modifier.padding(top = 16.dp).offset(x = (-12).dp).heightIn(min = 48.dp).testTag(TestTags.SETTINGS_LICENSES),
+        ) {
+            Text(stringResource(R.string.open_source_licenses))
+        }
+
+        // Debug-build-only field-test controls: BuildConfig.DEBUG decides whether the
+        // *controls* are shown; BatteryThermalProfiler's per-build-type source sets decide
+        // whether logging is structurally possible at all. §29.4 W1.4's capture-source
+        // selector must be switchable between sessions without a rebuild.
+        if (BuildConfig.DEBUG) {
+            CheckboxRow(stringResource(R.string.settings_profiling_toggle), vm.profilingEnabled, vm::updateProfilingEnabled, Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.settings_audio_source_label), modifier = Modifier.padding(top = 16.dp))
+            Column(Modifier.selectableGroup()) {
+                AppSettings.SELECTABLE_AUDIO_SOURCES.forEachIndexed { index, source ->
+                    RadioRow(
+                        text = MainViewModel.AUDIO_SOURCE_LABELS[index],
+                        selected = vm.audioSource == source,
+                        onSelect = { vm.updateAudioSource(source) },
+                    )
                 }
             }
+        }
+    }
 }
 
 /** Tap-to-rename a speaker card (DEVELOPMENT_PLAN.md §11.1) -- in memory for this process --
@@ -368,36 +368,36 @@ private fun RenameSpeakerDialog(vm: MainScreenModel, slot: Int) {
 @Composable
 internal fun RenameSpeakerDialogBody(vm: MainScreenModel, slot: Int, field: TextFieldValue, onFieldChange: (TextFieldValue) -> Unit) {
     val remembered = vm.speakerProfileIdsBySlot.containsKey(slot)
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = field,
-                    onValueChange = onFieldChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.speaker_rename_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
-                    trailingIcon = {
-                        if (field.text.isNotEmpty()) {
-                            IconButton(onClick = { onFieldChange(TextFieldValue("")) }) {
-                                Icon(painterResource(R.drawable.ic_close_24), contentDescription = stringResource(R.string.speaker_rename_clear))
-                            }
-                        }
-                    },
-                )
-                // The colour swatch is the button's own icon tint -- see it before you tap it.
-                TextButton(onClick = vm::openColorPicker, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-                    Icon(painterResource(R.drawable.ic_palette_24), contentDescription = null, tint = Color(vm.speakerColor(slot)), modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.speaker_color_action))
+    Column(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = field,
+            onValueChange = onFieldChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.speaker_rename_hint)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
+            trailingIcon = {
+                if (field.text.isNotEmpty()) {
+                    IconButton(onClick = { onFieldChange(TextFieldValue("")) }) {
+                        Icon(painterResource(R.drawable.ic_close_24), contentDescription = stringResource(R.string.speaker_rename_clear))
+                    }
                 }
-                // Icon + label text (never icon-only) so its purpose and current state are legible
-                // without relying on the fingerprint glyph alone, to people and to TalkBack.
-                TextButton(onClick = vm::rememberOrForgetTapped, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(painterResource(R.drawable.ic_fingerprint_24), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (remembered) R.string.speaker_forget_action else R.string.speaker_remember_action))
-                }
-            }
+            },
+        )
+        // The colour swatch is the button's own icon tint -- see it before you tap it.
+        TextButton(onClick = vm::openColorPicker, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
+            Icon(painterResource(R.drawable.ic_palette_24), contentDescription = null, tint = Color(vm.speakerColor(slot)), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.speaker_color_action))
+        }
+        // Icon + label text (never icon-only) so its purpose and current state are legible
+        // without relying on the fingerprint glyph alone, to people and to TalkBack.
+        TextButton(onClick = vm::rememberOrForgetTapped, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(painterResource(R.drawable.ic_fingerprint_24), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (remembered) R.string.speaker_forget_action else R.string.speaker_remember_action))
+        }
+    }
 }
 
 /** The consent step required before any voice is ever remembered across sessions (§11.2, the

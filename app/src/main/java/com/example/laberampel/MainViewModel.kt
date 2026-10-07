@@ -1,5 +1,6 @@
 package com.example.laberampel
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Intent
 import androidx.compose.runtime.getValue
@@ -176,6 +177,10 @@ class MainViewModel(application: Application, private val savedState: SavedState
     override val snackbars = Channel<Int>(Channel.BUFFERED)
     val events = Channel<MainEvent>(Channel.BUFFERED)
 
+    // A Service is a Context, which lint flags in a ViewModel field; it is released in
+    // detachService() (Activity.onStop) and onSessionStopping(), so it never outlives the
+    // binding that handed it in.
+    @SuppressLint("StaticFieldLeak")
     private var service: AudioCaptureService? = null
     private val collectors = mutableListOf<Job>()
     private var enrolmentJob: Job? = null

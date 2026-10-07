@@ -22,11 +22,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -39,7 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -70,11 +69,48 @@ class EnrolmentTilesState {
     var recordingTile: Int? by mutableStateOf(null)
         private set
 
-    var recordingSpeechMs: Long by mutableStateOf(0L)
+    var recordingSpeechMs: Long by mutableLongStateOf(0L)
         private set
 
     /** Tile -> one-line result ("Got it", a failure, the permission hint); absent = no line. */
     val statuses: SnapshotStateMap<Int, String> = mutableStateMapOf()
+
+    /** Tile -> what its field shows: the raw text (trailing space included) and the caret. The
+     * session holds the trimmed name; a tile without an entry here shows the session's name. */
+    val fields: SnapshotStateMap<Int, TextFieldValue> = mutableStateMapOf()
+
+    /** The tile whose field has the caret right now, or [NO_TILE]. Kept live by the composable. */
+    var focusedTile: Int by mutableIntStateOf(NO_TILE)
+
+    private var frozenFocus: Int = NO_TILE
+    private var pendingFocusRestore: Int = NO_TILE
+
+    fun fieldValue(tile: Int): TextFieldValue =
+        fields[tile] ?: names[tile].orEmpty().let { TextFieldValue(it, TextRange(it.length)) }
+
+    fun onFieldChange(tile: Int, value: TextFieldValue) {
+        fields[tile] = value
+        setName(tile, value.text)
+    }
+
+    /**
+     * Rotation (§41.1), in three steps the Activity drives: at `onSaveInstanceState` the focus is
+     * frozen -- that is before the teardown takes it away; when the next Activity is created *with*
+     * saved state the frozen value is armed; the new composition then takes it once and asks that
+     * tile for focus. A freeze with no recreation after it (the app just went to the background)
+     * arms nothing, so a stale tile is never focused later.
+     */
+    fun freezeFocusForRestore() {
+        frozenFocus = focusedTile
+    }
+
+    fun armFocusRestore() {
+        pendingFocusRestore = frozenFocus
+        frozenFocus = NO_TILE
+    }
+
+    /** The tile to focus once after a recreation; [NO_TILE] otherwise. */
+    fun takeFocusRestore(): Int = pendingFocusRestore.also { pendingFocusRestore = NO_TILE }
 
     /** The field's raw text, trimmed into the session the way the old watcher did. */
     fun setName(tile: Int, raw: String) {
@@ -91,6 +127,7 @@ class EnrolmentTilesState {
     fun clearTile(tile: Int) {
         EnrolmentSession.clearTile(tile)
         names.remove(tile)
+        fields.remove(tile)
         statuses.remove(tile)
         refreshEnrolled()
     }
@@ -121,11 +158,10 @@ class EnrolmentTilesState {
  * microphone button that becomes a check mark once a voice is recorded, and a clear button.
  * Recording itself goes through [onRecord], since it needs the permission flow the Activity owns.
  *
- * Rotation (§41.1): which tile has the caret is tracked live and written into saved state *at
- * save time*, by a [Saver] that reads the live value -- so the focus loss the teardown itself
- * causes a moment later cannot erase it, and a tile the person had already left is not focused
- * again either. The caret's position rides in each field's own saveable [TextFieldValue]. Once
- * the new composition is up, the saved tile asks for focus back.
+ * Rotation (§41.1): the fields' text and caret and the focused tile live in [EnrolmentTilesState],
+ * which the ViewModel owns, so they survive the recreation on their own; the Activity freezes and
+ * arms the focused tile around the recreation (see [EnrolmentTilesState.freezeFocusForRestore]),
+ * and the new composition asks that tile for focus once it is up.
  */
 @Composable
 fun EnrolmentTiles(
@@ -135,12 +171,9 @@ fun EnrolmentTiles(
     onRecord: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // An explicit key: portrait and landscape compose these tiles from two different call sites,
-    // and a positional key would not find its value across the very rotation §41.1 is about.
-    val focus = rememberSaveable(key = "enrolmentFocusedTile", saver = FocusTracker.Saver) { FocusTracker(NO_TILE) }
     val requesters = remember(tileCount) { List(tileCount) { FocusRequester() } }
     LaunchedEffect(tileCount) {
-        val restored = focus.takeRestored()
+        val restored = state.takeFocusRestore()
         if (restored in 0 until tileCount) requesters[restored].requestFocus()
     }
 
@@ -155,9 +188,9 @@ fun EnrolmentTiles(
                     focusRequester = requesters[tile],
                     onFocusChanged = { focused ->
                         if (focused) {
-                            focus.focusedTile = tile
-                        } else if (focus.focusedTile == tile) {
-                            focus.focusedTile = NO_TILE
+                            state.focusedTile = tile
+                        } else if (state.focusedTile == tile) {
+                            state.focusedTile = NO_TILE
                         }
                     },
                 )
@@ -176,18 +209,7 @@ private fun EnrolmentTile(
     onFocusChanged: (Boolean) -> Unit,
 ) {
     val sessionName = state.names[tile]
-    var fieldValue by rememberSaveable(key = "enrolmentTile$tile", stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(sessionName.orEmpty(), TextRange(sessionName.orEmpty().length)))
-    }
-    // The session holds the trimmed name; the field keeps what was typed, trailing space included,
-    // so the two only need reconciling when they disagree after trimming -- a clear from the
-    // button, a value another screen wrote.
-    LaunchedEffect(sessionName) {
-        if (sessionName.orEmpty() != fieldValue.text.trim()) {
-            val text = sessionName.orEmpty()
-            fieldValue = TextFieldValue(text, TextRange(text.length))
-        }
-    }
+    val fieldValue = state.fieldValue(tile)
 
     val enrolled = tile in state.enrolledTiles
     val recording = state.recordingTile == tile
@@ -207,14 +229,11 @@ private fun EnrolmentTile(
                     .size(16.dp)
                     .clip(CircleShape)
                     .background(colorResource(SpeakerColorPicker.PALETTE[tile % SpeakerColorPicker.PALETTE.size]))
-                    .semantics { invisibleToUser() },
+                    .semantics { hideFromAccessibility() },
             )
             OutlinedTextField(
                 value = fieldValue,
-                onValueChange = { next ->
-                    fieldValue = next
-                    state.setName(tile, next.text)
-                },
+                onValueChange = { next -> state.onFieldChange(tile, next) },
                 modifier = Modifier
                     .weight(1f)
                     .focusRequester(focusRequester)
@@ -269,17 +288,5 @@ private fun EnrolmentTile(
     }
 }
 
-/** The tile that currently has the caret, saved as what it is at save time (§41.1). */
-private class FocusTracker(restored: Int) {
-    var focusedTile by mutableIntStateOf(NO_TILE)
-    private var pendingRestore = restored
-
-    /** The tile to focus once after a restore; [NO_TILE] on a fresh start and afterwards. */
-    fun takeRestored(): Int = pendingRestore.also { pendingRestore = NO_TILE }
-
-    companion object {
-        val Saver = Saver<FocusTracker, Int>(save = { it.focusedTile }, restore = { FocusTracker(it) })
-    }
-}
-
-private const val NO_TILE = -1
+/** "No tile": the focus tracker's and the restore hand-over's empty value. */
+internal const val NO_TILE = -1

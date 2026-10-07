@@ -70,6 +70,36 @@ class EnrolmentTilesStateTest {
         assertFalse(state.names.containsKey(0))
     }
 
+    /** §41.1's second half: the caret comes back to the tile it was in, and only after a real
+     * recreation -- a freeze the app's backgrounding caused, with no recreation after it, arms
+     * nothing. */
+    @Test
+    fun theFocusedTileIsHandedOverAcrossARecreationOnly() {
+        val state = EnrolmentTilesState()
+        state.focusedTile = 2
+
+        state.freezeFocusForRestore() // onSaveInstanceState
+        state.focusedTile = NO_TILE // the teardown's own focus loss
+        state.armFocusRestore() // the recreated Activity's onCreate, savedInstanceState != null
+        assertEquals(2, state.takeFocusRestore())
+        assertEquals(NO_TILE, state.takeFocusRestore())
+
+        state.focusedTile = 1
+        state.freezeFocusForRestore() // backgrounded, no recreation follows
+        assertEquals(NO_TILE, state.takeFocusRestore())
+    }
+
+    @Test
+    fun theFieldKeepsWhatWasTypedWhileTheSessionKeepsTheTrimmedName() {
+        val state = EnrolmentTilesState()
+        state.onFieldChange(0, androidx.compose.ui.text.input.TextFieldValue("Anna "))
+        assertEquals("Anna ", state.fieldValue(0).text)
+        assertEquals("Anna", EnrolmentSession.names[0])
+
+        state.clearTile(0)
+        assertEquals("", state.fieldValue(0).text)
+    }
+
     @Test
     fun clearingATileDropsItsSeedAndItsName() {
         EnrolmentSession.seeds[1] = FloatArray(4) { 0.25f }

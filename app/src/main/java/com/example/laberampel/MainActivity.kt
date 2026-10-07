@@ -84,6 +84,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A recreation (rotation): the tile that had the caret gets it back (§41.1); see
+        // EnrolmentTilesState.freezeFocusForRestore for the three steps.
+        if (savedInstanceState != null) vm.enrolment.armFocusRestore()
         val actions = MainScreenActions(
             onRecordTapped = { if (vm.isSessionRunning) stopSession() else requestPermissionsThenStart() },
             onNewSession = vm::newSession,
@@ -126,6 +129,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        // Before the teardown takes the focus away -- the recreation reads it back through
+        // armFocusRestore() in onCreate.
+        vm.enrolment.freezeFocusForRestore()
+        super.onSaveInstanceState(outState)
     }
 
     override fun onStart() {

@@ -139,7 +139,7 @@ fun RationaleScreen(assetPath: String, onBack: () -> Unit) {
                         allowContentAccess = false
                         setGeolocationEnabled(false)
                         domStorageEnabled = false
-                        databaseEnabled = false
+                        // `databaseEnabled` is deprecated and a no-op since WebSQL left WebView; nothing to switch off.
                     }
                     loadUrl("file:///android_asset/$assetPath")
                 }
