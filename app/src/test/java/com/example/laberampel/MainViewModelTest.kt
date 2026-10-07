@@ -1,6 +1,5 @@
 package com.example.laberampel
 
-import com.konovalov.vad.silero.config.Mode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,7 +58,7 @@ class MainViewModelTest {
 
     @Test
     fun aSessionStartCarriesTheSettingsAndOnlyTheSeedsOfTilesWithinTheCount() {
-        settings.vadMode = Mode.AGGRESSIVE
+        settings.vadSensitivity = VadSensitivity.NOISY
         settings.applyKnobThreshold(0.55f)
         settings.tooLoudLineDb = -20f
         settings.chimeAboveLine = true
@@ -72,7 +71,7 @@ class MainViewModelTest {
         val start = vm.buildSessionStart()
 
         assertEquals(3, start.expectedSpeakers)
-        assertEquals(Mode.AGGRESSIVE, start.vadMode)
+        assertEquals(VadSensitivity.NOISY, start.vadSensitivity)
         assertEquals(0.55f, start.clusteringThreshold, 1e-6f)
         assertEquals(SessionMode.VOICES, start.mode)
         assertEquals(-20f, start.tooLoudLineDb, 1e-6f)
@@ -228,8 +227,8 @@ class MainViewModelTest {
         vm.knobTurnedWhileRunning(0.9f)
         assertEquals(AppSettings.DEFAULT_CLUSTERING_THRESHOLD, settings.clusteringThreshold, 1e-6f)
 
-        vm.commitSettings(Mode.VERY_AGGRESSIVE, 0.7f)
-        assertEquals(Mode.VERY_AGGRESSIVE, settings.vadMode)
+        vm.commitSettings(VadSensitivity.VERY_NOISY, 0.7f)
+        assertEquals(VadSensitivity.VERY_NOISY, settings.vadSensitivity)
         assertEquals(0.7f, settings.clusteringThreshold, 1e-6f)
         assertEquals(GroupPreset.CUSTOM, settings.groupPreset)
 

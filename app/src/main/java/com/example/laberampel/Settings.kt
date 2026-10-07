@@ -1,6 +1,5 @@
 package com.example.laberampel
 
-import com.konovalov.vad.silero.config.Mode
 
 /**
  * The app's settings as the screen and the ViewModel see them (DEVELOPMENT_PLAN.md §49). Every
@@ -10,7 +9,7 @@ import com.konovalov.vad.silero.config.Mode
  * which is what the ViewModel did with ten properties and three sync functions until §49.
  */
 interface Settings {
-    var vadMode: Mode
+    var vadSensitivity: VadSensitivity
     var clusteringThreshold: Float
     val groupPreset: GroupPreset
 

@@ -72,7 +72,9 @@ German copy, Play Console).
   runs, `uiautomator dump` never returns (the pulsing indicator), so tap by coordinates.
 - Install the `app-arm64-v8a-*` APK slice on the Pixel, not the universal one.
 - The instrumented suite tests *debug*; any R8/ProGuard change needs the release build driven on
-  the emulator by hand (§30.12).
+  a device: `./gradlew assembleRelease && app/scripts/drive_release.sh [--abi arm64-v8a]` (§51)
+  walks every screen, both orientations, both session modes, screenshots each step, reads logcat
+  and uninstalls the build again (§30.12).
 - CI (`.github/workflows/android-ci.yml`, §48) runs `lintDebug` (warnings are errors; the tree is
   at zero), the unit tests, `assembleDebug`, and the 31 instrumented tests on an API 34 emulator
   job; actions are pinned by SHA. A new lint warning therefore fails CI: fix it or add a reasoned
@@ -147,8 +149,10 @@ German copy, Play Console).
   reversed decision 7's "Views, not Compose"); cutesy default names deferred; the browser app
   is a first-class target with parity (decision 17); enrolment embeddings live in RAM only.
 - Quote no accuracy number without its corpus caveat (§30.2); use share error, not only DER.
-- When new strings are added, add German in `values-de` too; a missing key falls back to English
-  silently. The browser app's strings live in `web/js/i18n.js`, also both languages.
+- When new strings are added, add German in `values-de` too; `StringResourceParityTest` (§51)
+  fails the unit tests on a key, placeholder or plural-quantity mismatch and on copy that reads the
+  same in both languages (allowlist in the test for words that are the same in German). The
+  browser app's strings live in `web/js/i18n.js`, also both languages, without such a test.
 - **No View-toolkit dependency comes back** (decision 21): not `appcompat`, not `material`, not a
   layout XML. A screen is a composable taking `MainScreenModel` or plain parameters, so the
   Paparazzi suite can render it without a ViewModel.

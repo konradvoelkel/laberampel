@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.konovalov.vad.silero.config.Mode
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 
@@ -49,7 +48,7 @@ class PreviewMainModel(
     override fun selectSpeakerCount(count: Int) { speakerCount = count }
     override fun applyPreset(preset: GroupPreset) { settings.applyGroupPreset(preset) }
     override fun knobTurnedWhileRunning(value: Float) { if (isSessionRunning) settings.applyKnobThreshold(value) }
-    override fun commitSettings(vadMode: Mode, knobValue: Float) { settings.vadMode = vadMode; settings.applyKnobThreshold(knobValue) }
+    override fun commitSettings(vadSensitivity: VadSensitivity, knobValue: Float) { settings.vadSensitivity = vadSensitivity; settings.applyKnobThreshold(knobValue) }
     override fun resetSettings() = settings.resetToDefaults()
     override fun setShowLoudness(enabled: Boolean) = settings.setShowLoudness(effectiveMode(), enabled)
     override fun updateChimeAboveLine(enabled: Boolean) { settings.chimeAboveLine = enabled }

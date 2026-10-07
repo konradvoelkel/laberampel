@@ -44,7 +44,7 @@ interface MainScreenModel {
     fun selectSpeakerCount(count: Int)
     fun applyPreset(preset: GroupPreset)
     fun knobTurnedWhileRunning(value: Float)
-    fun commitSettings(vadMode: com.konovalov.vad.silero.config.Mode, knobValue: Float)
+    fun commitSettings(vadSensitivity: VadSensitivity, knobValue: Float)
     fun resetSettings()
     fun setShowLoudness(enabled: Boolean)
     fun updateChimeAboveLine(enabled: Boolean)

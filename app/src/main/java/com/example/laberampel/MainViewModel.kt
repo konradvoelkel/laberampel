@@ -12,7 +12,6 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.konovalov.vad.silero.config.Mode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -172,8 +171,8 @@ class MainViewModel(
     }
 
     /** The dialog's Save: VAD mode (next session) and the knob's value (§19). */
-    override fun commitSettings(vadMode: Mode, knobValue: Float) {
-        settings.vadMode = vadMode
+    override fun commitSettings(vadSensitivity: VadSensitivity, knobValue: Float) {
+        settings.vadSensitivity = vadSensitivity
         settings.applyKnobThreshold(knobValue)
     }
 
@@ -253,7 +252,7 @@ class MainViewModel(
         val seeds = if (mode == SessionMode.VOICES) enrolledTiles().map { EnrolmentSession.seeds.getValue(it) } else emptyList()
         return SessionStart(
             expectedSpeakers = speakerCount,
-            vadMode = settings.vadMode,
+            vadSensitivity = settings.vadSensitivity,
             clusteringThreshold = settings.clusteringThreshold,
             mode = mode,
             tooLoudLineDb = settings.tooLoudLineDb,

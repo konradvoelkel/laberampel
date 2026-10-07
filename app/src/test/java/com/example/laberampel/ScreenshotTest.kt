@@ -74,7 +74,7 @@ private fun Paparazzi.matrix(dark: Boolean, subject: Subject) {
                 SettingsDialogBody(
                     vm = model,
                     actions = noMainScreenActions,
-                    draftVadMode = model.settings.vadMode.name,
+                    draftVadMode = model.settings.vadSensitivity.name,
                     onVadMode = {},
                     draftKnob = model.settings.clusteringThreshold,
                     onKnob = {},

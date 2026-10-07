@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.konovalov.vad.silero.config.Mode
 import java.util.UUID
 
 /*
@@ -17,7 +16,7 @@ import java.util.UUID
 
 /** [Settings] as plain snapshot state, defaults as [AppSettings] has them. */
 class FakeSettings : Settings {
-    override var vadMode: Mode by mutableStateOf(AppSettings.DEFAULT_VAD_MODE)
+    override var vadSensitivity: VadSensitivity by mutableStateOf(AppSettings.DEFAULT_VAD_SENSITIVITY)
 
     private var thresholdState by mutableFloatStateOf(AppSettings.DEFAULT_CLUSTERING_THRESHOLD)
     override var clusteringThreshold: Float
@@ -65,7 +64,7 @@ class FakeSettings : Settings {
 
     override fun resetToDefaults() {
         resetCalls++
-        vadMode = AppSettings.DEFAULT_VAD_MODE
+        vadSensitivity = AppSettings.DEFAULT_VAD_SENSITIVITY
         thresholdState = AppSettings.DEFAULT_CLUSTERING_THRESHOLD
         presetState = GroupPreset.matching(AppSettings.DEFAULT_CLUSTERING_THRESHOLD)
         sessionMode = SessionMode.VOICES

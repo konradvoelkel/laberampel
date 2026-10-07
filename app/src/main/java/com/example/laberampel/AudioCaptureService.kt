@@ -221,7 +221,7 @@ class AudioCaptureService : Service() {
                 ?: DEFAULT_EXPECTED_SPEAKERS
             val vadMode = intent?.getStringExtra(EXTRA_VAD_MODE)
                 ?.let { runCatching { Mode.valueOf(it) }.getOrNull() }
-                ?: AppSettings.DEFAULT_VAD_MODE
+                ?: AppSettings.DEFAULT_VAD_SENSITIVITY.libraryMode
             val clusteringThreshold = intent?.getFloatExtra(
                 EXTRA_CLUSTERING_THRESHOLD,
                 AppSettings.DEFAULT_CLUSTERING_THRESHOLD,

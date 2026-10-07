@@ -4,6 +4,8 @@ package com.example.laberampel
 
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,14 +16,19 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -178,6 +185,51 @@ class MainActivityUiTest {
                 .config.getOrNull(SemanticsProperties.Focused) == true
         }
         composeRule.onNodeWithTag(TestTags.ENROLMENT_TILE_NAME + 2).assertIsFocused()
+    }
+
+    /**
+     * The menus are untested surface in every one of these apps (playbook §3.7): the overflow's
+     * one entry opens the rationale page, the people icon the notice for the room. Each is a
+     * second Activity; the Compose rule sees every composition in the process, and Espresso's
+     * back press brings the main screen back.
+     */
+    @Test
+    fun theOverflowOpensTheRationalePageAndThePeopleIconTheNoticeForTheRoom() {
+        composeRule.onNodeWithContentDescription(string(R.string.more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.rationale_title)).performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(string(R.string.rationale_title)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithContentDescription(string(R.string.navigate_up)).assertIsDisplayed()
+        Espresso.pressBack()
+        composeRule.onNodeWithTag(TestTags.SETUP_HEADLINE).assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(string(R.string.for_the_room_title)).performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(string(R.string.for_the_room_headline)).fetchSemanticsNodes().isNotEmpty() }
+        Espresso.pressBack()
+        composeRule.onNodeWithTag(TestTags.SETUP_HEADLINE).assertIsDisplayed()
+    }
+
+    /**
+     * What TalkBack gets from the knob (§19, §46): a range of 0 to 100 percent at the stored
+     * threshold, adjustable through the set-progress action, with the spoken value following.
+     * Not running, so the turn stays a draft -- Cancel leaves the stored threshold alone.
+     */
+    @Test
+    fun theKnobReadsAsARangeAndTakesASetProgressForTalkBack() {
+        val stored = AppSettings(composeRule.activity).clusteringThreshold
+        composeRule.onNodeWithTag(TestTags.ACTION_SETTINGS).performClick()
+
+        composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB).performScrollTo()
+            .assert(hasProgressBarRangeInfo(ProgressBarRangeInfo(stored * 100f, 0f..100f)))
+            .assertContentDescriptionEquals(string(R.string.rotary_knob_value_description, (stored * 100).toInt()))
+
+        composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB).performSemanticsAction(SemanticsActions.SetProgress) { it(55f) }
+
+        composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB)
+            .assert(hasProgressBarRangeInfo(ProgressBarRangeInfo(55f, 0f..100f)))
+            .assertContentDescriptionEquals(string(R.string.rotary_knob_value_description, 55))
+
+        composeRule.onNodeWithText(string(R.string.settings_cancel)).performClick()
+        assertEquals(stored, AppSettings(composeRule.activity).clusteringThreshold, 1e-6f)
     }
 
     /** The tiles are session-only state (§34.4) and live in a process-wide object, so a test that

@@ -293,6 +293,13 @@ androidComponents {
     }
 }
 
+// The locale parity test (StringResourceParityTest, §51) reads src/main/res straight off disk,
+// which Gradle's up-to-date check cannot see on its own (playbook §3.7): declared as an input, so
+// an edited string re-runs the unit tests instead of reporting a stale pass.
+tasks.withType<Test>().configureEach {
+    inputs.dir(layout.projectDirectory.dir("src/main/res"))
+}
+
 dependencies {
 
     implementation(libs.androidx.core.ktx)

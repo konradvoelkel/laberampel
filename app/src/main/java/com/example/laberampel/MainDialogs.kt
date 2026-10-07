@@ -47,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import com.konovalov.vad.silero.config.Mode
 
 /** Every dialog the main screen can show, driven by [MainViewModel]'s dialog state. */
 @Composable
@@ -169,7 +168,7 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun SettingsDialog(vm: MainScreenModel, actions: MainScreenActions) {
     val running = vm.isSessionRunning
-    var draftVadMode by rememberSaveable { mutableStateOf(vm.settings.vadMode.name) }
+    var draftVadMode by rememberSaveable { mutableStateOf(vm.settings.vadSensitivity.name) }
     var draftKnob by rememberSaveable { mutableFloatStateOf(vm.settings.clusteringThreshold) }
     // A preset chosen here or on the setup screen moves the knob (§34.3); a live knob turn moves
     // the stored threshold, which this also follows.
@@ -198,7 +197,7 @@ private fun SettingsDialog(vm: MainScreenModel, actions: MainScreenActions) {
         confirmButton = {
             TextButton(
                 onClick = {
-                    vm.commitSettings(Mode.valueOf(draftVadMode), draftKnob)
+                    vm.commitSettings(VadSensitivity.valueOf(draftVadMode), draftKnob)
                     close()
                 },
                 modifier = Modifier.testTag(TestTags.SETTINGS_SAVE),
@@ -241,17 +240,11 @@ internal fun SettingsDialogBody(
         // VAD sensitivity is read only at AudioCaptureService.onStartCommand -- a
         // mid-session change would do nothing, so the control stays disabled while running.
         Column(Modifier.selectableGroup().padding(top = 4.dp).testTag(TestTags.SETTINGS_VAD_GROUP)) {
-            AppSettings.SELECTABLE_VAD_MODES.forEach { mode ->
-                RadioRow(
-                    text = stringResource(
-                        when (mode) {
-                            Mode.AGGRESSIVE -> R.string.settings_vad_aggressive
-                            Mode.VERY_AGGRESSIVE -> R.string.settings_vad_very_aggressive
-                            else -> R.string.settings_vad_normal
-                        },
-                    ),
-                    selected = draftVadMode == mode.name,
-                    onSelect = { onVadMode(mode.name) },
+            VadSensitivity.entries.forEach { sensitivity ->
+            RadioRow(
+                text = stringResource(sensitivity.label),
+                selected = draftVadMode == sensitivity.name,
+                onSelect = { onVadMode(sensitivity.name) },
                     enabled = !running,
                 )
             }

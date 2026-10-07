@@ -2,7 +2,6 @@ package com.example.laberampel
 
 import android.content.Context
 import android.content.Intent
-import com.konovalov.vad.silero.config.Mode
 
 /**
  * Everything a session starts with (DEVELOPMENT_PLAN.md §49): what the setup screen chose and
@@ -12,7 +11,7 @@ import com.konovalov.vad.silero.config.Mode
  */
 data class SessionStart(
     val expectedSpeakers: Int,
-    val vadMode: Mode,
+    val vadSensitivity: VadSensitivity,
     val clusteringThreshold: Float,
     val mode: SessionMode,
     val tooLoudLineDb: Float,
@@ -30,7 +29,7 @@ data class SessionStart(
 fun SessionStart.toIntent(context: Context): Intent {
     val intent = Intent(context, AudioCaptureService::class.java)
         .putExtra(AudioCaptureService.EXTRA_EXPECTED_SPEAKERS, expectedSpeakers)
-        .putExtra(AudioCaptureService.EXTRA_VAD_MODE, vadMode.name)
+        .putExtra(AudioCaptureService.EXTRA_VAD_MODE, vadSensitivity.libraryMode.name)
         .putExtra(AudioCaptureService.EXTRA_CLUSTERING_THRESHOLD, clusteringThreshold)
         .putExtra(AudioCaptureService.EXTRA_SESSION_MODE, mode.name)
         .putExtra(AudioCaptureService.EXTRA_TOO_LOUD_LINE_DB, tooLoudLineDb)

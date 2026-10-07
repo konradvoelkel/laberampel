@@ -2701,3 +2701,43 @@ profiling run.
 `Bundle` at save time -- and §49 just made both testable on the plain JVM through `SavedValues`,
 with round-trip tests that a `Bundle` would end. The hundred lines it would save are not worth
 those tests; dropped, not deferred.
+
+## 51. The §47 leftovers: parity test, drive script, two UI cases, an own sensitivity type (2026-10-08)
+
+The four small items §47 ranked but §47.5 did not schedule, done after step 3 in one go.
+
+- **Locale parity test** (§47.2 item 3; playbook §3.7, the one testing ✗ left for this project).
+  `StringResourceParity` is a pure checker over two `strings.xml` texts: same keys per type
+  (strings, plurals, string-arrays), the same plural quantities, arrays of the same length, the
+  same placeholder multiset per string (the `%1$d` versus `%1$s` crash AK shipped), and no copy
+  that reads the same in both languages unless the key is on the allowlist of words that are the
+  same word in German -- `app_name`, "Start", "Name", "OK". `StringResourceParityTest` runs it on
+  the real files (142 keys each side, zero problems), checks there is no `values-en`, and feeds it
+  a hand-made bad pair it must reject with exactly seven findings, so the "no problems" answer is
+  known to be able to say otherwise (playbook: a checker needs a known-bad input).
+  `src/main/res` is declared an input of the test tasks, so an edited string re-runs it instead
+  of reporting a stale pass.
+- **`app/scripts/drive_release.sh`** (§47.2 item 6): the §30.12 by-hand check of an R8 build as a
+  script -- install the slice, grant the two permissions, walk settings to its end and into the
+  licences, For the room, the rationale through the overflow, a Voices session in both
+  orientations with the ring, a Level-only session with its summary, fourteen screenshots, logcat
+  read for a crash, the app uninstalled afterwards so the next debug suite does not meet a signature
+  mismatch. Taps go by content description or text through `uiautomator dump`, with a retry; the
+  mode chip row is scrolled from the height of a chip that is on screen. First run on the 262 dp
+  AVD found two blind spots in the script itself (a dialog left open behind a screen; a blind swipe
+  at a guessed height) and none in the app. Exit status says whether every screen was reached.
+- **Two cases in `MainActivityUiTest`** (§47.2 item 7): the overflow opens the rationale page and
+  the people icon the notice for the room, each a second Activity the Compose rule sees and
+  Espresso's back press leaves; and the knob reads as a 0 to 100 percent range at the stored
+  threshold, takes TalkBack's set-progress action, and says the new value -- with Cancel leaving
+  the stored threshold alone, since nothing was running.
+- **`VadSensitivity`** (§47.3 item 6): the three background-noise choices as the app's own enum,
+  each carrying the library's `Mode` and its label. `Settings`, the ViewModel, the dialog and
+  `SessionStart` speak this type; only `SessionStart.toIntent` and the stored preference use the
+  library's name -- the preference stores exactly what it stored before, so an existing install
+  reads back unchanged. The screen contract now depends on no library type.
+
+Verified: 154 unit tests, lint 0/0, 42 instrumented on the emulator, the drive script green on the
+release slice. The §47 list now has nothing left in it that needs no hardware; what remains is
+§47.5 step 4 -- adaptive layout and a baseline profile, when a tablet or a slow phone is there to
+measure on -- and the owner's own items in STATUS.md.

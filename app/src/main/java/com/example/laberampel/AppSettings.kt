@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
-import com.konovalov.vad.silero.config.Mode
 
 /**
  * [Settings] on SharedPreferences (DEVELOPMENT_PLAN.md §4 "sensitivity/threshold tuning", §49 for
@@ -29,12 +28,14 @@ class AppSettings(context: Context) : Settings {
 
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private var vadModeState by mutableStateOf(readVadMode())
-    override var vadMode: Mode
-        get() = vadModeState
+    // Stored as the library's own name, as it always was, so an existing install reads back
+    // unchanged (§51); the type the rest of the app sees is VadSensitivity.
+    private var vadState by mutableStateOf(readVadSensitivity())
+    override var vadSensitivity: VadSensitivity
+        get() = vadState
         set(value) {
-            prefs.edit { putString(KEY_VAD_MODE, value.name) }
-            vadModeState = value
+            prefs.edit { putString(KEY_VAD_MODE, value.libraryMode.name) }
+            vadState = value
         }
 
     private var thresholdState by mutableStateOf(prefs.getFloat(KEY_CLUSTERING_THRESHOLD, DEFAULT_CLUSTERING_THRESHOLD))
@@ -147,7 +148,7 @@ class AppSettings(context: Context) : Settings {
 
     override fun resetToDefaults() {
         prefs.edit { clear() }
-        vadModeState = readVadMode()
+        vadState = readVadSensitivity()
         thresholdState = DEFAULT_CLUSTERING_THRESHOLD
         presetState = readPreset()
         sessionModeState = readSessionMode()
@@ -160,8 +161,7 @@ class AppSettings(context: Context) : Settings {
         profilingState = false
     }
 
-    private fun readVadMode(): Mode =
-        runCatching { Mode.valueOf(prefs.getString(KEY_VAD_MODE, null) ?: "") }.getOrDefault(DEFAULT_VAD_MODE)
+    private fun readVadSensitivity(): VadSensitivity = VadSensitivity.fromLibraryName(prefs.getString(KEY_VAD_MODE, null))
 
     private fun readPreset(): GroupPreset =
         prefs.getString(KEY_GROUP_PRESET, null)?.let { runCatching { GroupPreset.valueOf(it) }.getOrNull() }
@@ -200,7 +200,7 @@ class AppSettings(context: Context) : Settings {
         // a debug build, and the names are the platform's own.
         val AUDIO_SOURCE_LABELS = listOf("VOICE_RECOGNITION (default)", "UNPROCESSED", "MIC")
 
-        val DEFAULT_VAD_MODE: Mode = Mode.NORMAL
+        val DEFAULT_VAD_SENSITIVITY: VadSensitivity = VadSensitivity.NORMAL
         const val DEFAULT_CLUSTERING_THRESHOLD: Float = OnlineClusterer.DEFAULT_SIMILARITY_THRESHOLD
 
         /** §34.5's default for the "too loud" line. A phone on a table in a lively classroom sits
@@ -209,9 +209,5 @@ class AppSettings(context: Context) : Settings {
         const val DEFAULT_TOO_LOUD_LINE_DB = -18f
         const val MIN_LINE_DB = -60f
         const val MAX_LINE_DB = 0f
-
-        // Mode.OFF exists in the library but disables VAD entirely, which isn't a meaningful
-        // "sensitivity" choice for this app -- excluded from the settings UI.
-        val SELECTABLE_VAD_MODES = listOf(Mode.NORMAL, Mode.AGGRESSIVE, Mode.VERY_AGGRESSIVE)
     }
 }

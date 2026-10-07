@@ -16,7 +16,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.konovalov.vad.silero.config.Mode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -123,16 +122,16 @@ class MainScreenFlowsTest {
         composeRule.onNodeWithTag(TestTags.ACTION_SETTINGS).performClick()
         composeRule.onNodeWithText(string(R.string.settings_vad_aggressive)).performClick()
         composeRule.onNodeWithTag(TestTags.SETTINGS_SAVE).performClick()
-        assertEquals(Mode.AGGRESSIVE, settings.vadMode)
+        assertEquals(VadSensitivity.NOISY, settings.vadSensitivity)
 
         composeRule.onNodeWithTag(TestTags.ACTION_SETTINGS).performClick()
         composeRule.onNodeWithText(string(R.string.settings_vad_very_aggressive)).performClick()
         composeRule.onNodeWithText(string(R.string.settings_cancel)).performClick()
-        assertEquals(Mode.AGGRESSIVE, settings.vadMode)
+        assertEquals(VadSensitivity.NOISY, settings.vadSensitivity)
 
         composeRule.onNodeWithTag(TestTags.ACTION_SETTINGS).performClick()
         composeRule.onNodeWithText(string(R.string.settings_reset)).performClick()
-        assertEquals(Mode.NORMAL, settings.vadMode)
+        assertEquals(VadSensitivity.NORMAL, settings.vadSensitivity)
         assertEquals(1, settings.resetCalls)
         composeRule.onNodeWithTag(TestTags.SETTINGS_SAVE).assertDoesNotExist()
     }
