@@ -28,7 +28,12 @@ import kotlin.coroutines.coroutineContext
  * One recording at a time; the embedder is created per call and released afterwards, so no second
  * copy of the model sits in memory while a session runs.
  */
-class EnrolmentRecorder(private val context: Context) {
+/** What the ViewModel needs from a recorder (§49): one recording, progress callbacks, a seed or null. */
+interface EnrolmentRecording {
+    suspend fun record(onProgress: ((speechMs: Long) -> Unit)? = null): EnrolmentRecorder.Result?
+}
+
+class EnrolmentRecorder(private val context: Context) : EnrolmentRecording {
 
     class Result(val seed: FloatArray, val speechMs: Long, val chunks: Int)
 
@@ -37,7 +42,7 @@ class EnrolmentRecorder(private val context: Context) {
      * microphone could not be opened). Runs on [Dispatchers.IO]; [onProgress] is called from
      * there with the speech collected so far, so callers hop to the main thread themselves.
      */
-    suspend fun record(onProgress: ((speechMs: Long) -> Unit)? = null): Result? = withContext(Dispatchers.IO) {
+    override suspend fun record(onProgress: ((speechMs: Long) -> Unit)?): Result? = withContext(Dispatchers.IO) {
         val frameSize = FrameSize.FRAME_SIZE_512
         val frameMs = frameSize.value * 1000L / SAMPLE_RATE_HZ
         val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE_HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)

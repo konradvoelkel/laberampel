@@ -61,7 +61,7 @@ data class SpeakerProfile(
  * dinner table) stays recognized across consecutive days without the retention clock interrupting
  * that.
  */
-class SpeakerProfileStore(context: Context) {
+class SpeakerProfileStore(context: Context) : ProfileStore {
 
     private val appContext = context.applicationContext
     private val file = File(appContext.noBackupFilesDir, FILE_NAME)
@@ -77,12 +77,12 @@ class SpeakerProfileStore(context: Context) {
             .build()
     }
 
-    val count: Int get() = loadAll().size
-    val isFull: Boolean get() = count >= MAX_PROFILES
+    override val count: Int get() = loadAll().size
+    override val isFull: Boolean get() = count >= MAX_PROFILES
 
     /** Never throws -- a corrupt or undecryptable file (e.g. Keystore key lost across a factory
      * reset) fails safe to "nothing remembered" rather than crashing the app. */
-    fun loadAll(): List<SpeakerProfile> {
+    override fun loadAll(): List<SpeakerProfile> {
         if (!file.exists()) return emptyList()
         return try {
             val bytes = encryptedFile().openFileInput().use { it.readBytes() }
@@ -95,14 +95,14 @@ class SpeakerProfileStore(context: Context) {
 
     /** Returns the new profile's id, or null without writing anything if [MAX_PROFILES] is
      * already reached. */
-    fun save(
+    override fun save(
         name: String,
         embedding: FloatArray,
-        now: Long = System.currentTimeMillis(),
-        preferredColor: Int? = null,
+        now: Long,
+        preferredColor: Int?,
         // Only ever passed explicitly by tests covering the migration: real callers are saving a
-        // vector this build's model just produced.
-        embeddingModelId: String = SpeakerEmbedder.MODEL_ID,
+        // vector this build's model just produced. (Defaults live on ProfileStore.)
+        embeddingModelId: String,
     ): String? {
         val profiles = loadAll()
         if (profiles.size >= MAX_PROFILES) return null
@@ -119,23 +119,23 @@ class SpeakerProfileStore(context: Context) {
         return profile.id
     }
 
-    fun delete(id: String) {
+    override fun delete(id: String) {
         writeAll(loadAll().filterNot { it.id == id })
     }
 
     /** The "attach my favourite color to this speaker forever" action -- a no-op if [id] isn't a
      * currently-stored profile (e.g. it expired or was deleted between load and this call). */
-    fun updateColor(id: String, color: Int) {
+    override fun updateColor(id: String, color: Int) {
         writeAll(loadAll().map { if (it.id == id) it.copy(preferredColor = color) else it })
     }
 
     /** The Settings "wipe remembered speakers" control -- immediate, unconditional. */
-    fun wipeAll() {
+    override fun wipeAll() {
         file.delete()
     }
 
     /** Called when a saved profile's voice was matched during a session, so it doesn't expire. */
-    fun markSeen(ids: Collection<String>, now: Long = System.currentTimeMillis()) {
+    override fun markSeen(ids: Collection<String>, now: Long) {
         if (ids.isEmpty()) return
         val profiles = loadAll()
         writeAll(profiles.map { if (it.id in ids) it.copy(lastSeenAtMs = now) else it })
@@ -155,7 +155,7 @@ class SpeakerProfileStore(context: Context) {
      * (MainActivity), because a consent-gated store silently losing its contents would be a worse
      * surprise than being told why.
      */
-    fun purgeForeignModel(currentModelId: String = SpeakerEmbedder.MODEL_ID): Int {
+    override fun purgeForeignModel(currentModelId: String): Int {
         val profiles = loadAll()
         val kept = profiles.filter { it.embeddingModelId == currentModelId }
         if (kept.size != profiles.size) writeAll(kept)
@@ -165,7 +165,7 @@ class SpeakerProfileStore(context: Context) {
     /** Deletes any profile not seen within [retentionMs] of [now]. Returns how many were removed.
      * Meant to run once per app launch (`MainActivity.onCreate`), per the design's "auto-deleted
      * if this speaker wasn't detected in the last 5 days" retention policy. */
-    fun sweepExpired(now: Long = System.currentTimeMillis(), retentionMs: Long = RETENTION_MS): Int {
+    override fun sweepExpired(now: Long, retentionMs: Long): Int {
         val profiles = loadAll()
         val kept = profiles.filter { now - it.lastSeenAtMs <= retentionMs }
         if (kept.size != profiles.size) writeAll(kept)

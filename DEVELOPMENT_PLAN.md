@@ -2571,3 +2571,70 @@ Paparazzi matrix, Compose UI tests against a fake model) and step 3 (the depreca
 Security library under `SpeakerProfileStore`, the owner's route). Lint's `OldTargetApi` will fire
 again when Android 18 ships, by design: a build that fails until someone has read the behaviour
 changes is the point of the gate.
+
+## 49. The ViewModel testable and smaller: §47.5 step 2 (2026-10-08)
+
+The second step of §47.5 -- 47.3 items 1 to 3 and 47.2 items 1, 2 and 4 -- in one session the
+morning after §48. The screen looks the same; what changed is what sits behind it and what the
+tests can reach.
+
+### 49.1 Four interfaces, two holders, one coordinator
+
+- **`Settings`** (47.3 item 1): the preferences as an interface whose every property is snapshot
+  state. `AppSettings` implements it on SharedPreferences, reading each key once and writing
+  through on set, so the one instance the ViewModel owns is what the screen observes. The ten
+  mirrored properties, three sync functions and the `tableViewOverride` detour left the
+  ViewModel; a composable reads `vm.settings.sessionMode` and recomposes when it changes. Other
+  `AppSettings` instances (the service's, the recorder's) still read the preferences fresh.
+- **`ProfileStore`**, **`Strings`**, **`SavedValues`**, **`EnrolmentRecording`** (47.3 item 2):
+  `SpeakerProfileStore`, `AndroidStrings`, `HandleSavedValues` (a `SavedStateHandle`) and
+  `EnrolmentRecorder` implement them; the test fakes are a list, an echo of the resource id, a map
+  and a canned result. The ViewModel takes all of them in its constructor and is a plain
+  `ViewModel`, no `Application` -- `MainViewModel.factory(application)` builds the real stack for
+  `by viewModels { }`. The start Intent became a `SessionStart` value with `toIntent(context)` on
+  the Activity's side, so the JVM can ask what a session would start with.
+- **`SessionState`** and **`SpeakerIdentities`** (47.3 item 3): the figures of the running or last
+  session with their saved-state keys, and the names, colours and remembered slots with theirs.
+  Both are owned by the ViewModel and exposed through `MainScreenModel` as `session` and
+  `speakers`; the enrolment-name mapping of §34.4 is `SpeakerIdentities.applyEnrolmentNames`, pure,
+  and `SessionState.begin/freeze/clear` are the three moments of a session. `MainViewModel` went
+  from 763 lines to 458 and is a coordinator: lifecycle as the screen sees it, dialogs,
+  collectors. `MainScreen.kt` split into `MainScreen`, `SetupBlock`, `ResultsBlock`, `RingBlock`,
+  `SpeakerList` (727 lines → 292 + four files under 200), each with only the imports it uses.
+
+### 49.2 Tests
+
+- **Shared fakes** in `src/sharedTest/kotlin`, compiled into both the JVM and the instrumented
+  suites (`sourceSets.getByName("test").kotlin.srcDir(…)` -- `java.srcDir` compiles no Kotlin
+  under AGP 9's built-in Kotlin, silently): `FakeSettings`, `FakeProfileStore`, `FakeStrings`,
+  `MapSavedValues`, `FakeEnrolmentRecording`, and `PreviewMainModel`, which now sits on the real
+  `SessionState` and `SpeakerIdentities` over fakes and carries the scenarios (`threeVoices`,
+  `runningList`, `summary`, `runningRing`, `runningLevelOnly`).
+- **JVM** (47.2 item 4): `MainViewModelTest` (16 cases: the model purge on start, what a session
+  starts with and that only tiles within the count seed it, the classifier fallback, saved state
+  into a fresh ViewModel, rename/clear, consent → remember → forget with a missing centroid and a
+  full store, wipe, knob/Save/preset/reset, the refused microphone, table view by orientation,
+  stop without a service, the too-loud line clamped), `SessionStateTest` (6), `SpeakerIdentitiesTest`
+  (8: the §34.4 slot mapping, persistence, remember/forget/wipe, seeding, display names). 105 → 149
+  unit tests.
+- **Paparazzi** (47.2 item 2): 10 → 24 goldens. Besides the five subjects of before: the running
+  list with Anna renamed, the current speaker outlined, turns, the loudness marker, the
+  "might be two people" and the quiet hint; the summary; the ring with its legend; the level-only
+  meter in the amber band; the rename body of a remembered speaker; the consent body ticked; and
+  the setup screen and the ring in landscape. Every state the screen can be in has a picture now.
+- **Compose UI flows** (47.2 item 1): `MainScreenFlowsTest`, six cases on the real `MainViewModel`
+  over fakes with a two-speaker summary put into `SessionState` the way the service would -- the
+  flows the emulator cannot reach through the Activity because it has no voices: rename from the
+  card; the colour picker; consent (Remember dead until the box is ticked) → remember → forget;
+  Save / Cancel / Reset of the settings dialog; the table-view toggle; the level-only block
+  through a scenario. 31 → 37 instrumented tests. Three of the six failed first on the 262 dp AVD
+  for geometry alone -- a dialog body's checkbox below the fold, a button under the floating record
+  button -- and now scroll first or act through the semantics action; the cases themselves were
+  right, the lesson is in the playbook (§3.7).
+
+### 49.3 Verified
+
+149 unit tests, lint 0/0 (warnings are errors), 37 instrumented on the emulator. No dependency
+changed, so the checksums stand. Not touched on purpose: §47.3 item 4 (`saved()` delegates) and
+item 5 (the deprecated Jetpack Security library under `SpeakerProfileStore`, the owner's route),
+which are §47.5 step 3.

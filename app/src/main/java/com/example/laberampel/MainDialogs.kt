@@ -67,7 +67,7 @@ fun MainDialogs(vm: MainScreenModel, actions: MainScreenActions) {
             onDismissRequest = vm::closeOverlay,
             title = { Text(stringResource(R.string.speaker_forget_title, overlay.name)) },
             text = { Text(stringResource(R.string.speaker_forget_body, overlay.name)) },
-            confirmButton = { TextButton(onClick = vm::confirmForget) { Text(stringResource(R.string.speaker_forget_confirm)) } },
+            confirmButton = { TextButton(onClick = vm::confirmForget, modifier = Modifier.testTag(TestTags.FORGET_CONFIRM)) { Text(stringResource(R.string.speaker_forget_confirm)) } },
             dismissButton = { TextButton(onClick = vm::closeOverlay) { Text(stringResource(R.string.settings_cancel)) } },
         )
         MainOverlay.RememberLimit -> AlertDialog(
@@ -162,12 +162,12 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun SettingsDialog(vm: MainScreenModel, actions: MainScreenActions) {
     val running = vm.isSessionRunning
-    var draftVadMode by rememberSaveable { mutableStateOf(vm.vadMode.name) }
-    var draftKnob by rememberSaveable { mutableFloatStateOf(vm.clusteringThreshold) }
+    var draftVadMode by rememberSaveable { mutableStateOf(vm.settings.vadMode.name) }
+    var draftKnob by rememberSaveable { mutableFloatStateOf(vm.settings.clusteringThreshold) }
     // A preset chosen here or on the setup screen moves the knob (§34.3); a live knob turn moves
     // the stored threshold, which this also follows.
-    LaunchedEffect(vm.clusteringThreshold) { draftKnob = vm.clusteringThreshold }
-    LaunchedEffect(Unit) { vm.refreshRememberedSpeakerCount() }
+    LaunchedEffect(vm.settings.clusteringThreshold) { draftKnob = vm.settings.clusteringThreshold }
+    LaunchedEffect(Unit) { vm.speakers.refreshRememberedCount() }
     val close = { vm.settingsOpen = false }
 
     AlertDialog(
@@ -189,10 +189,13 @@ private fun SettingsDialog(vm: MainScreenModel, actions: MainScreenActions) {
             )
         },
         confirmButton = {
-            TextButton(onClick = {
-                vm.commitSettings(Mode.valueOf(draftVadMode), draftKnob)
-                close()
-            }) {
+            TextButton(
+                onClick = {
+                    vm.commitSettings(Mode.valueOf(draftVadMode), draftKnob)
+                    close()
+                },
+                modifier = Modifier.testTag(TestTags.SETTINGS_SAVE),
+            ) {
                 Text(stringResource(R.string.settings_save))
             }
         },
@@ -269,7 +272,7 @@ internal fun SettingsDialogBody(
 
         SectionTitle(stringResource(R.string.settings_remembered_speakers_label), Modifier.padding(top = 24.dp))
         Text(
-            stringResource(R.string.settings_remembered_speakers_count, vm.rememberedSpeakerCount, SpeakerProfileStore.MAX_PROFILES),
+            stringResource(R.string.settings_remembered_speakers_count, vm.speakers.rememberedCount, SpeakerProfileStore.MAX_PROFILES),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp),
@@ -280,14 +283,14 @@ internal fun SettingsDialogBody(
 
         // Live, like the knob: someone who turns dimming off mid-session means "stop
         // dimming now", not "stop dimming next time".
-        CheckboxRow(stringResource(R.string.settings_dim_toggle), vm.dimWhileRunning, vm::updateDimWhileRunning, Modifier.padding(top = 16.dp))
+        CheckboxRow(stringResource(R.string.settings_dim_toggle), vm.settings.dimWhileRunning, { vm.settings.dimWhileRunning = it }, Modifier.padding(top = 16.dp))
         Hint(stringResource(R.string.settings_dim_hint))
         // "Show loudness" (§34.5) for the mode in force, live like dimming.
-        CheckboxRow(stringResource(R.string.settings_show_loudness_toggle), vm.showLoudness(vm.effectiveMode()), vm::setShowLoudness, Modifier.padding(top = 8.dp))
+        CheckboxRow(stringResource(R.string.settings_show_loudness_toggle), vm.settings.showLoudness(vm.effectiveMode()), vm::setShowLoudness, Modifier.padding(top = 8.dp))
         Hint(stringResource(R.string.settings_show_loudness_hint))
         CheckboxRow(
             stringResource(R.string.settings_chime_toggle),
-            vm.chimeAboveLine,
+            vm.settings.chimeAboveLine,
             vm::updateChimeAboveLine,
             Modifier.padding(top = 8.dp).testTag(TestTags.SETTINGS_CHIME),
         )
@@ -321,14 +324,14 @@ internal fun SettingsDialogBody(
         // whether logging is structurally possible at all. §29.4 W1.4's capture-source
         // selector must be switchable between sessions without a rebuild.
         if (BuildConfig.DEBUG) {
-            CheckboxRow(stringResource(R.string.settings_profiling_toggle), vm.profilingEnabled, vm::updateProfilingEnabled, Modifier.padding(top = 8.dp))
+            CheckboxRow(stringResource(R.string.settings_profiling_toggle), vm.settings.profilingEnabled, { vm.settings.profilingEnabled = it }, Modifier.padding(top = 8.dp))
             Text(stringResource(R.string.settings_audio_source_label), modifier = Modifier.padding(top = 16.dp))
             Column(Modifier.selectableGroup()) {
                 AppSettings.SELECTABLE_AUDIO_SOURCES.forEachIndexed { index, source ->
                     RadioRow(
-                        text = MainViewModel.AUDIO_SOURCE_LABELS[index],
-                        selected = vm.audioSource == source,
-                        onSelect = { vm.updateAudioSource(source) },
+                        text = AppSettings.AUDIO_SOURCE_LABELS[index],
+                        selected = vm.settings.audioSource == source,
+                        onSelect = { vm.settings.audioSource = source },
                     )
                 }
             }
@@ -354,7 +357,7 @@ private fun RenameSpeakerDialog(vm: MainScreenModel, slot: Int) {
                 vm.renameDraft = it.text
             }
         },
-        confirmButton = { TextButton(onClick = vm::saveRename) { Text(stringResource(R.string.settings_save)) } },
+        confirmButton = { TextButton(onClick = vm::saveRename, modifier = Modifier.testTag(TestTags.RENAME_SAVE)) { Text(stringResource(R.string.settings_save)) } },
         dismissButton = {
             Row {
                 TextButton(onClick = vm::clearRenameName) { Text(stringResource(R.string.speaker_rename_clear)) }
@@ -367,12 +370,12 @@ private fun RenameSpeakerDialog(vm: MainScreenModel, slot: Int) {
 /** The rename dialog's body: the name field, the colour button, remember/forget. */
 @Composable
 internal fun RenameSpeakerDialogBody(vm: MainScreenModel, slot: Int, field: TextFieldValue, onFieldChange: (TextFieldValue) -> Unit) {
-    val remembered = vm.speakerProfileIdsBySlot.containsKey(slot)
+    val remembered = vm.speakers.profileIdsBySlot.containsKey(slot)
     Column(Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = field,
             onValueChange = onFieldChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag(TestTags.RENAME_FIELD),
             label = { Text(stringResource(R.string.speaker_rename_hint)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
@@ -385,14 +388,14 @@ internal fun RenameSpeakerDialogBody(vm: MainScreenModel, slot: Int, field: Text
             },
         )
         // The colour swatch is the button's own icon tint -- see it before you tap it.
-        TextButton(onClick = vm::openColorPicker, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
+        TextButton(onClick = vm::openColorPicker, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp).testTag(TestTags.RENAME_COLOR)) {
             Icon(painterResource(R.drawable.ic_palette_24), contentDescription = null, tint = Color(vm.speakerColor(slot)), modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.speaker_color_action))
         }
         // Icon + label text (never icon-only) so its purpose and current state are legible
         // without relying on the fingerprint glyph alone, to people and to TalkBack.
-        TextButton(onClick = vm::rememberOrForgetTapped, modifier = Modifier.heightIn(min = 48.dp)) {
+        TextButton(onClick = vm::rememberOrForgetTapped, modifier = Modifier.heightIn(min = 48.dp).testTag(TestTags.RENAME_REMEMBER)) {
             Icon(painterResource(R.drawable.ic_fingerprint_24), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (remembered) R.string.speaker_forget_action else R.string.speaker_remember_action))
@@ -410,19 +413,32 @@ private fun RememberSpeakerConsentDialog(name: String, onDismiss: () -> Unit, on
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.remember_speaker_consent_title, name)) },
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.remember_speaker_consent_body, SpeakerProfileStore.RETENTION_DAYS), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    stringResource(R.string.remember_speaker_consent_recommendations),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                CheckboxRow(stringResource(R.string.remember_speaker_consent_checkbox, name), agreed, { agreed = it }, Modifier.padding(top = 16.dp))
+        text = { RememberSpeakerConsentBody(name, agreed) { agreed = it } },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = agreed, modifier = Modifier.testTag(TestTags.CONSENT_CONFIRM)) {
+                Text(stringResource(R.string.remember_speaker_confirm))
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm, enabled = agreed) { Text(stringResource(R.string.remember_speaker_confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
+}
+
+/** The consent dialog's body, on its own so a screenshot test can render it. */
+@Composable
+internal fun RememberSpeakerConsentBody(name: String, agreed: Boolean, onAgreedChange: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Text(stringResource(R.string.remember_speaker_consent_body, SpeakerProfileStore.RETENTION_DAYS), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(R.string.remember_speaker_consent_recommendations),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        CheckboxRow(
+            stringResource(R.string.remember_speaker_consent_checkbox, name),
+            agreed,
+            onAgreedChange,
+            Modifier.padding(top = 16.dp).testTag(TestTags.CONSENT_CHECKBOX),
+        )
+    }
 }

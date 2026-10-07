@@ -67,4 +67,12 @@ object TestTags {
     const val SETTINGS_WEBSITE_HINT = "websiteHint"
     const val SETTINGS_SCROLL = "settingsScroll"
     const val ENROLMENT_TILE_NAME = "enrolmentTileName" // + tile
+    const val SETTINGS_SAVE = "settingsSave"
+    const val RENAME_FIELD = "renameField"
+    const val RENAME_SAVE = "renameSave"
+    const val RENAME_COLOR = "renameColor"
+    const val RENAME_REMEMBER = "renameRemember"
+    const val CONSENT_CHECKBOX = "consentCheckbox"
+    const val CONSENT_CONFIRM = "consentConfirm"
+    const val FORGET_CONFIRM = "forgetConfirm"
 }

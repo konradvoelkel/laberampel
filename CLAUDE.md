@@ -19,9 +19,15 @@ lesson learned here that is not Laberampel-specific there the same day.
 
 **The Android UI is Jetpack Compose since 2026-10-07** (§46, decision 21, reversing decision 7):
 no Views, no AppCompat, no Material Components for Android, no layouts or menus. `MainViewModel`
-holds the screen's state and the collectors over the service's flows; `MainScreen` and
-`MainDialogs` render it through the `MainScreenModel` interface (so Paparazzi and previews use a
-fixed fake); `MainActivity` only binds the service, asks for permissions and holds the window.
+is a coordinator (§49): the session's figures live in `SessionState`, names/colours/remembered
+slots in `SpeakerIdentities`, preferences in the observable `Settings` (`AppSettings`), the
+profile store, strings and recorder behind interfaces -- all injected via `MainViewModel.factory`,
+so the ViewModel is a plain JVM subject. `MainScreen` (+ `SetupBlock`, `ResultsBlock`, `RingBlock`,
+`SpeakerList`) and `MainDialogs` render it through the `MainScreenModel` interface. Test fakes and
+the scenario model `PreviewMainModel` live in `app/src/sharedTest/kotlin`, compiled into both the
+JVM and the instrumented suites (registered with `kotlin.srcDir`, not `java.srcDir`, which compiles
+no Kotlin under built-in Kotlin). `MainActivity` only binds the service, asks for permissions and
+holds the window.
 The one `AndroidView` is the rationale WebView. The Compose BOM and the compiler plugin
 (`version.ref = "kotlin"`) live in the version catalog; UI tests use the Compose test rule with
 `TestTags` and `enableAccessibilityChecks()`.

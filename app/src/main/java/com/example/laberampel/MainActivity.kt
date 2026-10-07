@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : ComponentActivity() {
 
-    private val vm: MainViewModel by viewModels()
+    private val vm: MainViewModel by viewModels { MainViewModel.factory(application) }
 
     private var isBound = false
     private var dimRunnable: Runnable? = null
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
         // letting the screen time out hides the very thing people are watching. Cleared on stop so
         // a finished session doesn't hold the screen awake indefinitely.
         lifecycleScope.launch {
-            snapshotFlow { vm.isSessionRunning to vm.dimWhileRunning }.collect { (running, _) ->
+            snapshotFlow { vm.isSessionRunning to vm.settings.dimWhileRunning }.collect { (running, _) ->
                 if (running) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     scheduleDim()
@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startSession() {
-        val intent = vm.buildStartIntent()
+        val intent = vm.buildSessionStart().toIntent(this)
         ContextCompat.startForegroundService(this, intent)
         bindService(intent, connection, Context.BIND_AUTO_CREATE)
     }
@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun scheduleDim() {
         cancelDim()
-        if (!vm.isSessionRunning || !vm.dimWhileRunning) return
+        if (!vm.isSessionRunning || !vm.settings.dimWhileRunning) return
         dimRunnable = Runnable { applyScreenBrightness(DIMMED_BRIGHTNESS) }.also {
             window.decorView.postDelayed(it, DIM_AFTER_MS)
         }

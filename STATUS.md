@@ -1,6 +1,9 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-07, night (§48: toolchain to AGP 9.4.1 / Kotlin 2.4.20 / Gradle 9.8.1,
+_Last reviewed: 2026-10-08 (§49: the ViewModel is a coordinator over injected `Settings`,
+`ProfileStore`, `Strings` and the new `SessionState` / `SpeakerIdentities` holders, testable on
+the JVM; 149 unit tests, 24 goldens, 37 instrumented including six dialog-flow cases on fakes;
+§48: toolchain to AGP 9.4.1 / Kotlin 2.4.20 / Gradle 9.8.1,
 targetSdk 37, lint at zero and gating CI, an emulator job for the instrumented suite, actions
 pinned by SHA, daemon JDK pinned; §46: **the Android UI is Jetpack Compose** -- decision 21
 reversed decision 7; Views, AppCompat and Material Components are gone, the state lives in
@@ -56,10 +59,13 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   audit also asserts the app's MediaStore rows are unchanged by a pipeline run.
 - **`SpeakerProfileStore`** — the one consent-gated persistence path: encrypted, no-backup dir,
   cap 8, 5-day expiry, model-stamped and purged on model change.
-- **`MainActivity` + `MainViewModel` + `MainScreen`** (Jetpack Compose since 2026-10-07, §46) —
-  the Activity binds the service, asks for permissions and holds the window flags; the ViewModel
-  holds every piece of screen state as snapshot state and collects the service's flows while
-  bound; `MainScreen`/`MainDialogs` render it through the `MainScreenModel` interface. Before/during/after screens: mode chips, count chips 2-8 under "Who's in
+- **`MainActivity` + `MainViewModel` + `MainScreen`** (Jetpack Compose since 2026-10-07, §46;
+  restructured §49) — the Activity binds the service, asks for permissions and holds the window
+  flags; the ViewModel coordinates: the figures live in `SessionState`, who the slots are in
+  `SpeakerIdentities`, the preferences in `Settings` (observable, `AppSettings` on SharedPreferences),
+  all injected through `MainViewModel.factory`; it collects the service's flows while bound.
+  `MainScreen` (+ `SetupBlock`, `ResultsBlock`, `RingBlock`, `SpeakerList`) and `MainDialogs`
+  render it through the `MainScreenModel` interface. Before/during/after screens: mode chips, count chips 2-8 under "Who's in
   the conversation?", group preset chips (Adults / Mixed / Children), enrolment tiles
   (`EnrolmentTiles` + `EnrolmentTilesState`, `EnrolmentRecorder`, RAM-only `EnrolmentSession`), a pulsing listening
   indicator, a session timer, per-speaker cards (name, time,
@@ -105,11 +111,14 @@ pinned by SHA, on push to `main`. History: red from the §36 commit until 2026-0
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 
-Tests: **103 unit** (JVM, including the ten Paparazzi goldens, now rendered from composables),
-**31 instrumented** (the two UI suites on the Compose test rule with accessibility checks),
-**63 research-harness**, **86 browser (node)**, all passing; the two Android suites were last run
-on 2026-10-07 (§46) on the emulator, the harness on 2026-09-20, the browser ones on 2026-10-06 (§45).
-The signed release (R8) was driven by hand on the emulator the same day; arm64 slice 77.9 MB.
+Tests: **149 unit** (JVM: the pipeline, the ViewModel and its two holders on fakes, and 24
+Paparazzi goldens covering every state of the screen, light, dark and landscape), **37
+instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
+dialog-flow cases on the real ViewModel over fakes, the privacy, permission, accuracy and parity
+suites), **63 research-harness**, **86 browser (node)**, all passing; the two Android suites were
+last run on 2026-10-08 (§49) on the emulator and in CI, the harness on 2026-09-20, the browser ones
+on 2026-10-06 (§45). The signed release (R8) was last driven by hand on the emulator on 2026-10-07
+(§48); arm64 slice 77.9 MB.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
 1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
@@ -177,10 +186,10 @@ both apps ship (§35.1).
 
 ## Next steps
 
-0a. **Owner, a decision**: §47 ranks what to do next; step 1 of 47.5 is done (§48). Step 2 is
-   the testability refactor (observable settings, injected store, ViewModel tests, the wider
-   Paparazzi matrix, Compose UI tests on a fake model); 47.3 item 5 (the deprecated Jetpack
-   Security library under the profile store) needs the owner's route.
+0a. **Owner, a decision**: §47 ranks what to do next; steps 1 and 2 of 47.5 are done (§48, §49).
+   Step 3 is §47.3 item 5 -- the deprecated Jetpack Security library under the profile store:
+   Android Keystore directly (no dependency, a migration or a purge-and-say-so for existing
+   profiles) or Tink directly -- which needs the owner's route, plus the `saved()` delegates.
 0. **Owner, ten minutes with the Pixel**: sideload the Compose build (`assembleRelease`, the
    `app-arm64-v8a-release.apk` slice; versionCode 6 / 0.1.4 is unpublished, nothing on
    `/download/` changes) and walk through §46.7's "not verified" list, TalkBack on.

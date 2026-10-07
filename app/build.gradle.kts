@@ -101,6 +101,15 @@ android {
         buildConfig = true
         compose = true
     }
+    sourceSets {
+        // Fakes shared by the JVM and the instrumented tests (DEVELOPMENT_PLAN.md §49): the fake
+        // Settings, ProfileStore, Strings, SavedValues and recorder, and the scenario model that
+        // Paparazzi and the Compose UI suites both render.
+        // `kotlin`, not `java`: under AGP 9's built-in Kotlin only the Kotlin source directory set
+        // reaches kotlinc (a `java.srcDir` with .kt files in it compiles nothing, silently).
+        getByName("test").kotlin.srcDir("src/sharedTest/kotlin")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/kotlin")
+    }
     lint {
         // Lint gates CI since §48, and a new warning fails the build instead of accumulating:
         // the tree was at 0 errors / 0 warnings when this was switched on. Disabled, with reasons:
