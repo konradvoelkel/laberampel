@@ -15,7 +15,16 @@ longer matched this build (`git show 035d0d0:HOW-TO-ANDROID-ONNX.md` has the ori
 Read its §4 column for Laberampel before an audit, check §7 for what is stale here, and write a
 lesson learned here that is not Laberampel-specific there the same day.
 
-## Where things stand (2026-09-20, evening)
+## Where things stand (2026-10-07)
+
+**The Android UI is Jetpack Compose since 2026-10-07** (§46, decision 21, reversing decision 7):
+no Views, no AppCompat, no Material Components for Android, no layouts or menus. `MainViewModel`
+holds the screen's state and the collectors over the service's flows; `MainScreen` and
+`MainDialogs` render it through the `MainScreenModel` interface (so Paparazzi and previews use a
+fixed fake); `MainActivity` only binds the service, asks for permissions and holds the window.
+The one `AndroidView` is the rationale WebView. The Compose BOM and the compiler plugin
+(`version.ref = "kotlin"`) live in the version catalog; UI tests use the Compose test rule with
+`TestTags` and `enableAccessibilityChecks()`.
 
 Two apps share one pipeline: the Android app and the browser app in `web/` (feature parity
 except remembered speakers; static ES modules, no build step, `cd web && npm test`, serve with
@@ -43,14 +52,23 @@ German copy, Play Console).
   are JREs and fail). AGP 9.3.0 with built-in Kotlin: never re-add `org.jetbrains.kotlin.android`.
 - Emulator: `/home/konrad/Android/Sdk/emulator/emulator -avd Pixel_9_Pro_XL -no-window -no-audio
   -no-boot-anim -gpu swiftshader_indirect`, then `adb wait-for-device` and poll
-  `getprop sys.boot_completed`. Boots in well under a minute; KVM works. It has **no microphone**,
+  `getprop sys.boot_completed`. Boots in well under a minute; KVM works. A second AVD exists and
+  was the one running on 2026-10-07: `Pixel_3a_API_34_extension_level_7_x86_64`, 720×1280 at
+  440 dpi, i.e. a 262 dp wide window -- a useful small-screen stress test, and it ignores the
+  `user_rotation` setting; rotate it with `adb shell cmd window user-rotation lock 1` (`free` to
+  undo). Either has **no microphone**,
   so real-audio checks need the owner's Pixel 10 Pro over wireless debugging. Uninstall any
   release-signed build before `connectedDebugAndroidTest` (signature mismatch). While a session
   runs, `uiautomator dump` never returns (the pulsing indicator), so tap by coordinates.
 - Install the `app-arm64-v8a-*` APK slice on the Pixel, not the universal one.
 - The instrumented suite tests *debug*; any R8/ProGuard change needs the release build driven on
   the emulator by hand (§30.12).
-- After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`.
+- After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`. The
+  goldens are composables rendered through `PreviewMainModel` (test source set), not layouts.
+- Two Compose traps that cost a device run each (§46.7): Material 3's extended FAB keeps its
+  text out of the merged semantics, so a button that must be found by its label needs an explicit
+  `contentDescription`; and `rememberSaveable` without a `key` is positional, so state that must
+  survive a portrait/landscape switch (two call sites) needs `key = "..."`.
 - `origin` is `https://github.com/konradvoelkel/laberampel`, local `master` tracks `origin/main`,
   **private** (verify with `gh api`, not `git ls-remote`). Pushing or changing visibility needs the
   owner's explicit go-ahead each session. `gh` is authenticated as the owner.
@@ -104,11 +122,15 @@ German copy, Play Console).
 - Owner decisions not to re-open: speaker count is a prior, default 3; strict no-export; colours
   per speaker, never a traffic light in the *fairness* display (the level-only mode may use the
   classic colours, decision 16); knob and VAD control stay visible; no consented group
-  recordings for evaluation; Views, not Compose; cutesy default names deferred; the browser app
+  recordings for evaluation; Jetpack Compose for the whole UI (decision 21, 2026-10-07, which
+  reversed decision 7's "Views, not Compose"); cutesy default names deferred; the browser app
   is a first-class target with parity (decision 17); enrolment embeddings live in RAM only.
 - Quote no accuracy number without its corpus caveat (§30.2); use share error, not only DER.
 - When new strings are added, add German in `values-de` too; a missing key falls back to English
   silently. The browser app's strings live in `web/js/i18n.js`, also both languages.
+- **No View-toolkit dependency comes back** (decision 21): not `appcompat`, not `material`, not a
+  layout XML. A screen is a composable taking `MainScreenModel` or plain parameters, so the
+  Paparazzi suite can render it without a ViewModel.
 - Edit `docs/rationale/*.html`, never the copies under `app/src/main/assets/rationale/` or
   `web/rationale/`; rerun `app/scripts/copy_rationale.sh` and `web/scripts/copy_rationale.sh`.
 - **Brand colours are derived, never typed** (§38). The owner's cross-project system (magenta, hue

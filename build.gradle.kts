@@ -16,4 +16,6 @@ buildscript {
 
 plugins {
     alias(libs.plugins.androidApplication) apply false
+    // Resolved here so :app can apply it by alias (DEVELOPMENT_PLAN.md §46).
+    alias(libs.plugins.composeCompiler) apply false
 }

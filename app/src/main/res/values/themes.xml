@@ -1,19 +1,9 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Brand theme (DEVELOPMENT_PLAN.md §32; re-seeded magenta 2026-09-24, §38). The roles map
-         onto Material 3's light ladder — primary ~tone 40, container ~tone 90 — but the values
-         come from the owner's OKLCH system via tools/brand_palette.py, not from the Material
-         theme builder, so all six of the owner's projects stay one system. The dark palette is
-         in values-night/themes.xml. -->
-    <style name="Base.Theme.Laberampel" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand_primary</item>
-        <item name="colorOnPrimary">@color/brand_on_primary</item>
-        <item name="colorPrimaryContainer">@color/brand_primary_container</item>
-        <item name="colorOnPrimaryContainer">@color/brand_on_primary_container</item>
-        <item name="colorSecondary">@color/brand_secondary</item>
-        <item name="colorOnSecondary">@color/brand_on_secondary</item>
-        <item name="colorSecondaryContainer">@color/brand_secondary_container</item>
-        <item name="colorOnSecondaryContainer">@color/brand_on_secondary_container</item>
-    </style>
-
-    <style name="Theme.Laberampel" parent="Base.Theme.Laberampel" />
+<resources>
+    <!-- Since the Compose migration (DEVELOPMENT_PLAN.md §46) every pixel is painted by Compose
+         with the colours LaberampelTheme reads from colors.xml; this platform theme only decides
+         what the window shows before the first frame and that there is no system action bar.
+         Material Components for Android is no longer a dependency, so there is no
+         Theme.Material3.* to inherit from, and nothing here needs one. The dark counterpart is in
+         values-night/themes.xml. -->
+    <style name="Theme.Laberampel" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

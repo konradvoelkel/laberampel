@@ -117,6 +117,8 @@
     <string name="settings_audio_source_label">Microphone path (debug builds only)</string>
     <string name="settings_profiling_toggle">Log battery/thermal data for this session (debug builds only)</string>
     <string name="navigate_up">Navigate up</string>
+    <!-- The top bar's overflow button (§46): the rationale page lives behind it. -->
+    <string name="more_options">More options</string>
 
     <!-- DEVELOPMENT_PLAN.md §30.9: the app's voice recognition was upgraded, and saved voices from
          the old version can't be compared with the new one, so they were deleted. Deliberately

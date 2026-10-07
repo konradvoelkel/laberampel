@@ -1,6 +1,9 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-07 (§45: every page of laberampel.de now has an Open Graph sharing
+_Last reviewed: 2026-10-07, evening (§46: **the Android UI is Jetpack Compose** -- decision 21
+reversed decision 7; Views, AppCompat and Material Components are gone, the state lives in
+`MainViewModel`, the screen in `MainScreen`/`MainDialogs`; 103 unit + 31 instrumented tests green,
+release driven on the emulator, checksums regenerated, **not yet on the Pixel**; §45: every page of laberampel.de now has an Open Graph sharing
 card, generated from the brand palette and checked by the site build — **deployed 2026-10-07**,
 verified live, and the deploy's dry run caught §44's UX reports about to be published at
 /app/reports/, now excluded and guarded against; §44: a browser-app UX test and three fixes it led to, including a
@@ -51,13 +54,16 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   audit also asserts the app's MediaStore rows are unchanged by a pipeline run.
 - **`SpeakerProfileStore`** — the one consent-gated persistence path: encrypted, no-backup dir,
   cap 8, 5-day expiry, model-stamped and purged on model change.
-- **`MainActivity`** — before/during/after screens: mode chips, count chips 2-8 under "Who's in
+- **`MainActivity` + `MainViewModel` + `MainScreen`** (Jetpack Compose since 2026-10-07, §46) —
+  the Activity binds the service, asks for permissions and holds the window flags; the ViewModel
+  holds every piece of screen state as snapshot state and collects the service's flows while
+  bound; `MainScreen`/`MainDialogs` render it through the `MainScreenModel` interface. Before/during/after screens: mode chips, count chips 2-8 under "Who's in
   the conversation?", group preset chips (Adults / Mixed / Children), enrolment tiles
-  (`EnrolmentTilesView`, `EnrolmentRecorder`, RAM-only `EnrolmentSession`), a pulsing listening
+  (`EnrolmentTiles` + `EnrolmentTilesState`, `EnrolmentRecorder`, RAM-only `EnrolmentSession`), a pulsing listening
   indicator, a session timer, per-speaker cards (name, time,
   percentage, turns and longest turn, loudness marker, animated bar in the speaker's colour,
   current speaker outlined, "Might be two people" and "hasn't had a turn" hints) or the
-  `ShareRingView` table view, the `LevelMeterView` in level-only mode, frozen summary with session length and speech total, "New session". Rename
+  `ShareRing` table view, the `LevelMeterBar` in level-only mode, frozen summary with session length and speech total, "New session". Rename
   dialog with the in-house 12-swatch `SpeakerColorPicker` and Remember/Forget plus the consent dialog. Settings: VAD mode by room
   type, the rotary threshold knob (live), remembered speakers count and wipe, dimming toggle,
   licences, and since §43 "Laberampel on the web": the site, the browser version named next to it,
@@ -78,13 +84,15 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
 - **`ForTheRoomActivity`** — the large-type notice for people who did not install the app, ending
   since §43 with the address to read later, in type as large as the rest and deliberately not a
   button.
-- **`RationaleActivity`** — WebView (no JavaScript, no network) over `assets/rationale/`, copied
+- **`RationaleActivity`** — WebView (no JavaScript, no network; the app's one `AndroidView`) over `assets/rationale/`, copied
   from `docs/rationale/{index,de}.html`, the page on why share and turns, loudness, accuracy, the
   educator use and §87 BetrVG / MAVO, and privacy.
-- **`OpenSourceLicensesActivity`**, **`AppSettings`**, **`RotaryKnobView`**,
+- **`OpenSourceLicensesActivity`**, **`AppSettings`**, **`RotaryKnob`** (+ `RotaryKnobMath`),
+  **`SpeakerColorPicker`** (palette, ink rule, grid and dialog), **`LaberampelTheme`**,
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
-Build: AGP 9.3.0 / Kotlin 2.4.10 / Gradle 9.7.1, compileSdk 37, targetSdk 36, minSdk 29, JVM 21;
+Build: AGP 9.3.0 / Kotlin 2.4.10 (+ its Compose compiler plugin) / Gradle 9.7.1, Compose BOM
+2026.09.00 (ui 1.12.1, material3 1.4.0), compileSdk 37, targetSdk 36, minSdk 29, JVM 21;
 `applicationId de.konradvoelkel.laberampel`, published at `versionCode 5` / `0.1.3` (§43.4), tree at 6 / 0.1.4; R8 on release
 (verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
@@ -93,9 +101,11 @@ as part of every build. CI builds debug and runs unit tests on push to `main`; i
 and reproduced green with an empty Gradle cache locally; the same day the owner dropped the debug-APK
 artifact upload, which had started failing the job on the account's 500 MB storage quota.
 
-Tests: **102 unit** (JVM, including Paparazzi goldens), **31 instrumented**, **63 research-harness**,
-**86 browser (node)**, all passing; the two Android suites were last run on 2026-09-29 (§43), the
-harness on 2026-09-20, the browser ones on 2026-10-06 (§45).
+Tests: **103 unit** (JVM, including the ten Paparazzi goldens, now rendered from composables),
+**31 instrumented** (the two UI suites on the Compose test rule with accessibility checks),
+**63 research-harness**, **86 browser (node)**, all passing; the two Android suites were last run
+on 2026-10-07 (§46) on the emulator, the harness on 2026-09-20, the browser ones on 2026-10-06 (§45).
+The signed release (R8) was driven by hand on the emulator the same day; arm64 slice 77.9 MB.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
 1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
@@ -115,6 +125,11 @@ both apps ship (§35.1).
 
 ## What's NOT yet verified
 
+- **The Compose UI on a physical device** (§46.7): every screen was driven on the emulator only.
+  Still open: a TalkBack pass over the new semantics, the rename / colour / remember / forget
+  dialogs with a real speaker card (the emulator has no voices), the knob's drag inside the
+  scrolling settings dialog under a finger, the Level-only band label's position on the Pixel's
+  taller screen, and the one new German string (`more_options`, a session's draft).
 - **Everything built on 2026-09-20 (§34/§35) with real audio**: enrolment tiles and seeded slots,
   the remembered-profile skip, turn counts and the quiet hint, loudness markers, the level meter's
   −18 dBFS default and the chime in a real room, the classifier on real children, TalkBack on the
@@ -158,6 +173,9 @@ both apps ship (§35.1).
 
 ## Next steps
 
+0. **Owner, ten minutes with the Pixel**: sideload the Compose build (`assembleRelease`, the
+   `app-arm64-v8a-release.apk` slice; versionCode 6 / 0.1.4 is unpublished, nothing on
+   `/download/` changes) and walk through §46.7's "not verified" list, TalkBack on.
 1. **Owner, 15 minutes in a room**: the replay recordings (§29.4 W0.3) and, while set up, the
    three-way capture-source comparison (W1.4) with the debug build. Produces the first
    phone-microphone numbers this project has.

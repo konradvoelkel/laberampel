@@ -1,34 +1,23 @@
 package com.example.laberampel
 
-import android.os.Parcelable
-import android.util.SparseArray
-import androidx.appcompat.widget.AppCompatEditText
-import app.cash.paparazzi.DeviceConfig
-import app.cash.paparazzi.Paparazzi
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 
 /**
- * The tiles' state across a configuration change (DEVELOPMENT_PLAN.md §41.1).
+ * The tiles' state across a configuration change (DEVELOPMENT_PLAN.md §41.1, §46).
  *
- * Every tile's name field is built by the same code and so carries the same
- * `R.id.enrolmentTileName`. The platform's view-state map is keyed by view id, so before §41.1 a
- * rotation saved one tile's text and handed that single copy to every tile on the way back -- and
- * each restore fired the field's watcher, which wrote the copy into [EnrolmentSession], so the
- * wrong names then rode into the session itself.
- *
- * Exercises the save/restore *mechanism* directly, which is what a rotation runs: a real
- * [android.app.Activity] recreation is covered on-device by [MainActivityUiTest]. Needs a real
- * Android `Context`/theme to build the tiles at all, which [Paparazzi]'s layoutlib-backed context
- * provides without a device, the same way [RotaryKnobViewTest] does -- state assertions, no pixels.
+ * Before §41.1 every tile's name field carried the same view id, so a rotation handed one tile's
+ * text to every tile. Since §46 there is no view state to restore at all: [EnrolmentTilesState]
+ * is a mirror of [EnrolmentSession], which is RAM and process-scoped and so survives a rotation
+ * on its own, and a fresh holder -- what a recreated screen builds -- reads each tile's name back
+ * by tile index. These cases pin that; the real recreation is covered on-device by
+ * [MainActivityUiTest]. Plain JVM: no layoutlib, no Android.
  */
 class EnrolmentTilesStateTest {
-
-    @get:Rule
-    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6, theme = "Theme.Laberampel")
 
     @Before
     @After
@@ -36,37 +25,23 @@ class EnrolmentTilesStateTest {
         EnrolmentSession.clearAll()
     }
 
-    /** A fresh view built the way [MainActivity.onCreate] builds it: from the XML id, then a count. */
-    private fun tiles(count: Int) = EnrolmentTilesView(paparazzi.context).apply {
-        id = R.id.enrolmentTiles
-        setTileCount(count)
-    }
-
-    private fun nameField(tiles: EnrolmentTilesView, tile: Int): AppCompatEditText =
-        tiles.getChildAt(tile).findViewById(R.id.enrolmentTileName)
-
-    private fun namesOnScreen(tiles: EnrolmentTilesView): List<String> =
-        (0 until tiles.childCount).map { nameField(tiles, it).text.toString() }
+    private fun namesOnScreen(state: EnrolmentTilesState, tiles: Int): List<String> =
+        (0 until tiles).map { state.names[it].orEmpty() }
 
     @Test
     fun eachNameStaysOnItsOwnTileAcrossAConfigChange() {
         val typed = listOf("Anna", "Bert", "Cleo")
 
-        val before = tiles(3)
-        typed.forEachIndexed { tile, name -> nameField(before, tile).setText(name) }
-        assertEquals(typed, namesOnScreen(before))
+        val before = EnrolmentTilesState()
+        typed.forEachIndexed { tile, name -> before.setName(tile, name) }
+        assertEquals(typed, namesOnScreen(before, 3))
         assertEquals(mapOf(0 to "Anna", 1 to "Bert", 2 to "Cleo"), EnrolmentSession.names.toMap())
 
-        val container = SparseArray<Parcelable>()
-        before.saveHierarchyState(container)
+        // What a rotation does: the screen is recreated and builds a fresh holder from the
+        // session, which the config change did not touch.
+        val after = EnrolmentTilesState()
 
-        // What a rotation does: the Activity is recreated, so the tiles are built again from
-        // EnrolmentSession (RAM, and so untouched by the config change), then the platform pushes
-        // the saved view state back in.
-        val after = tiles(3)
-        after.restoreHierarchyState(container)
-
-        assertEquals(typed, namesOnScreen(after))
+        assertEquals(typed, namesOnScreen(after, 3))
         assertEquals(mapOf(0 to "Anna", 1 to "Bert", 2 to "Cleo"), EnrolmentSession.names.toMap())
     }
 
@@ -74,16 +49,39 @@ class EnrolmentTilesStateTest {
      * a gap in the middle has to survive as a gap, not slide up onto another speaker. */
     @Test
     fun aNamedTileBetweenTwoEmptyOnesKeepsItsPlace() {
-        val before = tiles(3)
-        nameField(before, 1).setText("Bert")
+        val before = EnrolmentTilesState()
+        before.setName(1, "Bert")
 
-        val container = SparseArray<Parcelable>()
-        before.saveHierarchyState(container)
+        val after = EnrolmentTilesState()
 
-        val after = tiles(3)
-        after.restoreHierarchyState(container)
-
-        assertEquals(listOf("", "Bert", ""), namesOnScreen(after))
+        assertEquals(listOf("", "Bert", ""), namesOnScreen(after, 3))
         assertEquals(mapOf(1 to "Bert"), EnrolmentSession.names.toMap())
+    }
+
+    @Test
+    fun namesAreTrimmedIntoTheSessionAndBlankOnesRemoved() {
+        val state = EnrolmentTilesState()
+        state.setName(0, "  Anna ")
+        assertEquals("Anna", EnrolmentSession.names[0])
+        assertEquals("Anna", state.names[0])
+
+        state.setName(0, "   ")
+        assertFalse(EnrolmentSession.names.containsKey(0))
+        assertFalse(state.names.containsKey(0))
+    }
+
+    @Test
+    fun clearingATileDropsItsSeedAndItsName() {
+        EnrolmentSession.seeds[1] = FloatArray(4) { 0.25f }
+        val state = EnrolmentTilesState()
+        state.setName(1, "Bert")
+        assertTrue(1 in state.enrolledTiles)
+
+        state.clearTile(1)
+
+        assertFalse(1 in state.enrolledTiles)
+        assertFalse(EnrolmentSession.seeds.containsKey(1))
+        assertFalse(EnrolmentSession.names.containsKey(1))
+        assertFalse(state.names.containsKey(1))
     }
 }

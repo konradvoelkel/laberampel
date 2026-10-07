@@ -1,15 +1,5 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Dark counterpart of values/themes.xml: same magenta hue 345, Material 3 dark roles
-         (primary ~tone 80 on a dark surface, container ~tone 30). The system fixes the dark
-         accent at oklch(0.75 0.12 345) = #E48EBF; the rest is derived from it (§38). -->
-    <style name="Base.Theme.Laberampel" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand_primary_dark</item>
-        <item name="colorOnPrimary">@color/brand_on_primary_dark</item>
-        <item name="colorPrimaryContainer">@color/brand_primary_container_dark</item>
-        <item name="colorOnPrimaryContainer">@color/brand_on_primary_container_dark</item>
-        <item name="colorSecondary">@color/brand_secondary_dark</item>
-        <item name="colorOnSecondary">@color/brand_on_secondary_dark</item>
-        <item name="colorSecondaryContainer">@color/brand_secondary_container_dark</item>
-        <item name="colorOnSecondaryContainer">@color/brand_on_secondary_container_dark</item>
-    </style>
+<resources>
+    <!-- Dark counterpart of values/themes.xml: the window background before Compose's first
+         frame; everything visible comes from LaberampelTheme's dark scheme (§38, §46). -->
+    <style name="Theme.Laberampel" parent="android:Theme.Material.NoActionBar" />
 </resources>

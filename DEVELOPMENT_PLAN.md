@@ -146,7 +146,8 @@ by `app/scripts/fetch_vendored_deps.sh` with checksums (`app/THIRD_PARTY_PROVENA
 6. **Anyone's voice may be remembered, but only via an explicit per-speaker opt-in with a consent
    dialog** (2026-09-04): cap 8, hardware-backed encryption, no-backup directory, 5-day rolling
    expiry, recommendation against remembering anyone but yourself and never a child (§11.2).
-7. **Views, not Compose** (2026-09-04): keeps Espresso and Paparazzi; revisit explicitly if ever.
+7. ~~**Views, not Compose** (2026-09-04): keeps Espresso and Paparazzi; revisit explicitly if ever.~~
+   Revisited and reversed by decision 21 (2026-10-07, §46).
 8. **The rotary knob and VAD sensitivity stay visible** in Settings, not under "Advanced"
    (2026-09-07, owner).
 9. **No consented group recording** for evaluation data (2026-09-07, owner). Public corpora only.
@@ -161,6 +162,13 @@ by `app/scripts/fetch_vendored_deps.sh` with checksums (`app/THIRD_PARTY_PROVENA
     level-only mode (decision 5 narrowed to the fairness display); the browser app is a
     first-class target; in-house colour picker; session-only enrolment and an adult/child mode;
     the repo goes public later under a licence still to be chosen (§34.10).
+21. **Jetpack Compose, the whole app, now** (2026-10-07, owner). Reverses decision 7. Android 17
+    made the platform Compose-first and put the View toolkit into maintenance mode (critical
+    fixes only, no removal); the owner chose one full migration over converting screens as they
+    are touched. Views, Material Components for Android, AppCompat, ConstraintLayout and
+    CoordinatorLayout leave the dependency list; Paparazzi stays (it renders composables);
+    Espresso is replaced by Compose UI tests. Everything below the UI -- the service, the
+    pipeline, the profile store, the strings, the derived colours -- is untouched. §46.
 
 ## 10. UI testing, Material 3 redesign, launcher icon (2026-09-04)
 
@@ -291,7 +299,7 @@ an angle would not be a stable per-speaker feature anyway.
 `OnlineClusterer.similarityThreshold` is a `@Volatile var`; `AudioCaptureService
 .updateClusteringThreshold` pushes Settings changes into the running session immediately, so the
 Settings menu is reachable while running (VAD sensitivity still applies next session and its radio
-group is disabled meanwhile). The control is `RotaryKnobView`, the codebase's one hand-drawn View
+group is disabled meanwhile). The control is `RotaryKnobView` (since §46: the `RotaryKnob` composable, `RotaryKnobMath` for the maths), the codebase's one hand-drawn View
 (270° sweep, absolute-angle touch with a dead-zone snap, accessibility range info and scroll
 actions). Per-speaker colour mirrors names (`speakerColors`, `speakerColor(slot)` resolves the
 colour to show) and becomes permanent through `SpeakerProfile.preferredColor` once the speaker is
@@ -1166,7 +1174,7 @@ What shipped, and the decisions the spec left open:
   five minutes, so a general pause flags nobody. Turns survive rotation and appear in the summary.
 - **Modes** (`SessionMode`): chips with a one-line description. Level-only: `LevelMeter` (EMA on
   power, 300 ms, −60…0 dBFS, frames above the line counted whether or not they are speech),
-  `LevelMeterView` with the classic three colours (only here, decision 16), "This is too loud"
+  `LevelMeterView` (since §46 `LevelMeterBar`) with the classic three colours (only here, decision 16), "This is too loud"
   sets the line to the current level (persisted, live), `ToneGenerator` chime on the notification
   stream, 180 ms, ≥ 3 s apart, upward crossings only, off by default; the embedder is never
   constructed in this mode. Adults vs children: `AdultChildClassifier` (double precision,
@@ -1175,7 +1183,7 @@ What shipped, and the decisions the spec left open:
   palette colours 1-2, no clustering, no blended-row or more-than-expected hints. The harness's
   weights are in `assets/adult_child_logreg.json`; `AdultChildClassifierTest` reproduces the
   three harness example probabilities to 1e-6 and checks that skipping normalisation fails.
-- **Enrolment** (`EnrolmentTilesView`, `EnrolmentRecorder`, `EnrolmentSession`): tiles with
+- **Enrolment** (`EnrolmentTilesView` -- since §46 `EnrolmentTiles` + `EnrolmentTilesState` -- `EnrolmentRecorder`, `EnrolmentSession`): tiles with
   swatch, name, microphone/check and clear; recording stops at 3.0 s of VAD speech or 8 s
   ("Didn't hear enough" on timeout); the mean of the chunk embeddings is held in a process-wide
   RAM object, deliberately outside the saved-state Bundle, cleared only by the tile's ✕ or process
@@ -1184,7 +1192,7 @@ What shipped, and the decisions the spec left open:
   enrolled slots are protected in `findEvictableSlot`. A named-but-unrecorded tile is assigned to
   the next free slot in speaking order, the same heuristic plain names always had (open question:
   whether it should be assigned at all).
-- **Table view** (`ShareRingView`): arcs ∝ share, per-turn ticks with a 3° minimum spacing, the
+- **Table view** (`ShareRingView`, since §46 `ShareRing`): arcs ∝ share, per-turn ticks with a 3° minimum spacing, the
   current speaker's arc 1.3× thicker, no text inside, TalkBack description listing every slice, a
   legend below with tap-to-rename in Voices; toolbar toggle persisted, landscape defaults to it,
   hidden in level-only.
@@ -1744,7 +1752,7 @@ with a view tree that was built in code.
 
 ### 41.1 One view id for every tile, so every tile got one tile's name
 
-`EnrolmentTilesView` builds one row per expected speaker, and every row's name field is the same
+`EnrolmentTilesView` (the View of the time; §46 replaced it with `EnrolmentTiles`, which has no view ids to share and keeps the focused tile through a save-time `Saver`) builds one row per expected speaker, and every row's name field is the same
 code, so every one of them carried `R.id.enrolmentTileName`. The view-state map a configuration
 change saves into is a `SparseArray` keyed by view id: the rows are saved in order, each writing at
 that one key, so only the last tile's `TextView.SavedState` survived -- and on the way back every
@@ -2117,3 +2125,214 @@ replay mode, `app/privacy.html` and the local rationale copies.
 
 Platforms cache cards aggressively: links shared before today keep their old blank preview until
 each platform re-crawls, and Facebook's and LinkedIn's debuggers force that by hand if it matters.
+
+## 46. Jetpack Compose: the whole UI, in one move (2026-10-07)
+
+Decision 21 (§9). The owner asked on 2026-10-07 whether the app should follow Android 17's
+Compose-first guidance and whether the migration costs older devices; the answer given first was
+"not now", for the reasons in 46.1, and the owner decided to migrate fully anyway. This section is
+the plan, then the outcomes as the work lands.
+
+### 46.1 What was weighed
+
+- **Android 17** (June 2026): all new APIs, libraries and guidance are Compose-only; the View
+  toolkit is in maintenance mode -- highly critical fixes only, no deprecation, no removal, interop
+  supported "for some time". Google's own advice for existing apps is to convert screens as they are
+  touched, not wholesale.
+- **Older Android versions are not the cost.** Compose BOM 2026.09.00 (ui 1.12.1, material3 1.4.0)
+  needs minSdk 24; this app is at 29 and decision 2 sets the device tier at 2023+ mid-range. No
+  device is lost.
+- **The official tool is a skill, not an MCP server**: `android skills add --skill
+  migrate-xml-views-to-jetpack-compose` converts XML layouts and says so -- "this skill migrates UI
+  (XML to Jetpack Compose) only". Our seven layouts are the cheap part; the five Canvas-drawn Views
+  (knob, ring, level meter, enrolment tiles, colour picker, ~840 lines) and the 1971-line
+  `MainActivity` are a hand port.
+- **Real costs here**: dozens of new artifacts through the §36 checksum ritual; the Compose compiler
+  pinned to Kotlin 2.4.10 under AGP 9.3's built-in Kotlin (a playbook §6-class trap); the ten
+  Paparazzi goldens and both Espresso suites rewritten; redraw-at-audio-rate surfaces that must not
+  recompose per frame; and churn on a UI that has not yet heard a real microphone.
+- **What it buys**: Compose-only future APIs, a state-driven `MainActivity` a fraction of its size,
+  and UI code agents edit more reliably than XML plus View wiring.
+
+### 46.2 Scope
+
+Everything the person sees in `app/`: `MainActivity`, `ForTheRoomActivity`,
+`OpenSourceLicensesActivity`, `RationaleActivity`, the three dialogs, the five custom Views, the
+menu. Out of scope and untouched: `AudioCaptureService` and the pipeline, `SpeakerProfileStore`,
+`AppSettings`, `EnrolmentSession`/`EnrolmentRecorder`, `strings.xml` and `values-de` (every key
+stays; Compose reads them with `stringResource`), `colors.xml` (the derived brand palette, §38, read
+with `colorResource`; nothing is retyped), the vector drawables, the assets, the browser app, the
+site, the harness.
+
+Behaviour that must survive, each with the section that made it a requirement:
+
+- Before / during / after as three screens made of one composition (§29.4 W3); setup column beside
+  the list in landscape, which also defaults to the table view (§34.7).
+- Rows in stable slot order, updated in place, bars that glide (§29.4 W3); the current speaker
+  outlined in their own colour; "might be two people" (§30.11) and "hasn't had a turn" (§34.5)
+  hints; the hard-limit and more-than-expected footers (§29.4 W2).
+- The status line where a microphone problem outranks speech/silence (§29.4 W4.2); the pulsing
+  indicator with its TalkBack descriptions (§32); the elapsed figure and its three captions (§32,
+  §34.5).
+- Refused microphone: dialog plus status line, "Ask again" or the route into Settings (§40); refused
+  notifications: one line (§40).
+- Keep-screen-on while running, dimming after three minutes, any touch undoes it (§29.4 W3).
+- Enrolment tiles: names and seeds in RAM only (§34.4); each name stays on its own tile and the
+  caret on the tile it was in across a rotation (§41.1).
+- The settings dialog scrolls, so its last control is reachable in landscape (§41.2); the knob
+  keeps its drag inside the scrolling body; threshold and presets apply live, VAD mode only at the
+  next start (§19, §34.3); the debug-only profiler toggle and capture-source selector.
+- The one outbound link, `ACTION_VIEW` with a Toast when no browser exists (§43); still no
+  `INTERNET` permission -- the allowlist task and `ManifestPermissionsTest` are the proof and must
+  pass unchanged.
+- Remember / forget with the consent checkbox (§11.2); the colour picker's check-mark ink from
+  `INK_CROSSOVER_LUMINANCE` (§38.7), still in `SpeakerColorPicker.kt` where
+  `tools/speaker_palette.py --check` reads it.
+- Level-only mode: the meter in the classic colours (decision 16), the band label, "This is too
+  loud", the chime toggle (§34.5).
+- The rationale WebView with JavaScript off and network loads blocked (§34.7) -- Compose has no
+  WebView of its own, so this is the one `AndroidView`, which is the sanctioned interop.
+
+### 46.3 Toolchain
+
+- `org.jetbrains.kotlin.plugin.compose` at the Kotlin version (2.4.10, one `version.ref`), applied
+  to `:app` next to AGP 9.3's built-in Kotlin; `buildFeatures.compose = true`.
+- `androidx.compose:compose-bom:2026.09.00`; `material3`, `foundation`, `ui`, `ui-graphics`,
+  `ui-tooling-preview`, debug `ui-tooling` and `ui-test-manifest`, androidTest `ui-test-junit4`;
+  `activity-compose` 1.13.0; `lifecycle-runtime-compose` and `lifecycle-viewmodel-compose` 2.11.0.
+  `core-ktx`, `activity` and `lifecycle` move to the versions those need; the 2023-era
+  `androidx.test` pins (playbook §7) move with them since both UI suites are rewritten anyway.
+- Removed: `appcompat`, `material`, `constraintlayout`, `coordinatorlayout`, `espresso-core`,
+  `espresso-accessibility` (Compose's `enableAccessibilityChecks()` runs the same Accessibility Test
+  Framework). The Activities become `ComponentActivity`; the window theme becomes a platform
+  `android:Theme.Material.*.NoActionBar` pair -- Compose paints every pixel, the XML theme only sets
+  the window background.
+- During development Gradle runs with `--dependency-verification=lenient` so new artifacts
+  resolve; the last step is the §36 ritual from an empty `GRADLE_USER_HOME` on the spare SSD, then
+  the same four tasks strict, then a review of the diff.
+- `proguard-rules.pro` is unchanged in what it keeps; Compose ships its own consumer rules. The
+  release build is still driven by hand on the emulator afterwards (§30.12).
+
+### 46.4 Shape
+
+- `MainViewModel`: one `MainUiState` (running, speech, health, durations, turns, loudness, level,
+  quiet and blended slots, current speaker, names, colours, profile ids, elapsed, mode, table view,
+  speaker count) plus the collectors over the service's flows, started when the Activity hands it a
+  bound service and cancelled when the session stops. The summary and names ride in a
+  `SavedStateHandle` under the same keys `onSaveInstanceState` used, so process death loses nothing
+  it did not lose before; the ViewModel itself carries everything across a rotation. Enrolment
+  seeds stay in `EnrolmentSession`, never in saved state (§34.4).
+- `MainActivity`: binding and unbinding, permissions, window flags (keep-screen-on, dimming,
+  `onUserInteraction`), `startForegroundService`, `ACTION_VIEW`, `setContent`.
+- Composables, flat in the package like the rest of the code: `LaberampelTheme`, `MainScreen`
+  (setup block, status, elapsed, level block, ring + legend, speaker list, footers), `RotaryKnob`
+  (+ `RotaryKnobMath`, the pure angle/value functions the JVM tests cover), `ShareRing`,
+  `LevelMeterBar` (the pipeline already owns the name `LevelMeter`), `EnrolmentTiles`,
+  `SpeakerColorGrid` and its dialog inside `SpeakerColorPicker.kt`, `SettingsDialog`,
+  `RenameSpeakerDialog`, the consent and forget dialogs, `ForTheRoomScreen`,
+  `OpenSourceLicensesScreen`, `RationaleScreen`.
+- Drawing: the ring, the knob and the meter are `Canvas`/`drawBehind` on `State` reads, so a new
+  level or a new slice redraws without recomposing the tree.
+
+### 46.5 Tests
+
+- Paparazzi renders composables: the same five subjects, light and dark, re-recorded on purpose
+  (the Material 3 Compose components are not pixel-identical to their View twins); the main screen
+  snapshot renders `MainScreen` with a fixed empty state instead of an inflated layout.
+- `RotaryKnobViewTest` becomes `RotaryKnobMathTest` (clamping, dead-zone snapping, step) on the
+  plain JVM; the TalkBack range semantics are asserted on device.
+- `EnrolmentTilesStateTest` keeps its two cases against the tiles' state holder.
+- `MainActivityUiTest` and `MainActivitySessionTest` move to `createAndroidComposeRule`, with
+  accessibility checks on, and keep every case including both rotation tests (§41) and the
+  real-session test.
+- Untouched: `ManifestPermissionsTest`, `PrivacyStorageAuditTest`, the accuracy and parity suites,
+  `SiteLinksTest`, every pipeline unit test.
+
+### 46.6 Order of work
+
+1. Decision in §9, this section, toolchain in the build files, a lenient build to prove the
+   compiler plugin applies under built-in Kotlin.
+2. Theme and the leaf composables (knob, ring, meter, picker, tiles).
+3. The three small screens, then the dialogs, then `MainScreen` + `MainViewModel` + the Activity.
+4. Delete the layouts, menu, ids, the five View classes; drop the View dependencies.
+5. Tests: Paparazzi re-record, JVM suites, Compose UI suites on the emulator.
+6. §36 ritual from an empty Gradle home; release build driven on the emulator; APK size compared
+   with §30.12; `tools/speaker_palette.py --check`.
+7. `STATUS.md`, `CLAUDE.md`, `open_source_notices.txt`, playbook §4/§6/§7.
+
+### 46.7 Outcomes (2026-10-07, same day)
+
+Done in one session, step by step as 46.6 listed, every step verified before the next.
+
+**What landed.** New: `LaberampelTheme` (+ `TestTags`), `MainScreenModel` (the interface the
+screen reads; `MainViewModel` implements it, the test source set's `PreviewMainModel` fakes it),
+`MainViewModel`, `MainScreen`, `MainDialogs` (with `SettingsDialogBody` and
+`RenameSpeakerDialogBody` exposed for snapshots), `RotaryKnob` + `RotaryKnobMath`, `ShareRing` +
+`RingSlice`, `LevelMeterBar` + `LevelMeterScale`, `EnrolmentTiles` + `EnrolmentTilesState`,
+`SecondaryScreens` (For the room, licences, rationale), `ic_more_vert_24` and the string
+`more_options` (EN/DE) for the overflow that holds the rationale page. Rewritten as Compose hosts:
+the four Activities. Deleted: the four View classes, eight layouts, the menu, `ids.xml`; the two
+`themes.xml` are platform `android:Theme.Material*.NoActionBar` stubs. Gone from the dependency
+list: `appcompat`, `material`, `constraintlayout`, `coordinatorlayout`; in: the Compose BOM
+2026.09.00 set, `activity-compose`, `lifecycle-runtime/viewmodel-compose`,
+`ui-test-junit4(-accessibility)`; `core-ktx`, `activity`, `lifecycle` and the 2023-era
+`androidx.test` pins moved up. `open_source_notices.txt` names the new set and no longer Material
+Components. 37 source, test, resource and build files changed: about 3 950 lines added and
+2 400 removed, the verification metadata (+924/−380) and the ten goldens aside.
+
+**Toolchain.** The compiler plugin at `version.ref = "kotlin"` applied and compiled under AGP
+9.3's built-in Kotlin on the first lenient build. Two things only the build could tell: the
+vector drawables' `?attr/colorControlNormal` tint stops linking without AppCompat (now
+`?android:attr/colorControlNormal`), and R8 reported Tink's compile-only Error Prone annotations
+as missing classes -- Material Components had been carrying `error_prone_annotations`
+transitively -- so `proguard-rules.pro` gained three `-dontwarn` lines next to the existing
+`javax.annotation` ones. Nothing else in the keep rules changed.
+
+**Tests.** 103 unit tests pass, the ten Paparazzi goldens re-recorded over composables (the five
+subjects of before, light and dark; checked by eye: the magenta theme, the knob at 0.40, the
+picker's black check mark on `#009E73` per §38.7, the ring's ticks). 31 instrumented tests pass
+on the emulator, `ManifestPermissionsTest` and `PrivacyStorageAuditTest` untouched and green. The
+Compose UI suites kept every case, and five of the eleven failed first for reasons worth keeping
+(playbook §3.7): Material 3's extended FAB carries no text in its merged semantics, so the record
+button now sets its label as `contentDescription` (the View had to, too) and the tests match on
+that; `rememberSaveable` is positional, and the tiles are composed from two call sites (portrait,
+landscape), so the saved focus and the fields' `TextFieldValue`s carry explicit keys; which tile
+has the caret is written by a `Saver` that reads the live value at save time, because the
+teardown's own focus loss arrived before the first attempt's window-focus heuristic could tell it
+from a tap elsewhere; a scrolling dialog body needs `performScrollTo()` before
+`assertIsDisplayed()` on a small AVD; and a session a failed case leaves running hides the setup
+screen from the next case, so the session suite stops the service in `@After`.
+
+**Release, driven by hand (§30.12).** The signed x86_64 slice on the emulator (API 34, a 262 dp
+wide window): setup screen, settings dialog (the knob turns when a swipe starts on it and the body
+scrolls when it starts beside it -- the §41.2 behaviour, now by Compose's gesture consumption),
+For the room, the rationale WebView under R8, the licences screen, a Voices session with the
+listening indicator and the ticking figure, the same in landscape with the two columns and the
+ring, a Level-only session with the meter in the three bands in portrait and landscape, its
+frozen summary ("0% of it above the line") and New session. No crash in logcat. Sizes: arm64
+release **77.9 MB** (was 78, §30.12), dex 2.4 MB in total -- Compose replaced Material Components
+and AppCompat at no net cost.
+
+**§36 ritual.** The old `verification-metadata.xml` was moved aside and regenerated from scratch
+from an empty `GRADLE_USER_HOME` on the spare SSD, so the View-toolkit entries fall out instead of
+lingering: 503 → 592 components (+153, −64), **0 artifacts whose checksum changed for an unchanged
+version** (checked by script over the 439 shared components), the configuration header identical.
+Then the same four tasks strict with `--rerun-tasks` from the same home: green, 103 unit tests.
+The two old entries that look like a regression -- `appcompat 1.1.0`, `material 1.2.0-rc01` --
+are the instrumented test APK's only: `espresso-accessibility` → Accessibility Test Framework
+4.1.1 → Material 1.2.0-rc01 → AppCompat 1.1.0. The app's own debug and release runtime
+classpaths carry neither (`:app:dependencies --configuration releaseRuntimeClasspath`).
+
+**Deliberate small changes**, all visible: the consent dialog's Remember button is disabled until
+the box is ticked (it used to accept the tap and do nothing); the rationale page sits behind an
+overflow button with its own icon and string; the record button's label is also its content
+description. Not changed on purpose: the knob stays visible (decision 8), the fairness display
+stays colour-per-speaker (decision 5), every string key.
+
+**Not verified, and who can.** The Compose UI has not been on the owner's Pixel; a TalkBack pass
+over the new semantics (the knob as a SeekBar range, FilterChips as checkboxes, the merged cards)
+has not been done; the rename, colour, remember and forget dialogs ran only in Paparazzi and in
+code review, since the emulator has no voices to make a speaker card; the one new German string is
+a session's draft. On the 465 dp tall AVD the Level-only band label sits under the floating button
+until the page is scrolled, as it did under the CoordinatorLayout's FAB -- a Pixel is taller, but
+look once.

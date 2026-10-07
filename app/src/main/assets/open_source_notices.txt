@@ -46,15 +46,11 @@ Copyright (c) Alibaba Group / ModelScope 3D-Speaker
 Source: https://github.com/modelscope/3D-Speaker
 Trained on VoxCeleb2; ONNX conversion distributed by k2-fsa/sherpa-onnx.
 
-AndroidX / Jetpack libraries (core-ktx, appcompat, activity, constraintlayout,
-coordinatorlayout, lifecycle-runtime-ktx, security-crypto, and their test
-counterparts)
+AndroidX / Jetpack libraries (core-ktx, activity and activity-compose, lifecycle,
+Jetpack Compose -- runtime, ui, foundation, material3 -- security-crypto, and
+their test counterparts)
 Copyright (c) The Android Open Source Project
 Source: https://developer.android.com/jetpack/androidx
-
-Material Components for Android
-Copyright (c) Google Inc.
-Source: https://github.com/material-components/material-components-android
 
 Kotlin standard library and coroutines
 Copyright (c) JetBrains s.r.o. and contributors

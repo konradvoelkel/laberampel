@@ -1,31 +1,52 @@
 package com.example.laberampel
 
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
-import android.view.View
-import android.widget.GridLayout
-import android.widget.ImageView
-import androidx.appcompat.widget.AppCompatImageView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlin.math.roundToInt
-import com.google.android.material.R as MaterialR
 
 /**
  * The in-house colour picker (DEVELOPMENT_PLAN.md §34.7, decision 18): a dialog of twelve fixed
  * swatches, the same twelve [PALETTE] the speaker slots cycle through, so nothing in the app can
  * end up in a colour that is not one of them. Replaces the 2021 JitPack `ColorPicker` library --
  * one fewer dependency that could add a permission through manifest merging (§31.4), and code
- * this project controls.
+ * this project controls. Compose since §46; the palette, the slot mapping and the ink rule below
+ * are the parts `tools/speaker_palette.py --check` reads, and they did not move.
  *
  * Each swatch is a 48 dp circle with a named content description (`speaker_color_names`), the
  * current colour outlined; tapping one picks it and closes the dialog.
  */
 object SpeakerColorPicker {
 
-    /** Colour resources by slot order: Okabe-Ito first, then the brand indigo family (§34.7). */
+    /** Colour resources by slot order: Okabe-Ito first, then the brand family (§34.7, §38.3). */
     val PALETTE = intArrayOf(
         R.color.speaker_1,
         R.color.speaker_2,
@@ -43,63 +64,6 @@ object SpeakerColorPicker {
 
     fun colorForSlot(context: Context, slot: Int): Int =
         ContextCompat.getColor(context, PALETTE[slot % PALETTE.size])
-
-    fun show(context: Context, title: CharSequence, selectedColor: Int?, onPicked: (Int) -> Unit) {
-        var dialog: android.app.Dialog? = null
-        val grid = buildGrid(context, selectedColor) { color ->
-            onPicked(color)
-            dialog?.dismiss()
-        }
-        dialog = MaterialAlertDialogBuilder(context)
-            .setTitle(title)
-            .setView(grid)
-            .setNegativeButton(R.string.settings_cancel, null)
-            .show()
-    }
-
-    /** The dialog's content on its own, so a screenshot test can render it without a window. */
-    fun buildGrid(context: Context, selectedColor: Int?, onPicked: (Int) -> Unit): View {
-        val density = context.resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).roundToInt()
-        val names = context.resources.getStringArray(R.array.speaker_color_names)
-        val outline = MaterialColors.getColor(context, MaterialR.attr.colorOnSurface, 0)
-        return GridLayout(context).apply {
-            columnCount = COLUMNS
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-            PALETTE.forEachIndexed { index, res ->
-                val color = ContextCompat.getColor(context, res)
-                val selected = selectedColor != null && (selectedColor or 0xFF000000.toInt()) == color
-                val swatch = AppCompatImageView(context).apply {
-                    val size = dp(SWATCH_DP)
-                    // Fixed square cells, centred in equal-width columns: a weight on the cell
-                    // itself would stretch the circle into an ellipse.
-                    layoutParams = GridLayout.LayoutParams(
-                        GridLayout.spec(GridLayout.UNDEFINED),
-                        GridLayout.spec(GridLayout.UNDEFINED, GridLayout.CENTER, 1f),
-                    ).apply {
-                        width = size
-                        height = size
-                        setMargins(dp(6), dp(6), dp(6), dp(6))
-                    }
-                    scaleType = ImageView.ScaleType.CENTER
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(color)
-                        if (selected) setStroke(dp(3), outline)
-                    }
-                    if (selected) {
-                        setImageResource(R.drawable.ic_check_24)
-                        imageTintList = ColorStateList.valueOf(contrastingInk(color))
-                    }
-                    contentDescription = names.getOrElse(index) { "#%06X".format(color and 0xFFFFFF) }
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { onPicked(color) }
-                }
-                addView(swatch)
-            }
-        }
-    }
 
     /**
      * The relative luminance at which black and white ink are equally legible: WCAG 2.1 contrast
@@ -121,6 +85,82 @@ object SpeakerColorPicker {
         return if (luminance > INK_CROSSOVER_LUMINANCE) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
     }
 
-    private const val COLUMNS = 4
-    private const val SWATCH_DP = 48
+    const val COLUMNS = 4
+    val SWATCH_SIZE = 48.dp
 }
+
+/** The picker's content on its own, so a screenshot test can render it without a window. */
+@Composable
+fun SpeakerColorGrid(
+    selectedColor: Int?,
+    onPicked: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val names = stringArrayResource(R.array.speaker_color_names)
+    val outline = MaterialTheme.colorScheme.onSurface
+    val palette = SpeakerColorPicker.PALETTE
+    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        palette.indices.chunked(SpeakerColorPicker.COLUMNS).forEach { rowIndices ->
+            Row(Modifier.fillMaxWidth()) {
+                rowIndices.forEach { index ->
+                    val color = colorResource(palette[index]).toArgbInt()
+                    val selected = selectedColor != null && (selectedColor or 0xFF000000.toInt()) == color
+                    val name = names.getOrElse(index) { "#%06X".format(color and 0xFFFFFF) }
+                    // Fixed square cells, centred in equal-width columns: a weight on the swatch
+                    // itself would stretch the circle into an ellipse.
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier
+                                .padding(6.dp)
+                                .size(SpeakerColorPicker.SWATCH_SIZE)
+                                .clip(CircleShape)
+                                .background(Color(color))
+                                .then(if (selected) Modifier.border(3.dp, outline, CircleShape) else Modifier)
+                                .semantics {
+                                    contentDescription = name
+                                    this.selected = selected
+                                }
+                                .clickable(role = Role.Button) { onPicked(color) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_check_24),
+                                    contentDescription = null,
+                                    tint = Color(SpeakerColorPicker.contrastingInk(color)),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The dialog around [SpeakerColorGrid]: a title naming the speaker, the grid, Cancel. */
+@Composable
+fun SpeakerColorPickerDialog(
+    title: String,
+    selectedColor: Int?,
+    onDismiss: () -> Unit,
+    onPicked: (Int) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            SpeakerColorGrid(selectedColor = selectedColor, onPicked = { color ->
+                onPicked(color)
+                onDismiss()
+            })
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+        },
+    )
+}
+
+/** The ARGB int of a Compose colour, the form the rest of the app keeps speaker colours in. */
+fun Color.toArgbInt(): Int = toArgb()

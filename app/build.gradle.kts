@@ -8,6 +8,10 @@ plugins {
     // not compatible with Gradle 9 (which AGP 9 requires) -- see
     // https://developer.android.com/agents/skills/build-system/agp/agp-9-upgrade/references/paparazzi-gradle-9
     alias(libs.plugins.paparazzi)
+    // Jetpack Compose (DEVELOPMENT_PLAN.md §46, decision 21). The Compose compiler is a Kotlin
+    // compiler plugin and must match the Kotlin version exactly -- hence version.ref = "kotlin" in
+    // the catalog, the same entry the buildscript classpath pins built-in Kotlin to.
+    alias(libs.plugins.composeCompiler)
 }
 
 // Release signing (Phase 5, DEVELOPMENT_PLAN.md §4): read from a local, gitignored
@@ -92,6 +96,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        compose = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -268,13 +273,25 @@ androidComponents {
 dependencies {
 
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
     implementation(libs.androidx.activity)
-    implementation(libs.androidx.constraintlayout)
-    implementation(libs.androidx.coordinatorlayout)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    // Jetpack Compose (DEVELOPMENT_PLAN.md §46): the BOM fixes every androidx.compose.* version in
+    // one place, for the app and for the instrumented tests alike.
+    implementation(platform(libs.compose.bom))
+    androidTestImplementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.compose.ui.test.junit4.accessibility)
     implementation(libs.android.vad.silero)
     // Explicit override, not just a transitive pin: android-vad:silero:2.0.6 depends on
     // onnxruntime-android:1.16.3 (March 2024), whose native libs are 4KB-page-aligned only --
@@ -293,9 +310,15 @@ dependencies {
     // SpeakerColorPicker, twelve fixed swatches. The 2021 JitPack ColorPicker library it replaced
     // is gone from here and from open_source_notices.txt; the JitPack repository itself stays in
     // settings.gradle.kts because android-vad comes from there.
+    // AppCompat, Material Components for Android, ConstraintLayout and CoordinatorLayout left with
+    // the View toolkit (§46, decision 21): Compose paints every pixel, so no View-based library
+    // remains in the app's own dependency list.
     testImplementation(libs.junit)
     testImplementation(libs.paparazzi)
     androidTestImplementation(libs.androidx.junit)
+    // Espresso stays only as what the Compose test rule and its accessibility checks build on:
+    // enableAccessibilityChecks() runs the same Accessibility Test Framework, pulled in through
+    // espresso-accessibility.
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.espresso.accessibility)
     androidTestImplementation(libs.androidx.test.rules)

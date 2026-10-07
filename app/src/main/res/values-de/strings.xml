@@ -109,6 +109,7 @@
     <string name="settings_audio_source_label">Mikrofonpfad (nur Debug-Builds)</string>
     <string name="settings_profiling_toggle">Akku- und Temperaturdaten dieser Sitzung protokollieren (nur Debug-Builds)</string>
     <string name="navigate_up">Zurück</string>
+    <string name="more_options">Weitere Optionen</string>
 
     <plurals name="remembered_speakers_model_changed_body">
         <item quantity="one">Mit diesem Update unterscheidet Laberampel Stimmen besser. Die eine gemerkte Stimme konnte dabei nicht übernommen werden und wurde gelöscht — du kannst die Person in der nächsten Sitzung wieder merken.</item>
