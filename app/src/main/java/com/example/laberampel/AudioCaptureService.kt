@@ -207,7 +207,9 @@ class AudioCaptureService : Service() {
         startForeground(
             NOTIFICATION_ID,
             buildNotification(),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // The microphone type constant exists from API 30; on 29 (minSdk) the three-argument
+            // startForeground exists but knows no such type, so it gets none (§48).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             } else {
                 0
@@ -607,14 +609,12 @@ class AudioCaptureService : Service() {
 
     private fun buildNotification(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW,
-            )
-            manager.createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.notification_channel_name),
+            NotificationManager.IMPORTANCE_LOW,
+        )
+        manager.createNotificationChannel(channel)
 
         // Tapping the notification brings the running session's screen forward
         // (DEVELOPMENT_PLAN.md §32; before this a tap did nothing at all). MainActivity is

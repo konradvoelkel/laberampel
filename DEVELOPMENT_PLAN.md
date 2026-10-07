@@ -2490,3 +2490,84 @@ mirrored by hand into ten snapshot-state properties of the ViewModel plus three 
    smaller, the screens' states all under Paparazzi, the dialog flows under Compose UI tests.
 3. 47.3 item 5 after the owner's decision on the Keystore route; 47.3 item 4 alongside.
 4. 47.4 items 3 and 4 when a tablet or a slow phone is in reach to measure on.
+
+## 48. Toolchain, lint and CI: §47.5 step 1 (2026-10-07, night)
+
+The first step of §47.5, done the same evening: the toolchain current, lint at zero and gating,
+CI running every suite the repo has. Each change below was built, unit-tested, lint-checked and
+run through the 31 instrumented tests on the emulator before the next; the release was driven by
+hand at the end (§30.12) and the checksums regenerated (§36).
+
+### 48.1 What moved
+
+| | From | To | Checked |
+|---|---|---|---|
+| AGP | 9.3.0 | 9.4.1 | needs Gradle ≥ 9.6; built-in Kotlin still pinned by the buildscript classpath |
+| Kotlin + Compose compiler plugin | 2.4.10 | 2.4.20 | one `version.ref` |
+| Gradle | 9.7.1 | 9.8.1 | `distributionSha256Sum` in the wrapper properties now |
+| kotlinx-coroutines | 1.7.3 (resolved 1.9.0) | 1.11.0 | the catalog says what resolves |
+| android-vad | 2.0.6 | 2.0.10 | its POM asks for onnxruntime 1.22.0; the 1.28.0 pin still wins (§13); `VadSileroParityTest` 0/625 mismatches, so the Silero model it ships is unchanged |
+| targetSdk | 36 | 37 | Android 17's targeting changes read: the audio-in-background one wants a while-in-use foreground service, which the microphone-typed service already is; the large-screen orientation rule and the rest do not touch this app |
+| Daemon JVM | `JAVA_HOME` by hand | `gradle/gradle-daemon-jvm.properties`, version 25 | written by hand with no download URLs, so Gradle uses the installed JDK 25 or fails loudly; `./gradlew` needs no `JAVA_HOME` any more |
+| Configuration cache | off | on | the custom tasks already read git and the merged manifest through Providers; "entry stored" first try |
+
+onnxruntime stays at 1.28.0 (1.30.0 exists; §13's three checks first). Paparazzi and the Compose
+BOM were current already.
+
+### 48.2 Lint to zero, then gating
+
+Before: 0 errors, 41 warnings (§47.1). The fixes, by kind: the five strings and two drawables of
+the old +/− stepper and the template's `black`/`white` colours removed; `prefs.edit { }` (core-ktx)
+at all twelve sites in `AppSettings`; the two `SDK_INT` checks minSdk 29 made constant -- the
+notification channel is created unconditionally, and the foreground-service type is now gated at
+API 30, where `FOREGROUND_SERVICE_TYPE_MICROPHONE` exists (lint's `InlinedApi` was right: the
+old `>= Q` check passed an API-30 constant on API 29); `mipmap-anydpi-v26` is `mipmap-anydpi`;
+`speaker_count_chip_description` is a plural in both languages and read with
+`pluralStringResource`; the five other `PluralsCandidate`s -- a percentage, five days, "N of M
+used", a limit of eight, the ring's TalkBack line -- carry `tools:ignore` with the reason;
+`android:dataExtractionRules` and `android:fullBackupContent` say in Android 12+'s and 11's forms
+what `allowBackup="false"` already said: nothing is backed up or transferred, every domain
+excluded. Then `lint { warningsAsErrors = true; abortOnError = true }`, with four checks disabled
+for reasons written next to them: `NotShrinkingResources` (deliberate, §30.12) and the three
+version-currency checks, which would fail every build the day any dependency publishes.
+
+### 48.3 CI
+
+`android-ci.yml` now has two jobs on push and pull request to `main`: **build** (JDK 25 to match
+the daemon pin, SDK platform 37 and build-tools 36.0.0, the vendored fetch, `lintDebug`,
+`testDebugUnitTest`, `assembleDebug`) and **instrumented** (the same setup, KVM enabled through the
+udev rule, `reactivecircus/android-emulator-runner` on an API 34 x86_64 AOSP image,
+`connectedDebugAndroidTest`). Every action is pinned by commit SHA with the tag in a comment. No
+artifact is uploaded (quota, §36). The emulator job is the first time the privacy audit, the
+permission allowlist, the accuracy fixtures and the Compose UI suites run anywhere but a laptop.
+
+### 48.4 Verified
+
+105 unit tests, lint 0/0, 31 instrumented tests on the emulator, all green on the new toolchain.
+The signed release under AGP 9.4.1's R8: arm64 slice 77.9 MB, dex 2.4 MB (unchanged), driven on the
+emulator through setup, settings, a session and its stop without a crash. Checksums regenerated
+from an empty `GRADLE_USER_HOME` on the spare SSD and the strict `--rerun-tasks` pass: **592 → 482
+components, 0 checksums changed for an unchanged version**, 94 added (AGP 9.4.1, Kotlin 2.4.20,
+coroutines 1.11.0, android-vad 2.0.10 and their trees) and 204 removed -- the 9.3.0/2.4.10 trees,
+and 64 artifacts with no version left at all: the gRPC/Netty/protobuf-based Unified Test Platform
+stack (`com.android.tools.utp`, `com.google.testing.platform`, `io.grpc`, `io.netty`) that AGP 9.4
+no longer uses to drive instrumented tests. That looked like a hole first, so the write run was
+repeated with `lintDebug` and `connectedDebugAndroidTest` on the emulator, and the strict run too:
+nothing came back, 31 tests green, lint green -- the stack is simply gone from the toolchain.
+The ritual's task list is now `assembleDebug assembleRelease assembleDebugAndroidTest
+testDebugUnitTest lintDebug`, plus `connectedDebugAndroidTest` when an emulator is up, so a CI
+job never resolves something the file does not know.
+
+Two traps for the playbook (§3.1 there): `gradle.properties` is ISO-8859-1 and a `§` in a
+comment arrives as mojibake, and an append onto a last line without its newline glued the comment
+onto `android.nonTransitiveRClass=true`, which Gradle refused to parse as a boolean; and
+`updateDaemonJvm` writes JDK download URLs, which a checksum-pinned repo does not want -- write the
+version by hand.
+
+### 48.5 Left for the next steps
+
+§47.5 step 2 (observable settings, injected store and settings, ViewModel tests, the wider
+Paparazzi matrix, Compose UI tests against a fake model) and step 3 (the deprecated Jetpack
+Security library under `SpeakerProfileStore`, the owner's route). Lint's `OldTargetApi` will fire
+again when Android 18 ships, by design: a build that fails until someone has read the behaviour
+changes is the point of the gate.

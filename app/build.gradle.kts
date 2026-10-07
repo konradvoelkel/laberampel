@@ -37,7 +37,10 @@ android {
         // the instrumented-test package (`<applicationId>.test`) follow this value, not namespace.
         applicationId = "de.konradvoelkel.laberampel"
         minSdk = 29
-        targetSdk = 36
+        // 37 = Android 17 since 2026-10-07 (§48). Its targeting changes were read against this
+        // app: the one about audio in the background asks for a while-in-use foreground service,
+        // which the microphone-typed AudioCaptureService already is; nothing else applies.
+        targetSdk = 37
         // versionCode must strictly increase with every Play upload, even within closed testing.
         // 1 = v0.1.0-alpha, a published GitHub release. 2 = the 0.1.0 APKs that went onto
         // laberampel.de/download/ on 2026-09-20 -- published, so 2 is spent even though no Play
@@ -97,6 +100,17 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
+    }
+    lint {
+        // Lint gates CI since §48, and a new warning fails the build instead of accumulating:
+        // the tree was at 0 errors / 0 warnings when this was switched on. Disabled, with reasons:
+        // NotShrinkingResources is deliberate (§30.12, resource shrinking cannot combine with ABI
+        // splits and a bundle); the three version-currency checks would fail every build the day
+        // any dependency publishes a release, which is a thing to read in §47-style surveys, not a
+        // build error.
+        warningsAsErrors = true
+        abortOnError = true
+        disable += listOf("NotShrinkingResources", "NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

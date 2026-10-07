@@ -2,6 +2,7 @@ package com.example.laberampel
 
 import android.content.Context
 import android.media.MediaRecorder
+import androidx.core.content.edit
 import com.konovalov.vad.silero.config.Mode
 
 /**
@@ -24,11 +25,11 @@ class AppSettings(context: Context) {
     var vadMode: Mode
         get() = runCatching { Mode.valueOf(prefs.getString(KEY_VAD_MODE, null) ?: "") }
             .getOrDefault(DEFAULT_VAD_MODE)
-        set(value) = prefs.edit().putString(KEY_VAD_MODE, value.name).apply()
+        set(value) = prefs.edit { putString(KEY_VAD_MODE, value.name) }
 
     var clusteringThreshold: Float
         get() = prefs.getFloat(KEY_CLUSTERING_THRESHOLD, DEFAULT_CLUSTERING_THRESHOLD)
-        set(value) = prefs.edit().putFloat(KEY_CLUSTERING_THRESHOLD, value.coerceIn(0f, 1f)).apply()
+        set(value) = prefs.edit { putFloat(KEY_CLUSTERING_THRESHOLD, value.coerceIn(0f, 1f)) }
 
     /**
      * Group preset (DEVELOPMENT_PLAN.md §34.3). Stored separately from the threshold so a knob
@@ -40,7 +41,7 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_GROUP_PRESET, null)
             ?.let { runCatching { GroupPreset.valueOf(it) }.getOrNull() }
             ?: GroupPreset.matching(clusteringThreshold)
-        set(value) = prefs.edit().putString(KEY_GROUP_PRESET, value.name).apply()
+        set(value) = prefs.edit { putString(KEY_GROUP_PRESET, value.name) }
 
     /** Selects a preset *and* moves the threshold to it in one step -- the only way the two are
      * meant to change together. Returns the threshold now in force. */
@@ -62,7 +63,7 @@ class AppSettings(context: Context) {
     var sessionMode: SessionMode
         get() = runCatching { SessionMode.valueOf(prefs.getString(KEY_SESSION_MODE, null) ?: "") }
             .getOrDefault(SessionMode.VOICES)
-        set(value) = prefs.edit().putString(KEY_SESSION_MODE, value.name).apply()
+        set(value) = prefs.edit { putString(KEY_SESSION_MODE, value.name) }
 
     /** "Show loudness" (§34.5), remembered per mode because the defaults differ per mode: off
      * for Voices, on for the two school modes. */
@@ -70,19 +71,19 @@ class AppSettings(context: Context) {
         prefs.getBoolean(KEY_SHOW_LOUDNESS_PREFIX + mode.name, mode.showsLoudnessByDefault)
 
     fun setShowLoudness(mode: SessionMode, show: Boolean) {
-        prefs.edit().putBoolean(KEY_SHOW_LOUDNESS_PREFIX + mode.name, show).apply()
+        prefs.edit { putBoolean(KEY_SHOW_LOUDNESS_PREFIX + mode.name, show) }
     }
 
     /** The level-only mode's "too loud" line in dBFS (§34.5), set by tapping "This is too loud"
      * while the room is at that level. Per device: microphones and their gain differ. */
     var tooLoudLineDb: Float
         get() = prefs.getFloat(KEY_TOO_LOUD_LINE_DB, DEFAULT_TOO_LOUD_LINE_DB)
-        set(value) = prefs.edit().putFloat(KEY_TOO_LOUD_LINE_DB, value.coerceIn(MIN_LINE_DB, MAX_LINE_DB)).apply()
+        set(value) = prefs.edit { putFloat(KEY_TOO_LOUD_LINE_DB, value.coerceIn(MIN_LINE_DB, MAX_LINE_DB)) }
 
     /** Optional chime when the level crosses the line (§34.5). Off by default. */
     var chimeAboveLine: Boolean
         get() = prefs.getBoolean(KEY_CHIME_ABOVE_LINE, false)
-        set(value) = prefs.edit().putBoolean(KEY_CHIME_ABOVE_LINE, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_CHIME_ABOVE_LINE, value) }
 
     /** Table view (§34.7): the share ring instead of the list. Persisted once toggled; until then
      * landscape -- the tabletop orientation -- defaults to it and portrait to the list. */
@@ -90,7 +91,7 @@ class AppSettings(context: Context) {
         if (prefs.contains(KEY_TABLE_VIEW)) prefs.getBoolean(KEY_TABLE_VIEW, false) else isLandscape
 
     fun setTableView(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_TABLE_VIEW, enabled).apply()
+        prefs.edit { putBoolean(KEY_TABLE_VIEW, enabled) }
     }
 
     // Tabletop dimming (DEVELOPMENT_PLAN.md §29.4 W3). On by default: the screen is held awake
@@ -98,7 +99,7 @@ class AppSettings(context: Context) {
     // 45 minutes. Anyone who dislikes it can turn it off, and any touch undoes it for a while.
     var dimWhileRunning: Boolean
         get() = prefs.getBoolean(KEY_DIM_WHILE_RUNNING, true)
-        set(value) = prefs.edit().putBoolean(KEY_DIM_WHILE_RUNNING, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_DIM_WHILE_RUNNING, value) }
 
     // §29.4 W1.4: which microphone path the capture uses. The product has no reason to expose
     // this -- it is measurement scaffolding, shown only in debug builds (MainActivity gates the
@@ -108,7 +109,7 @@ class AppSettings(context: Context) {
     // not support the chosen source falls back to MIC in AudioCaptureService.
     var audioSource: Int
         get() = prefs.getInt(KEY_AUDIO_SOURCE, DEFAULT_AUDIO_SOURCE)
-        set(value) = prefs.edit().putInt(KEY_AUDIO_SOURCE, value).apply()
+        set(value) = prefs.edit { putInt(KEY_AUDIO_SOURCE, value) }
 
     // Debug-build-only battery/thermal field-test logging (DEVELOPMENT_PLAN.md): opt-in, defaults
     // OFF even in a debug build, so a log file is only ever written for a session someone
@@ -116,10 +117,10 @@ class AppSettings(context: Context) {
     // stub outside debug builds regardless of this value -- see that class.
     var profilingEnabled: Boolean
         get() = prefs.getBoolean(KEY_PROFILING_ENABLED, false)
-        set(value) = prefs.edit().putBoolean(KEY_PROFILING_ENABLED, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_PROFILING_ENABLED, value) }
 
     fun resetToDefaults() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 
     companion object {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pre-Android-12 form of data_extraction_rules.xml, for API 29 and 30 (§48): nothing is
+     backed up. allowBackup="false" already says so; this is the same statement in the form that
+     version of Android reads. -->
+<full-backup-content>
+    <exclude domain="root" />
+    <exclude domain="file" />
+    <exclude domain="database" />
+    <exclude domain="sharedpref" />
+    <exclude domain="external" />
+</full-backup-content>

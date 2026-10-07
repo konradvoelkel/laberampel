@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Android 12+ twin of allowBackup="false" (DEVELOPMENT_PLAN.md §32, §48): nothing of this
+     app is backed up to the cloud or carried to a new device. The one store worth the name, the
+     remembered speakers, lives in noBackupFilesDir anyway (§11.2); the rest is a handful of
+     preferences. Every domain excluded, in both directions. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>

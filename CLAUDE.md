@@ -48,8 +48,12 @@ German copy, Play Console).
 
 ## Environment facts
 
-- Build with `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64` (a full JDK; `java-17`/`java-21` here
-  are JREs and fail). AGP 9.3.0 with built-in Kotlin: never re-add `org.jetbrains.kotlin.android`.
+- `./gradlew` works without `JAVA_HOME` since §48: `gradle/gradle-daemon-jvm.properties` pins the
+  daemon to an installed JDK 25 (`/usr/lib/jvm/java-25-openjdk-amd64`; `java-17`/`java-21` here are
+  JREs) and names no download URL, so a missing JDK fails loudly rather than fetching one. CI runs
+  JDK 25 too. AGP 9.4.1 with built-in Kotlin 2.4.20: never re-add `org.jetbrains.kotlin.android`.
+  The configuration cache is on (`gradle.properties`, ASCII only there: Java reads `.properties`
+  as ISO-8859-1, a `§` in a comment corrupted the line before it once).
 - Emulator: `/home/konrad/Android/Sdk/emulator/emulator -avd Pixel_9_Pro_XL -no-window -no-audio
   -no-boot-anim -gpu swiftshader_indirect`, then `adb wait-for-device` and poll
   `getprop sys.boot_completed`. Boots in well under a minute; KVM works. A second AVD exists and
@@ -63,6 +67,10 @@ German copy, Play Console).
 - Install the `app-arm64-v8a-*` APK slice on the Pixel, not the universal one.
 - The instrumented suite tests *debug*; any R8/ProGuard change needs the release build driven on
   the emulator by hand (§30.12).
+- CI (`.github/workflows/android-ci.yml`, §48) runs `lintDebug` (warnings are errors; the tree is
+  at zero), the unit tests, `assembleDebug`, and the 31 instrumented tests on an API 34 emulator
+  job; actions are pinned by SHA. A new lint warning therefore fails CI: fix it or add a reasoned
+  `tools:ignore` / `lint.disable` entry, never a baseline.
 - After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`. The
   goldens are composables rendered through `PreviewMainModel` (test source set), not layouts.
 - Two Compose traps that cost a device run each (§46.7, §46.8): Material 3's extended FAB keeps
@@ -106,10 +114,13 @@ German copy, Play Console).
   alternatives.
 - **Dependency checksums are pinned** in `gradle/verification-metadata.xml` (§36). A version
   bump needs `./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease
-  assembleDebugAndroidTest testDebugUnitTest` **run with `GRADLE_USER_HOME` set to an empty
-  directory** (a warm cache silently omits parent POMs and CI then fails on them, §36), followed
-  by the same tasks from that empty home without `--write-…`, and a review of the diff; a
-  checksum that changes for an unchanged version is an incident, not a reason to regenerate.
+  assembleDebugAndroidTest testDebugUnitTest lintDebug` (plus `connectedDebugAndroidTest` with an
+  emulator up, §48) **run with `GRADLE_USER_HOME` set to an empty directory** (a warm cache
+  silently omits parent POMs and CI then fails on them, §36), followed by the same tasks from that
+  empty home with `--rerun-tasks` and without `--write-…`, and a review of the diff -- move the old
+  file aside first so stale entries fall out, then check by script that no checksum changed for an
+  unchanged version (§46.7, §48.4 have the numbers); a checksum that changes for an unchanged
+  version is an incident, not a reason to regenerate.
 - **`onnxruntime-android` stays at 1.28.0** until the §13 checks (`readelf` alignment, no
   `mat-debug` telemetry string, privacy test on a clean install) are redone for a newer version.
 - **`proguard-rules.pro` keeps `com.k2fsa.sherpa.onnx.**`, `ai.onnxruntime.**` and

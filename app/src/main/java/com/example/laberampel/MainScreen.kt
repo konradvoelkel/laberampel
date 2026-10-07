@@ -341,7 +341,7 @@ private fun SetupBlock(vm: MainScreenModel, actions: MainScreenActions, centered
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     for (count in MainViewModel.MIN_SPEAKER_COUNT..MainViewModel.MAX_SPEAKER_COUNT) {
-                        val description = stringResource(R.string.speaker_count_chip_description, count)
+                        val description = pluralStringResource(R.plurals.speaker_count_chip_description, count, count)
                         FilterChip(
                             selected = vm.speakerCount == count,
                             onClick = { vm.selectSpeakerCount(count) },

@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Laberampel</string>
     <string name="record">Start</string>
     <string name="stop">Stop</string>
@@ -31,15 +31,15 @@
     <string name="notification_title">Laberampel is listening</string>
     <string name="notification_text">Audio is processed on-device and never stored.</string>
     <string name="notification_stop_action">Stop</string>
-    <string name="speaker_count_label">Speakers:</string>
     <string name="setup_headline">Who\'s in the conversation?</string>
     <string name="setup_hint">How many people, including you? A rough guess is fine.</string>
-    <string name="speaker_count_chip_description">%1$d people</string>
+    <!-- TalkBack's name for a count chip. A plural, although the row starts at two, because
+         "%d people" is a plural by form (lint PluralsCandidate, §48). -->
+    <plurals name="speaker_count_chip_description">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
     <string name="new_session">New session</string>
-    <string name="decrease">−</string>
-    <string name="increase">+</string>
-    <string name="decrease_speaker_count">Decrease expected speaker count</string>
-    <string name="increase_speaker_count">Increase expected speaker count</string>
     <string name="speaker_row_format">Speaker %1$d</string>
     <string name="speaker_row_detail_format">%1$s · %2$d%%</string>
     <!-- DEVELOPMENT_PLAN.md §30.11: shown on a row whose voices don't match each other, which
@@ -73,7 +73,10 @@
     <string name="settings_applies_next_session">Changes apply the next time you start a session.</string>
     <string name="settings_threshold_applies_live">Applies immediately to the running session.</string>
     <string name="settings_threshold_hint">Turn up if two people are being counted as one. Turn down if one person is being counted as two.</string>
-    <string name="rotary_knob_value_description">Telling voices apart, %1$d percent</string>
+    <!-- tools:ignore="PluralsCandidate" on the five strings below (§48): a percentage, a count of
+         days fixed at 5, "N of M used", a limit of 8 and the ring's "N percent, M turns" are not
+         plurals in either language (the ring line is one sentence per slice for TalkBack). -->
+    <string name="rotary_knob_value_description" tools:ignore="PluralsCandidate">Telling voices apart, %1$d percent</string>
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_reset">Reset to defaults</string>
@@ -91,15 +94,15 @@
     <string name="speaker_forget_body">This deletes %1$s\'s saved voice from this device. They won\'t be recognized automatically next time — you\'d need to remember them again.</string>
     <string name="speaker_forget_confirm">Forget</string>
     <string name="remember_speaker_consent_title">Remember %1$s?</string>
-    <string name="remember_speaker_consent_body">This saves this speaker\'s voice on this device only, so they can be recognized automatically in future sessions. It is never sent anywhere — this app has no network permission and works the same in airplane mode.\n\nOnly do this if the person has agreed to have their voice remembered. It stays encrypted on this device and is deleted automatically if they haven\'t been detected again within %1$d days — or you can wipe it immediately at any time from Settings.</string>
+    <string name="remember_speaker_consent_body" tools:ignore="PluralsCandidate">This saves this speaker\'s voice on this device only, so they can be recognized automatically in future sessions. It is never sent anywhere — this app has no network permission and works the same in airplane mode.\n\nOnly do this if the person has agreed to have their voice remembered. It stays encrypted on this device and is deleted automatically if they haven\'t been detected again within %1$d days — or you can wipe it immediately at any time from Settings.</string>
     <string name="remember_speaker_consent_recommendations">Recommended: only remember your own voice, and never a child\'s.</string>
     <string name="remember_speaker_consent_checkbox">I confirm %1$s has agreed to be remembered on this device.</string>
     <string name="remember_speaker_confirm">Remember</string>
-    <string name="remember_speaker_limit_reached">You already have %1$d remembered speakers, the limit for this version. Wipe one in Settings first.</string>
+    <string name="remember_speaker_limit_reached" tools:ignore="PluralsCandidate">You already have %1$d remembered speakers, the limit for this version. Wipe one in Settings first.</string>
     <string name="ok">OK</string>
     <string name="remembered_speakers_model_changed_title">Voices need remembering again</string>
     <string name="settings_remembered_speakers_label">Remembered speakers</string>
-    <string name="settings_remembered_speakers_count">%1$d of %2$d used</string>
+    <string name="settings_remembered_speakers_count" tools:ignore="PluralsCandidate">%1$d of %2$d used</string>
     <string name="settings_wipe_remembered_speakers">Wipe remembered speakers</string>
     <string name="settings_wipe_remembered_speakers_confirm_title">Wipe all remembered speakers?</string>
     <string name="settings_wipe_remembered_speakers_confirm_body">This deletes every saved voice from this device immediately. It can\'t be undone.</string>
@@ -183,12 +186,12 @@
     <string name="level_meter_description">Room level: %1$s</string>
     <string name="level_too_loud_button">This is too loud</string>
     <string name="level_too_loud_set">The line is now at how loud the room is right now.</string>
-    <string name="elapsed_caption_level_summary">session time · %1$d%% of it above the line</string>
+    <string name="elapsed_caption_level_summary" tools:ignore="PluralsCandidate">session time · %1$d%% of it above the line</string>
 
     <!-- Table view (§34.7): the share ring. -->
     <string name="action_table_view">Table view</string>
     <string name="action_list_view">List view</string>
-    <string name="ring_description_item">%1$s: %2$d percent, %3$d turns</string>
+    <string name="ring_description_item" tools:ignore="PluralsCandidate">%1$s: %2$d percent, %3$d turns</string>
     <string name="ring_description_empty">Nobody has spoken yet.</string>
 
     <!-- Rationale page (§34.7). -->

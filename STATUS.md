@@ -1,6 +1,8 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-07, evening (§46: **the Android UI is Jetpack Compose** -- decision 21
+_Last reviewed: 2026-10-07, night (§48: toolchain to AGP 9.4.1 / Kotlin 2.4.20 / Gradle 9.8.1,
+targetSdk 37, lint at zero and gating CI, an emulator job for the instrumented suite, actions
+pinned by SHA, daemon JDK pinned; §46: **the Android UI is Jetpack Compose** -- decision 21
 reversed decision 7; Views, AppCompat and Material Components are gone, the state lives in
 `MainViewModel`, the screen in `MainScreen`/`MainDialogs`; 103 unit + 31 instrumented tests green,
 release driven on the emulator, checksums regenerated, **not yet on the Pixel**; §45: every page of laberampel.de now has an Open Graph sharing
@@ -91,15 +93,17 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   **`SpeakerColorPicker`** (palette, ink rule, grid and dialog), **`LaberampelTheme`**,
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
-Build: AGP 9.3.0 / Kotlin 2.4.10 (+ its Compose compiler plugin) / Gradle 9.7.1, Compose BOM
-2026.09.00 (ui 1.12.1, material3 1.4.0), compileSdk 37, targetSdk 36, minSdk 29, JVM 21;
+Build: AGP 9.4.1 / Kotlin 2.4.20 (+ its Compose compiler plugin) / Gradle 9.8.1 (§48), Compose BOM
+2026.09.00 (ui 1.12.1, material3 1.4.0), compileSdk 37, targetSdk 37, minSdk 29, JVM 21 bytecode on a
+JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
 `applicationId de.konradvoelkel.laberampel`, published at `versionCode 5` / `0.1.3` (§43.4), tree at 6 / 0.1.4; R8 on release
 (verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
-as part of every build. CI builds debug and runs unit tests on push to `main`; it was red from the
-§36 commit until 2026-09-21 (two parent POMs missing from the verification metadata, §36), fixed
-and reproduced green with an empty Gradle cache locally; the same day the owner dropped the debug-APK
-artifact upload, which had started failing the job on the account's 500 MB storage quota.
+as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
+unit tests and the debug build, and the instrumented suite on an API 34 emulator job, actions
+pinned by SHA, on push to `main`. History: red from the §36 commit until 2026-09-21 (two parent
+POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
+for the account's 500 MB storage quota.
 
 Tests: **103 unit** (JVM, including the ten Paparazzi goldens, now rendered from composables),
 **31 instrumented** (the two UI suites on the Compose test rule with accessibility checks),
@@ -173,9 +177,10 @@ both apps ship (§35.1).
 
 ## Next steps
 
-0a. **Owner, a decision**: §47 ranks what to do next (testing, refactoring, upgrades); 47.5 has
-   the proposed order, and 47.3 item 5 (the deprecated Jetpack Security library under the
-   profile store) needs the owner's route.
+0a. **Owner, a decision**: §47 ranks what to do next; step 1 of 47.5 is done (§48). Step 2 is
+   the testability refactor (observable settings, injected store, ViewModel tests, the wider
+   Paparazzi matrix, Compose UI tests on a fake model); 47.3 item 5 (the deprecated Jetpack
+   Security library under the profile store) needs the owner's route.
 0. **Owner, ten minutes with the Pixel**: sideload the Compose build (`assembleRelease`, the
    `app-arm64-v8a-release.apk` slice; versionCode 6 / 0.1.4 is unpublished, nothing on
    `/download/` changes) and walk through §46.7's "not verified" list, TalkBack on.

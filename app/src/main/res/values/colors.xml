@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-
     <!-- Brand palette (themes.xml), magenta since 2026-09-24 (DEVELOPMENT_PLAN.md §38; the
          owner's cross-project colour system, BRANDING.md). Every value below is DERIVED, not
          picked: hue 345 throughout, a fixed ladder of OKLCH lightnesses, chroma reduced only

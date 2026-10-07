@@ -30,15 +30,13 @@
     <string name="notification_title">Laberampel hört zu</string>
     <string name="notification_text">Audio wird nur auf dem Gerät verarbeitet und nie gespeichert.</string>
     <string name="notification_stop_action">Stopp</string>
-    <string name="speaker_count_label">Personen:</string>
     <string name="setup_headline">Wer redet mit?</string>
     <string name="setup_hint">Wie viele Personen, dich eingeschlossen? Eine grobe Schätzung reicht.</string>
-    <string name="speaker_count_chip_description">%1$d Personen</string>
+    <plurals name="speaker_count_chip_description">
+        <item quantity="one">%1$d Person</item>
+        <item quantity="other">%1$d Personen</item>
+    </plurals>
     <string name="new_session">Neue Sitzung</string>
-    <string name="decrease">−</string>
-    <string name="increase">+</string>
-    <string name="decrease_speaker_count">Erwartete Personenzahl verringern</string>
-    <string name="increase_speaker_count">Erwartete Personenzahl erhöhen</string>
     <string name="speaker_row_format">Stimme %1$d</string>
     <string name="speaker_row_detail_format">%1$s · %2$d %%</string>
     <string name="speaker_row_might_be_two_people">Vielleicht zwei Personen. Falls ja, in den Einstellungen „Stimmen unterscheiden“ höher drehen.</string>
