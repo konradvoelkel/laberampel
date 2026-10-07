@@ -127,6 +127,10 @@
          the old version can't be compared with the new one, so they were deleted. Deliberately
          says what happened and what it costs the person, without the words "model" or
          "embedding" (§29.4 W3's copy pass). -->
+    <!-- DEVELOPMENT_PLAN.md §50: the remembered-speaker store moved off the deprecated Jetpack
+         Security library onto the Keystore directly; the old file cannot be read any more, so it
+         was deleted and the person is told, in the same words as the model change (§30.9). -->
+    <string name="remembered_speakers_storage_changed_body">This update changes how Laberampel keeps remembered voices safe on this device. The voices you had remembered couldn\'t be carried over, so they have been deleted — you can remember those people again in your next session.</string>
     <plurals name="remembered_speakers_model_changed_body">
         <item quantity="one">This update improves how well Laberampel tells voices apart. The one voice you had remembered couldn\'t be carried over, so it has been deleted — you can remember that person again in your next session.</item>
         <item quantity="other">This update improves how well Laberampel tells voices apart. The %1$d voices you had remembered couldn\'t be carried over, so they have been deleted — you can remember those people again in your next session.</item>

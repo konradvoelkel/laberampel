@@ -28,6 +28,9 @@ interface ProfileStore {
     /** Deletes profiles written by another embedding model; returns how many went (§30.9). */
     fun purgeForeignModel(currentModelId: String = SpeakerEmbedder.MODEL_ID): Int
 
+    /** Clears what the pre-§50 store left behind; true if an old store existed (the person is told). */
+    fun purgeLegacyStorage(): Boolean
+
     /** Deletes any profile not seen within [retentionMs] of [now]; returns how many went. */
     fun sweepExpired(now: Long = System.currentTimeMillis(), retentionMs: Long = SpeakerProfileStore.RETENTION_MS): Int
 }

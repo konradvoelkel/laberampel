@@ -48,6 +48,16 @@ class MainViewModelTest {
     }
 
     @Test
+    fun anOldStoreIsPurgedAndSaidSoAheadOfTheModelPurge() {
+        val foreign = SpeakerProfile("old", "Anna", floatArrayOf(1f), 0L, System.currentTimeMillis(), embeddingModelId = "another-model")
+        val store = FakeProfileStore(listOf(foreign)).apply { legacyStoreToPurge = true }
+
+        assertEquals(MainOverlay.StoragePurged, vm(store = store).overlay)
+        // Idempotent: the next launch has nothing to say about storage.
+        assertNull(vm(store = store).overlay)
+    }
+
+    @Test
     fun aSessionStartCarriesTheSettingsAndOnlyTheSeedsOfTilesWithinTheCount() {
         settings.vadMode = Mode.AGGRESSIVE
         settings.applyKnobThreshold(0.55f)

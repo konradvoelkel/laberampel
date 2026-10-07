@@ -80,7 +80,7 @@ class SpeakerProfileStoreTest {
         store.save(secretName, floatArrayOf(0.123456f, 0.654321f, 0.987654f))
 
         val rawBytes = context.noBackupFilesDir.listFiles()
-            ?.first { it.name == "speaker_profiles.enc" }
+            ?.first { it.name == SpeakerProfileStore.FILE_NAME }
             ?.readBytes()
             ?: ByteArray(0)
         val rawText = String(rawBytes, Charsets.ISO_8859_1)
@@ -206,6 +206,59 @@ class SpeakerProfileStoreTest {
 
         assertEquals(1, store.purgeForeignModel())
         assertTrue(store.loadAll().isEmpty())
+    }
+
+    /**
+     * §50: the move off Jetpack Security. Whatever the library left behind -- its store file, the
+     * preferences file its Tink keyset lived in -- goes, exactly once, and the caller learns that
+     * there was something to tell the person about.
+     */
+    @Test
+    fun purgingTheLegacyStoreRemovesItsFileAndKeysetAndReportsItOnce() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val legacyFile = java.io.File(context.noBackupFilesDir, SpeakerProfileStore.LEGACY_FILE_NAME)
+        legacyFile.writeBytes(ByteArray(64) { 0x5A })
+        context.getSharedPreferences(SpeakerProfileStore.LEGACY_KEYSET_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putString("__androidx_security_crypto_encrypted_file_keyset__", "not a keyset").commit()
+
+        assertTrue(store.purgeLegacyStorage())
+
+        assertFalse(legacyFile.exists())
+        assertFalse(
+            "the keyset preferences file should be gone",
+            java.io.File(context.dataDir, "shared_prefs/${SpeakerProfileStore.LEGACY_KEYSET_PREFS}.xml").exists(),
+        )
+        assertFalse("nothing left to report", store.purgeLegacyStorage())
+        // The new store is untouched by the clean-up.
+        assertNotNull(store.save("Anna", floatArrayOf(0.5f, 0.5f)))
+        assertEquals(1, store.count)
+    }
+
+    /** A tampered or undecryptable file fails safe to "nothing remembered", never to a crash. */
+    @Test
+    fun aTamperedFileReadsAsEmptyAndTheNextSaveStartsOver() {
+        store.save("Anna", floatArrayOf(0.5f, 0.5f))
+        // By name: the directory also holds the debug profiler's own folder on a test device.
+        val file = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir, SpeakerProfileStore.FILE_NAME)
+        val bytes = file.readBytes()
+        bytes[bytes.size / 2] = (bytes[bytes.size / 2].toInt() xor 0x01).toByte()
+        file.writeBytes(bytes)
+
+        assertTrue(store.loadAll().isEmpty())
+        assertEquals(0, store.count)
+
+        assertNotNull(store.save("Bert", floatArrayOf(1f, 0f)))
+        assertEquals(listOf("Bert"), store.loadAll().map { it.name })
+    }
+
+    /** The write is a temp file renamed into place: after a save there is one file, not two. */
+    @Test
+    fun aSaveLeavesNoTemporaryFileBehind() {
+        store.save("Anna", floatArrayOf(0.5f, 0.5f))
+        store.save("Bert", floatArrayOf(1f, 0f))
+        val names = InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir.listFiles()!!.map { it.name }
+        assertTrue(SpeakerProfileStore.FILE_NAME in names)
+        assertFalse("the temp file must have been renamed away", names.any { it.endsWith(".tmp") })
     }
 
     private companion object {

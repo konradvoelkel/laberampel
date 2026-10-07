@@ -112,8 +112,10 @@ German copy, Play Console).
 ## Constraints that always apply
 
 - **No audio to persistent storage, ever.** Voice embeddings only through "Remember this speaker"
-  plus its consent dialog (`SpeakerProfileStore`: cap 8, Keystore-encrypted, no-backup dir, 5-day
-  expiry, model-stamped). Nothing else may be persisted, not even session-only embeddings.
+  plus its consent dialog (`SpeakerProfileStore`: cap 8, AES-GCM under a Keystore key the
+  platform holds -- `KeyStore`/`Cipher` directly since §50, no Jetpack Security -- no-backup dir,
+  5-day expiry, model-stamped). Nothing else may be persisted, not even session-only embeddings.
+  A store format change is a purge with a dialog, never a silent loss (§30.9, §50).
 - **No `INTERNET` permission.** Adding any permission fails the build until the allowlist in
   `app/build.gradle.kts` and `ManifestPermissionsTest` are changed deliberately and the reason is
   recorded in `DEVELOPMENT_PLAN.md`. Play's billing library would need `INTERNET`; §31.3 has the

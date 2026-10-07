@@ -1,6 +1,8 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-08 (§49: the ViewModel is a coordinator over injected `Settings`,
+_Last reviewed: 2026-10-08, later (§50: the remembered-speaker store encrypts with the Android
+Keystore directly, Jetpack Security and Tink are gone, the old store is purged with a dialog on
+first launch -- **not yet seen on the Pixel**; §49: the ViewModel is a coordinator over injected `Settings`,
 `ProfileStore`, `Strings` and the new `SessionState` / `SpeakerIdentities` holders, testable on
 the JVM; 149 unit tests, 24 goldens, 37 instrumented including six dialog-flow cases on fakes;
 §48: toolchain to AGP 9.4.1 / Kotlin 2.4.20 / Gradle 9.8.1,
@@ -57,8 +59,10 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
 - **Supply chain (§36)** — `gradle/verification-metadata.xml` pins SHA-256 for every resolved
   artifact (JitPack included; a bump means regenerating and reviewing the diff), and the privacy
   audit also asserts the app's MediaStore rows are unchanged by a pipeline run.
-- **`SpeakerProfileStore`** — the one consent-gated persistence path: encrypted, no-backup dir,
-  cap 8, 5-day expiry, model-stamped and purged on model change.
+- **`SpeakerProfileStore`** — the one consent-gated persistence path: AES-256-GCM under a key
+  the Android Keystore holds (since §50 directly, no library), no-backup dir, cap 8, 5-day
+  expiry, model-stamped and purged on model change; the pre-§50 store is purged once with a
+  dialog.
 - **`MainActivity` + `MainViewModel` + `MainScreen`** (Jetpack Compose since 2026-10-07, §46;
   restructured §49) — the Activity binds the service, asks for permissions and holds the window
   flags; the ViewModel coordinates: the figures live in `SessionState`, who the slots are in
@@ -111,14 +115,14 @@ pinned by SHA, on push to `main`. History: red from the §36 commit until 2026-0
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 
-Tests: **149 unit** (JVM: the pipeline, the ViewModel and its two holders on fakes, and 24
-Paparazzi goldens covering every state of the screen, light, dark and landscape), **37
+Tests: **150 unit** (JVM: the pipeline, the ViewModel and its two holders on fakes, and 24
+Paparazzi goldens covering every state of the screen, light, dark and landscape), **40
 instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
 dialog-flow cases on the real ViewModel over fakes, the privacy, permission, accuracy and parity
 suites), **63 research-harness**, **86 browser (node)**, all passing; the two Android suites were
-last run on 2026-10-08 (§49) on the emulator and in CI, the harness on 2026-09-20, the browser ones
+last run on 2026-10-08 (§50) on the emulator and in CI, the harness on 2026-09-20, the browser ones
 on 2026-10-06 (§45). The signed release (R8) was last driven by hand on the emulator on 2026-10-07
-(§48); arm64 slice 77.9 MB.
+(§48) and built without Tink on 2026-10-08 (§50); arm64 slice 77.7 MB.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
 1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
@@ -186,10 +190,9 @@ both apps ship (§35.1).
 
 ## Next steps
 
-0a. **Owner, a decision**: §47 ranks what to do next; steps 1 and 2 of 47.5 are done (§48, §49).
-   Step 3 is §47.3 item 5 -- the deprecated Jetpack Security library under the profile store:
-   Android Keystore directly (no dependency, a migration or a purge-and-say-so for existing
-   profiles) or Tink directly -- which needs the owner's route, plus the `saved()` delegates.
+0a. **§47.5 is done** (§48, §49, §50). What the Pixel still has to show: the Compose UI (§46.7),
+   and the §50 storage dialog on the first launch over a real pre-§50 store, after which
+   Settings says "0 of 8 used" and remembering works again.
 0. **Owner, ten minutes with the Pixel**: sideload the Compose build (`assembleRelease`, the
    `app-arm64-v8a-release.apk` slice; versionCode 6 / 0.1.4 is unpublished, nothing on
    `/download/` changes) and walk through §46.7's "not verified" list, TalkBack on.

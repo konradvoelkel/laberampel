@@ -122,6 +122,11 @@ class FakeProfileStore(initial: List<SpeakerProfile> = emptyList()) : ProfileSto
         return before - profiles.size
     }
 
+    /** Set by a test that wants the next purge to report an old store. */
+    var legacyStoreToPurge = false
+
+    override fun purgeLegacyStorage(): Boolean = legacyStoreToPurge.also { legacyStoreToPurge = false }
+
     override fun sweepExpired(now: Long, retentionMs: Long): Int {
         val before = profiles.size
         profiles.retainAll { now - it.lastSeenAtMs <= retentionMs }

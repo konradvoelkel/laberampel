@@ -109,6 +109,7 @@
     <string name="navigate_up">Zurück</string>
     <string name="more_options">Weitere Optionen</string>
 
+    <string name="remembered_speakers_storage_changed_body">Mit diesem Update schützt Laberampel gemerkte Stimmen auf diesem Gerät anders. Die bisher gemerkten Stimmen konnten dabei nicht übernommen werden und wurden gelöscht — du kannst diese Personen in der nächsten Sitzung wieder merken.</string>
     <plurals name="remembered_speakers_model_changed_body">
         <item quantity="one">Mit diesem Update unterscheidet Laberampel Stimmen besser. Die eine gemerkte Stimme konnte dabei nicht übernommen werden und wurde gelöscht — du kannst die Person in der nächsten Sitzung wieder merken.</item>
         <item quantity="other">Mit diesem Update unterscheidet Laberampel Stimmen besser. Die %1$d gemerkten Stimmen konnten dabei nicht übernommen werden und wurden gelöscht — du kannst diese Personen in der nächsten Sitzung wieder merken.</item>

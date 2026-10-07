@@ -2638,3 +2638,66 @@ tests can reach.
 changed, so the checksums stand. Not touched on purpose: §47.3 item 4 (`saved()` delegates) and
 item 5 (the deprecated Jetpack Security library under `SpeakerProfileStore`, the owner's route),
 which are §47.5 step 3.
+
+## 50. The profile store on the Keystore directly: §47.5 step 3 (2026-10-08)
+
+The owner's route for §47.3 item 5: Android Keystore directly, no library, and the old store
+purged with a word to the person rather than migrated. `SpeakerProfileStore` keeps its contract
+(§11.2: cap 8, no-backup directory, 5-day expiry, model-stamped, consent-gated) and its JSON
+inside; what changed is the forty lines that encrypt and decrypt, and what they depend on.
+
+### 50.1 What the library did, and what replaces it
+
+Jetpack Security's `EncryptedFile` kept a Tink keyset in a SharedPreferences file
+(`__androidx_security_crypto_encrypted_file_pref__`), itself encrypted under a Keystore master key
+(`_androidx_security_master_key_`), and streamed AES-256-GCM-HKDF in 4 KB segments. For a file of at
+most eight small JSON objects that machinery is more than the job: the store now asks the
+Keystore for one AES-256 key of its own (`de.konradvoelkel.laberampel.profiles`, GCM, no padding,
+randomised encryption so the Keystore draws the IV), encrypts the whole JSON in one `Cipher`
+call with the file name as associated data, and writes one format byte, the 12-byte IV and the
+ciphertext with its 128-bit tag to `speaker_profiles.gcm` -- to a temp file first, renamed into
+place, so a crash mid-write leaves the previous store rather than half a file. Decryption of
+anything that is not that -- a tampered byte, a key lost to a factory reset, the old format --
+reads as "nothing remembered", as before. The key never leaves the Keystore; the app holds a
+handle.
+
+### 50.2 Purge and say so
+
+The old file cannot be read without the library, so on first launch `purgeLegacyStorage()`
+deletes it, the keyset preferences and the library's master key, once, and reports that there
+was one. `MainViewModel` turns that into a dialog in the words of the §30.9 model change
+(`remembered_speakers_storage_changed_body`, EN and DE): the remembered voices could not be carried
+over and are gone, remember those people again next session. The storage dialog takes precedence
+over the model-purge one -- after it there is nothing left to count. The number of lost profiles
+is not shown, because it cannot be known without reading the file; the sentence says "the voices
+you had remembered", which is true and enough.
+
+### 50.3 What left with it
+
+`androidx.security:security-crypto` and, transitively, Tink and its compile-only annotations; the
+five `-dontwarn` lines in `proguard-rules.pro` that existed for them; the notice line. R8 built
+the release without a word. Checksums regenerated from an empty `GRADLE_USER_HOME`: **482 → 478
+components** -- `security-crypto` 1.1.0, `tink-android` 1.8.0, `gson` 2.8.9 and its parent gone,
+nothing added, **0 checksums changed for an unchanged version**; the strict `--rerun-tasks` pass
+with lint included was green, 150 unit tests.
+The release's arm64 slice is 77.7 MB (77.9 before), the dex 2.24 MB (2.4).
+
+### 50.4 Verified
+
+150 unit tests (one new: the storage purge wins the dialog and is idempotent), lint 0/0, 40
+instrumented -- `SpeakerProfileStoreTest` grew three cases: the legacy purge removes the file and
+the keyset preferences and reports once, a tampered file reads as empty and the next save starts
+over, a save leaves no temp file behind; the ten existing cases, the plaintext-not-on-disk one
+included, pass against the new bytes. The one thing a test cannot show is the first launch on the
+owner's Pixel, where a real pre-§50 store exists: the dialog should appear once, Settings should
+say "0 of 8 used", and "Remember this speaker" should work again. `PrivacyStorageAuditTest` still
+holds: the store's file is the only thing in `noBackupFilesDir` the app writes outside a debug
+profiling run.
+
+### 50.5 Not done
+
+§47.3 item 4, `SavedStateHandle.saved()` delegates, which §47.5 listed alongside: it would tie
+`SessionState` and `SpeakerIdentities` back to a `SavedStateHandle`, whose encoding goes through a
+`Bundle` at save time -- and §49 just made both testable on the plain JVM through `SavedValues`,
+with round-trip tests that a `Bundle` would end. The hundred lines it would save are not worth
+those tests; dropped, not deferred.

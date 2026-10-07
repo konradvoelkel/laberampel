@@ -102,6 +102,13 @@ fun MainDialogs(vm: MainScreenModel, actions: MainScreenActions) {
             },
             dismissButton = { TextButton(onClick = vm::closeOverlay) { Text(stringResource(R.string.not_now)) } },
         )
+        // §50: the store moved off Jetpack Security and the old one could not be read any more.
+        MainOverlay.StoragePurged -> AlertDialog(
+            onDismissRequest = vm::closeOverlay,
+            title = { Text(stringResource(R.string.remembered_speakers_model_changed_title)) },
+            text = { Text(stringResource(R.string.remembered_speakers_storage_changed_body)) },
+            confirmButton = { TextButton(onClick = vm::closeOverlay) { Text(stringResource(R.string.ok)) } },
+        )
         // §30.9: saved voices from the previous model were deleted; saying so is part of the deal.
         is MainOverlay.ProfilesPurged -> AlertDialog(
             onDismissRequest = vm::closeOverlay,

@@ -326,9 +326,9 @@ dependencies {
     // the cache dir on init -- a real PrivacyStorageAuditTest-caught regression 1.28.0 doesn't
     // have. See §13 before bumping this further.
     implementation(libs.onnxruntime.android)
-    // Remembered-speaker profiles (DEVELOPMENT_PLAN.md §11.2): Keystore-backed AES256-GCM
-    // encryption for the one on-device file that's allowed to outlive a session.
-    implementation(libs.androidx.security.crypto)
+    // Remembered-speaker profiles (DEVELOPMENT_PLAN.md §11.2) are encrypted by the platform's own
+    // Keystore and Cipher since §50; Jetpack Security (androidx.security:security-crypto), which
+    // wrapped them until then, is deprecated with no successor and left with Tink in its wake.
     // The per-speaker colour picker is in-house since DEVELOPMENT_PLAN.md §34.7 (decision 18):
     // SpeakerColorPicker, twelve fixed swatches. The 2021 JitPack ColorPicker library it replaced
     // is gone from here and from open_source_notices.txt; the JitPack repository itself stays in

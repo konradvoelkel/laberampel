@@ -36,6 +36,9 @@ sealed interface MainOverlay {
     data object WipeConfirm : MainOverlay
     data class MicDenied(val canAskAgain: Boolean) : MainOverlay
     data class ProfilesPurged(val count: Int) : MainOverlay
+
+    /** The pre-§50 store could not be carried over; the remembered voices are gone. */
+    data object StoragePurged : MainOverlay
 }
 
 /**
@@ -99,12 +102,19 @@ class MainViewModel(
     init {
         // Once per launch, per the design's retention policy (§11.2): a remembered speaker not
         // detected again within 5 days is auto-deleted.
+        // The one-off clean-ups, each said out loud because these profiles exist only because
+        // someone consented to them: the §50 move off Jetpack Security leaves nothing readable
+        // behind, and the 2026-09-09 embedding-model change (§30.9) left profiles the new model
+        // cannot compare against. The storage one wins the dialog -- after it there is nothing
+        // left for the model one to count.
+        val legacyStore = profileStore.purgeLegacyStorage()
         profileStore.sweepExpired()
-        // And the one-off migration for the 2026-09-09 embedding-model change (§30.9): profiles
-        // written by the previous model cannot be compared against the new one, so they are gone,
-        // and saying so is part of the deal -- these exist only because someone consented to them.
         val purged = profileStore.purgeForeignModel()
-        if (purged > 0) overlay = MainOverlay.ProfilesPurged(purged)
+        overlay = when {
+            legacyStore -> MainOverlay.StoragePurged
+            purged > 0 -> MainOverlay.ProfilesPurged(purged)
+            else -> null
+        }
         speakers.refreshRememberedCount()
         if (settings.sessionMode == SessionMode.ADULTS_VS_CHILDREN && !classifierAvailable) settings.sessionMode = SessionMode.VOICES
     }
