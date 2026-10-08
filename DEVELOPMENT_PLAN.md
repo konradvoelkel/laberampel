@@ -2741,3 +2741,71 @@ Verified: 154 unit tests, lint 0/0, 42 instrumented on the emulator, the drive s
 release slice. The §47 list now has nothing left in it that needs no hardware; what remains is
 §47.5 step 4 -- adaptive layout and a baseline profile, when a tablet or a slow phone is there to
 measure on -- and the owner's own items in STATUS.md.
+
+## 52. The Compose build on the Pixel, and what the drive script learned there (2026-10-08)
+
+The first time the Compose UI (§46) ran on a phone: the owner's Pixel 10 Pro ("Chiff", Android 17,
+1080x2410 = 411 dp, German), over wireless debugging, with the signed arm64 slice of 0.1.4
+(versionCode 6, unpublished; the phone had carried 0.1.2 since 2026-09-27, not the 0.1.0 STATUS.md
+recorded). Also the morning's small work: the three `AutoboxingStateCreation` lint hints in
+`AppSettings` fixed (`mutableFloatStateOf` / `mutableIntStateOf`), lint now at zero of every
+severity.
+
+**What the Pixel showed.** First launch: the setup screen in German, no crash, and no §50 storage
+dialog -- `purgeLegacyStorage` found no old store, so the dialog stays unobserved until a phone
+with a pre-§50 store comes along; Settings reads "0 von 8 belegt". `drive_release.sh --abi
+arm64-v8a --keep`, once it worked (below): settings scrolled to its end in two swipes, the licences
+screen, For the room, the rationale WebView under R8, a Voices session in both orientations with
+the ring, a Level-only session with the meter, its summary ("davon 0 % über der Linie") and New
+session; fourteen screenshots, no crash, process alive. §46.7's open question about the Level-only
+band label is answered: on the taller screen it sits directly under the meter. The magenta dark
+theme on the OLED looks as the goldens do. Between two script runs the owner ran a real Voices
+session on the phone -- an enrolled "Konrad" ("Passt"), a typed "Ravi", turn counts, the ring --
+which is the first time the 2026-09-20 enrolment and turn features met a microphone.
+
+**A finding from that session.** The ring showed "Konrad" and two rows both named "Ravi" in the
+same blue. `SpeakerIdentities` restores names and colours per slot at construction and
+`applyEnrolmentNames` writes only the slots it assigns, so a name that landed on slot 2 in an
+earlier session (typed-only names go to the next free slot after the enrolled and remembered
+ones) survives into a session where the same name is typed into tile 1. Read from the code, not
+reproduced by script. Two ways out, for the owner to pick: clear persisted names whenever the
+tiles carry any, or drop a persisted name from every other slot when a tile assigns it.
+
+**What the drive script got wrong on a phone**, each fixed and re-verified on both the Pixel
+(German, arm64) and the 262 dp AVD (English, x86_64), both green at the end:
+
+1. It tapped English labels. The taps go through `uiautomator dump` by text or content
+   description, so they follow the device's language: `--lang en|de`, default from
+   `persist.sys.locale`, with the two label tables next to the string keys they mirror.
+2. Its dialog scroll swiped at an eighth of the screen width, which on 411 dp is the dialog's
+   own padding (nothing scrolls) or the scrim (the dialog closes); a quarter of the width is on
+   the 140 dp knob on the AVD, which turns instead (§41.2). The lane now comes from the scrollable
+   node's bounds in the dump -- a twelfth of its width in, nine tenths to one tenth of its height
+   -- and swipes until a dump no longer changes: seven swipes on the AVD, where every hint wraps,
+   two on the Pixel.
+3. A missed tap was followed by a blind back press: it closed the settings dialog and then left
+   the app, so every later step photographed the launcher. `tap` now records whether it landed
+   and each back press is guarded by that.
+4. The display went dark: the Pixel's timeout is 30 s, only a running session holds
+   keep-screen-on, and the script's missed-tap retries inject no input. Every look now starts with
+   `KEYCODE_WAKEUP` and a swipe past the keyguard if it came up.
+5. The table view is a remembered preference and was on from the owner's session, so "Table
+   view" was not on screen and "List view" was; the script now takes either start state and
+   leaves the preference as it found it. (The already-on branch ran on the Pixel's first full
+   pass only in its old form; the new branch is symmetric and has not been exercised by itself.)
+6. `--keep` matters on a phone: without it the script uninstalls the owner's app at the end.
+
+**Machine lessons.** The arm64 slice on the x86_64 emulator installs (the image advertises
+`arm64-v8a` through `libndk_translation`) and walks the static screens, then segfaults in
+translated native code the moment a session starts -- twice, `SIGSEGV` at `0x8` in an anonymous
+mapping -- while the x86_64 slice walks the same path; that is the translation layer, not the
+build, and the Pixel runs the arm64 slice natively. Debian's `/usr/bin/adb` (34.0.4) on PATH has
+no working mDNS here; the SDK's 37.0.1 finds the phone. `adb connect` failing with
+`SSLV3_ALERT_CERTIFICATE_UNKNOWN` (visible in `/tmp/adb.1000.log`, not on the console) means the
+wireless-debugging pairing is gone, and only the owner can read the pairing code. And the phone
+may be in the owner's hand while a script taps it -- screenshot before injecting input.
+
+Verified: 154 unit tests, 24 goldens, 42 instrumented on the emulator, lint 0/0/0, 86 browser,
+63 harness, CI green; the drive green on both devices. Not verified: TalkBack, the rename /
+colour / remember / forget dialogs on a real card, the knob under a finger, the light theme on
+the Pixel, names across a rotation under R8 on a phone.

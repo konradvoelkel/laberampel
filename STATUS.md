@@ -1,10 +1,13 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-08, evening (§51: a locale parity test over EN/DE, the release drive as
+_Last reviewed: 2026-10-08, later (§52: the Compose release 0.1.4 driven on the owner's Pixel 10 Pro
+over wireless debugging, in German, fourteen screens, no crash; the drive script grew locale tables,
+a wake-before-look, a dump-anchored dialog scroll and guarded back presses; one finding -- a slot name
+persisted from an earlier session can sit next to the same name typed into a tile; §51: a locale parity test over EN/DE, the release drive as
 `app/scripts/drive_release.sh`, two more Activity cases, `VadSensitivity` in place of the VAD library's
 enum in the UI contract; §50: the remembered-speaker store encrypts with the Android
 Keystore directly, Jetpack Security and Tink are gone, the old store is purged with a dialog on
-first launch -- **not yet seen on the Pixel**; §49: the ViewModel is a coordinator over injected `Settings`,
+first launch -- on the Pixel no dialog appeared, because its 0.1.2 had no old store to purge (§52); §49: the ViewModel is a coordinator over injected `Settings`,
 `ProfileStore`, `Strings` and the new `SessionState` / `SpeakerIdentities` holders, testable on
 the JVM; 149 unit tests, 24 goldens, 37 instrumented including six dialog-flow cases on fakes;
 §48: toolchain to AGP 9.4.1 / Kotlin 2.4.20 / Gradle 9.8.1,
@@ -12,7 +15,7 @@ targetSdk 37, lint at zero and gating CI, an emulator job for the instrumented s
 pinned by SHA, daemon JDK pinned; §46: **the Android UI is Jetpack Compose** -- decision 21
 reversed decision 7; Views, AppCompat and Material Components are gone, the state lives in
 `MainViewModel`, the screen in `MainScreen`/`MainDialogs`; 103 unit + 31 instrumented tests green,
-release driven on the emulator, checksums regenerated, **not yet on the Pixel**; §45: every page of laberampel.de now has an Open Graph sharing
+release driven on the emulator, checksums regenerated, **on the Pixel since 2026-10-08** (§52); §45: every page of laberampel.de now has an Open Graph sharing
 card, generated from the brand palette and checked by the site build — **deployed 2026-10-07**,
 verified live, and the deploy's dry run caught §44's UX reports about to be published at
 /app/reports/, now excluded and guarded against; §44: a browser-app UX test and three fixes it led to, including a
@@ -32,8 +35,9 @@ work) on the owner's Pixel 10 Pro; signed release build; measured accuracy acros
 corpora. Not yet in anyone else's hands: repo private, no Play track; **`laberampel.de` is live** since 2026-09-20 (§37): landing page,
 `/privacy`, the browser app at `/app/`, the 0.1.3 APKs at `/download/` (§43.4, verified on the emulator;
 since §45 (deployed 2026-10-07) every page also carries an Open Graph card;
-the arm64 sideload these docs record on the owner's Pixel is 0.1.0). Everything
-built on 2026-09-20 has never heard a real microphone.
+the Pixel carries the unpublished 0.1.4 since 2026-10-08, §52). Of everything
+built on 2026-09-20, enrolment, turns and the ring met a real microphone once, in the owner's own
+session on 2026-10-08 (§52); the rest has not.
 
 Accuracy, in the product's own metric (identity-matched per-speaker share error, after the 2 s
 display filter, told the true count; caveats in §30.2): AISHELL-4 real table array, 5-7 people,
@@ -123,8 +127,9 @@ checker, and 24 Paparazzi goldens covering every state of the screen, light, dar
 dialog-flow cases on the real ViewModel over fakes, the privacy, permission, accuracy and parity
 suites), **63 research-harness**, **86 browser (node)**, all passing; the two Android suites were
 last run on 2026-10-08 (§51) on the emulator and in CI, the harness on 2026-09-20, the browser ones
-on 2026-10-06 (§45). The signed release (R8) is driven by `app/scripts/drive_release.sh` (§51), last on the
-emulator on 2026-10-08; arm64 slice 77.7 MB.
+on 2026-10-06 (§45). The signed release (R8) is driven by `app/scripts/drive_release.sh` (§51, §52), last on the
+emulator (x86_64 slice, English) and on the Pixel 10 Pro (arm64 slice, German) on 2026-10-08, both
+green; arm64 slice 77.7 MB.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
 1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
@@ -144,11 +149,21 @@ both apps ship (§35.1).
 
 ## What's NOT yet verified
 
-- **The Compose UI on a physical device** (§46.7): every screen was driven on the emulator only.
-  Still open: a TalkBack pass over the new semantics, the rename / colour / remember / forget
-  dialogs with a real speaker card (the emulator has no voices), the knob's drag inside the
-  scrolling settings dialog under a finger, the Level-only band label's position on the Pixel's
-  taller screen, and the one new German string (`more_options`, a session's draft).
+- **The Compose UI on a physical device** (§46.7, §52): every screen of release 0.1.4 was driven
+  on the Pixel 10 Pro on 2026-10-08 by script -- settings to its end, licences, For the room, the
+  rationale, a Voices and a Level-only session in both orientations, the ring, the frozen summary,
+  no crash -- and the owner ran one real Voices session with an enrolled name and turn counts.
+  Answered: the Level-only band label sits directly under the meter on the taller screen. Still
+  open: a TalkBack pass over the new semantics, the rename / colour / remember / forget dialogs on
+  a real speaker card (the drive does not open them), the knob's drag inside the settings dialog
+  under a finger, and the one new German string (`more_options`, a session's draft).
+- **Slot names persisted across sessions next to tile names** (§52, seen in the owner's session):
+  the ring showed "Konrad" and two rows both named "Ravi" in the same blue. `SpeakerIdentities`
+  restores names and colours per slot at start and `applyEnrolmentNames` overwrites only the
+  slots it assigns, so a name that landed on slot 2 in an earlier session stays there when the
+  same name is typed into tile 1 today. Not reproduced by script; the mechanism is read from the
+  code. Owner's call: clear persisted names when tiles carry names, or drop a persisted name
+  wherever a tile assigns the same one.
 - **Everything built on 2026-09-20 (§34/§35) with real audio**: enrolment tiles and seeded slots,
   the remembered-profile skip, turn counts and the quiet hint, loudness markers, the level meter's
   −18 dBFS default and the chime in a real room, the classifier on real children, TalkBack on the
@@ -160,9 +175,11 @@ both apps ship (§35.1).
 - **Battery/thermal over a real 45-minute session** (§14.1): the logger exists and is verified to
   write; no field run has been logged or analysed. The app has never been instrumented for its
   full intended duration on a physical device.
-- **The published 0.1.3 on a physical device** (§42, §43.4): each release build was driven by hand on the
-  emulator only -- names across a rotation under R8, the scrolling settings dialog, the licences and
-  For-the-room screens, no crash. The last sideload these docs record on the Pixel is 0.1.0 (§37).
+- **The published 0.1.3 on a physical device** (§42, §43.4): never sideloaded; the Pixel went
+  from 0.1.2 (installed 2026-09-27, which these docs had recorded as 0.1.0) straight to the
+  unpublished 0.1.4 on 2026-10-08 (§52), where the scrolling settings dialog, the licences and
+  For-the-room screens and both session modes ran under R8 without a crash. Names across a
+  rotation under R8 are still unverified on a phone: the drive types none.
 - **A second physical device** (2023 mid-range class): everything on-device so far is one Pixel.
 - **Real-voice interaction checks** that the emulator cannot do: the remembered-speaker round trip
   across two sessions (§11.2), slot eviction in a real noisy room (§25), the blended-row hint on a
@@ -176,7 +193,8 @@ both apps ship (§35.1).
   phone's mic, AGC and codec.
 - **Themed (monochrome) launcher icon** with the Android 13+ toggle actually on.
 - **The magenta brand on a real screen** (§38): verified in Chrome, in the re-recorded Paparazzi
-  goldens and on the emulator (every release build since 0.1.1), never on the Pixel's OLED.
+  goldens, on the emulator (every release build since 0.1.1) and, since 2026-10-08, on the Pixel's
+  OLED in the dark theme (§52's screenshots); the light theme has not been on the Pixel.
   `laberampel.de` carries it since 2026-09-24, and `/download/` serves the signed **0.1.3** since
   2026-09-29 (tagged `v0.1.3`; note `assembleRelease` now refuses until versionCode passes 5). The store screenshots were retaken at 0.1.1 (§38.6)
   — `02_main_listening_light` still shows a session with no bars, because the emulator has no
@@ -192,14 +210,13 @@ both apps ship (§35.1).
 
 ## Next steps
 
-0a. **§47 is done as far as it goes without hardware** (§48 to §51); step 4 of §47.5 -- adaptive
-   layout and a baseline profile -- waits for a tablet or a slow phone to measure on. What the
-   Pixel still has to show: the Compose UI (§46.7), and the §50 storage dialog on the first launch
-   over a real pre-§50 store, after which Settings says "0 of 8 used" and remembering works
-   again. `app/scripts/drive_release.sh --abi arm64-v8a` walks the release on it.
-0. **Owner, ten minutes with the Pixel**: sideload the Compose build (`assembleRelease`, the
-   `app-arm64-v8a-release.apk` slice; versionCode 6 / 0.1.4 is unpublished, nothing on
-   `/download/` changes) and walk through §46.7's "not verified" list, TalkBack on.
+0a. **§47 is done as far as it goes without hardware** (§48 to §51), and the Compose build has
+   been on the Pixel (§52); step 4 of §47.5 -- adaptive layout and a baseline profile -- waits for
+   a tablet or a slow phone to measure on. The §50 storage dialog could not be observed on this
+   phone: it had no pre-§50 store. Settings says "0 von 8 belegt".
+0. **Owner, ten minutes with the Pixel** (0.1.4 is installed and left in place): TalkBack on, walk
+   the setup screen, the settings dialog and a session; open the rename, colour, remember and
+   forget dialogs on a real card; decide the persisted-slot-names question above.
 1. **Owner, 15 minutes in a room**: the replay recordings (§29.4 W0.3) and, while set up, the
    three-way capture-source comparison (W1.4) with the debug build. Produces the first
    phone-microphone numbers this project has.

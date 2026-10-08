@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.media.MediaRecorder
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,7 +40,7 @@ class AppSettings(context: Context) : Settings {
             vadState = value
         }
 
-    private var thresholdState by mutableStateOf(prefs.getFloat(KEY_CLUSTERING_THRESHOLD, DEFAULT_CLUSTERING_THRESHOLD))
+    private var thresholdState by mutableFloatStateOf(prefs.getFloat(KEY_CLUSTERING_THRESHOLD, DEFAULT_CLUSTERING_THRESHOLD))
     override var clusteringThreshold: Float
         get() = thresholdState
         set(value) {
@@ -92,7 +94,7 @@ class AppSettings(context: Context) : Settings {
 
     /** The level-only mode's "too loud" line in dBFS (§34.5), set by tapping "This is too loud"
      * while the room is at that level. Per device: microphones and their gain differ. */
-    private var tooLoudLineState by mutableStateOf(prefs.getFloat(KEY_TOO_LOUD_LINE_DB, DEFAULT_TOO_LOUD_LINE_DB))
+    private var tooLoudLineState by mutableFloatStateOf(prefs.getFloat(KEY_TOO_LOUD_LINE_DB, DEFAULT_TOO_LOUD_LINE_DB))
     override var tooLoudLineDb: Float
         get() = tooLoudLineState
         set(value) {
@@ -129,7 +131,7 @@ class AppSettings(context: Context) : Settings {
     // §29.4 W1.4: which microphone path the capture uses. Measurement scaffolding, shown only in
     // debug builds, but it has to live in settings rather than a constant because the comparison
     // it exists for is "record the same room three times, once per source" without three builds.
-    private var audioSourceState by mutableStateOf(prefs.getInt(KEY_AUDIO_SOURCE, DEFAULT_AUDIO_SOURCE))
+    private var audioSourceState by mutableIntStateOf(prefs.getInt(KEY_AUDIO_SOURCE, DEFAULT_AUDIO_SOURCE))
     override var audioSource: Int
         get() = audioSourceState
         set(value) {

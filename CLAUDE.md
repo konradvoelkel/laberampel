@@ -38,7 +38,8 @@ except remembered speakers; static ES modules, no build step, `cd web && npm tes
 (Voices / Adults vs children / Level only), group presets, session-only enrolment, turns next to
 seconds, loudness, a ring table view and an in-house colour picker (§34 is the spec, §35 the
 outcomes). The rationale page lives in `docs/rationale/` and is copied into the Android assets
-by `app/scripts/copy_rationale.sh`. None of the 2026-09-20 features has heard a real microphone.
+by `app/scripts/copy_rationale.sh`. Of the 2026-09-20 features, enrolment, turn counts and the ring have now met real voices once, in
+the owner's own session on the Pixel on 2026-10-08 (§52); the rest has not.
 
 The Android app works end to end and is privacy-sound by construction and by test: no `INTERNET`
 permission (enforced by a build-time allowlist and an instrumented test, §31.4), no audio on disk
@@ -47,10 +48,11 @@ It has a brand theme (magenta, §38), a session timer, a listening indicator, a 
 bystanders, German strings awaiting the owner's review, count chips, a live rotary threshold knob,
 per-speaker colours, blended-row detection, R8-minified per-ABI release builds signed with the
 owner's keystore, Play-ready listing assets, and a research harness with four public corpora and
-a measured accuracy picture. It is in nobody else's hands yet: repo private, no Play track, `laberampel.de` live since 2026-09-20 (§37). What
-remains needs the owner physically (a 45-minute field run, phone-mic replay recordings, a second
-device, a keystore backup, a licence check on the model checkpoint's model card, reviewing the
-German copy, Play Console).
+a measured accuracy picture. It is in nobody else's hands yet: repo private, no Play track, `laberampel.de` live since 2026-09-20 (§37). The
+Compose build (0.1.4, versionCode 6) has been on the Pixel since 2026-10-08 (§52). What
+remains needs the owner physically (a TalkBack pass, a 45-minute field run, phone-mic replay
+recordings, a second device, a keystore backup, a licence check on the model checkpoint's model
+card, reviewing the German copy, Play Console).
 
 ## Environment facts
 
@@ -70,11 +72,24 @@ German copy, Play Console).
   so real-audio checks need the owner's Pixel 10 Pro over wireless debugging. Uninstall any
   release-signed build before `connectedDebugAndroidTest` (signature mismatch). While a session
   runs, `uiautomator dump` never returns (the pulsing indicator), so tap by coordinates.
-- Install the `app-arm64-v8a-*` APK slice on the Pixel, not the universal one.
+- **The Pixel 10 Pro** ("Chiff", Android 17, 1080x2410 = 411 dp, German locale, 30 s screen
+  timeout, swipe-to-unlock) is reached over wireless debugging (§52). Use the SDK's adb
+  (`/home/konrad/Android/Sdk/platform-tools/adb`, 37.x): the Debian `/usr/bin/adb` on PATH is 34.x
+  and its mDNS discovery finds nothing here. `adb mdns services` gives the current connect port
+  (it changes whenever wireless debugging is toggled); `adb connect` failing with
+  `SSLV3_ALERT_CERTIFICATE_UNKNOWN` in `/tmp/adb.1000.log` means the pairing is gone and the owner
+  has to read a pairing code off the phone. Set `ANDROID_SERIAL` whenever the emulator is up too,
+  and screenshot before injecting input: the owner may be using the phone at the same time.
+- Install the `app-arm64-v8a-*` APK slice on the Pixel, not the universal one. Do not drive the
+  arm64 slice on the x86_64 emulator: its ARM translation segfaults in native code the moment a
+  session starts (§52), which says nothing about the build.
 - The instrumented suite tests *debug*; any R8/ProGuard change needs the release build driven on
   a device: `./gradlew assembleRelease && app/scripts/drive_release.sh [--abi arm64-v8a]` (§51)
   walks every screen, both orientations, both session modes, screenshots each step, reads logcat
-  and uninstalls the build again (§30.12).
+  and uninstalls the build again (§30.12). It taps by label in the device's language (`--lang`
+  overrides; EN and DE tables), keeps the display awake, scrolls the settings dialog in the lane
+  the UI dump gives it, and tolerates a remembered table view (§52). On the Pixel use `--keep`,
+  or it uninstalls the owner's app.
 - CI (`.github/workflows/android-ci.yml`, §48) runs `lintDebug` (warnings are errors; the tree is
   at zero), the unit tests, `assembleDebug`, and the 31 instrumented tests on an API 34 emulator
   job; actions are pinned by SHA. A new lint warning therefore fails CI: fix it or add a reasoned
