@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,7 +29,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -190,21 +190,25 @@ class MainActivityUiTest {
     /**
      * The menus are untested surface in every one of these apps (playbook §3.7): the overflow's
      * one entry opens the rationale page, the people icon the notice for the room. Each is a
-     * second Activity; the Compose rule sees every composition in the process, and Espresso's
-     * back press brings the main screen back.
+     * second Activity; the Compose rule sees every composition in the process, and each screen's
+     * own up button brings the main screen back. Not `Espresso.pressBack()`: it first waits ten
+     * seconds for a root with window focus, and on CI's headless emulator the second Activity's
+     * window never got one (§52, 2026-10-08, with the §51 commit that had passed the night
+     * before), while the Compose click dispatches to the view directly.
      */
     @Test
     fun theOverflowOpensTheRationalePageAndThePeopleIconTheNoticeForTheRoom() {
         composeRule.onNodeWithContentDescription(string(R.string.more_options)).performClick()
         composeRule.onNodeWithText(string(R.string.rationale_title)).performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(string(R.string.rationale_title)).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithContentDescription(string(R.string.navigate_up)).assertIsDisplayed()
-        Espresso.pressBack()
+        composeRule.onNodeWithContentDescription(string(R.string.navigate_up)).assertIsDisplayed().performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(TestTags.SETUP_HEADLINE).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag(TestTags.SETUP_HEADLINE).assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription(string(R.string.for_the_room_title)).performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(string(R.string.for_the_room_headline)).fetchSemanticsNodes().isNotEmpty() }
-        Espresso.pressBack()
+        composeRule.onNodeWithContentDescription(string(R.string.navigate_up)).assertIsDisplayed().performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(TestTags.SETUP_HEADLINE).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag(TestTags.SETUP_HEADLINE).assertIsDisplayed()
     }
 

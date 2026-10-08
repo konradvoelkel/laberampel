@@ -2809,3 +2809,22 @@ Verified: 154 unit tests, 24 goldens, 42 instrumented on the emulator, lint 0/0/
 63 harness, CI green; the drive green on both devices. Not verified: TalkBack, the rename /
 colour / remember / forget dialogs on a real card, the knob under a finger, the light theme on
 the Pixel, names across a rotation under R8 on a phone.
+
+### 52.1 CI went red on the push, with the commit that had passed the night before (2026-10-08)
+
+The §52 push failed the instrumented job twice; the §51 commit, green at 23:47, failed the same
+job when rerun at 07:00, so the runner changed, not the tree. Both logs show the same emulator
+(37.2.12.0, build 16428233) and the same package name for the API 34 `default` x86_64 image,
+which the action installs at its latest revision with the output discarded -- the one moving part
+left, and unprovable from the logs. Gradle's console named no test ("there were failing tests"
+and a report path on a runner), so the job now uploads `app/build/reports/androidTests/connected`
+and the XML results on failure (seven days, a few hundred kB; `feb86a0`). The report named
+`MainActivityUiTest.theOverflowOpensTheRationalePageAndThePeopleIconTheNoticeForTheRoom`:
+`Espresso.pressBack()` waits ten seconds for a root with window focus, and on the headless
+emulator the rationale Activity's window reported `has-window-focus=false` for all of them. The
+test now leaves both secondary screens through their own up button (`navigate_up`, the
+`BackTopAppBar` in `SecondaryScreens`), which the Compose rule clicks by dispatching to the view
+directly, and waits for the setup headline before asserting it; the `Espresso` import is gone from
+that suite. 42 instrumented green on the 262 dp API 34 AVD and, earlier, on the 448 dp API 36
+one; lint at zero. What the test no longer covers: the system back press out of those screens,
+which the Pixel drive exercises by hand (`drive_release.sh` presses `KEYCODE_BACK` out of both).

@@ -125,9 +125,11 @@ Tests: **154 unit** (JVM: the pipeline, the ViewModel and its two holders on fak
 checker, and 24 Paparazzi goldens covering every state of the screen, light, dark and landscape),
 **42 instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
 dialog-flow cases on the real ViewModel over fakes, the privacy, permission, accuracy and parity
-suites), **63 research-harness**, **86 browser (node)**, all passing; the two Android suites were
-last run on 2026-10-08 (§51) on the emulator and in CI, the harness on 2026-09-20, the browser ones
-on 2026-10-06 (§45). The signed release (R8) is driven by `app/scripts/drive_release.sh` (§51, §52), last on the
+suites), **63 research-harness**, **86 browser (node)**, all passing; every suite was last run on
+2026-10-08 (§52): the Android ones on the 262 dp API 34 and the 448 dp API 36 AVDs, the harness
+and browser ones on this machine. CI went red that morning on the runner's side (§52.1: a test
+that waited for window focus on the headless emulator; the job now uploads its report on
+failure). The signed release (R8) is driven by `app/scripts/drive_release.sh` (§51, §52), last on the
 emulator (x86_64 slice, English) and on the Pixel 10 Pro (arm64 slice, German) on 2026-10-08, both
 green; arm64 slice 77.7 MB.
 
