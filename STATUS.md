@@ -183,15 +183,17 @@ both apps ship (§35.1).
 - **The published build on a physical device** (§42, §43.4, §52.2): 0.1.3 never was. The Pixel
   went from 0.1.2 (installed 2026-09-27, which these docs had recorded as 0.1.0) to 0.1.4 on
   2026-10-08 (§52), where the scrolling settings dialog, the licences and For-the-room screens
-  and both session modes ran under R8 without a crash; the slice on the phone is the morning's
-  build from the same sources as the published one, not the published bytes themselves (the
-  phone had dropped off wireless debugging when 0.1.4 was published that afternoon). Names across
-  a rotation under R8 are still unverified on a phone: the drive types none.
+  and both session modes ran under R8 without a crash. The published bytes themselves followed
+  that evening (§52.3): installed over the morning's build, `sha256` equal to the live
+  `SHA256SUMS`, and driven through every screen but the Level-only session, which the script
+  lost to the Voices summary (fixed; the phone was back in the owner's hands before a rerun).
+  Names across a rotation under R8 are still unverified on a phone: the drive types none.
 - **A second physical device** (2023 mid-range class): everything on-device so far is one Pixel.
 - **Real-voice interaction checks** that the emulator cannot do: the remembered-speaker round trip
   across two sessions (§11.2), slot eviction in a real noisy room (§25), the blended-row hint on a
-  real merged pair (§30.11), and the new summary state with the frozen timer and speech caption
-  (§32, verified by reading the code path only).
+  real merged pair (§30.11). ~~The summary state with the frozen timer and speech caption
+  (§32)~~ seen on the Pixel on 2026-10-08 with the published 0.1.4: "0:29 Sitzungsdauer · davon
+  0:10 gesprochen", one card with five turns, "Neue Sitzung" (§52.3).
 - **The German strings** (`values-de`, §32): drafted by a session, not yet reviewed by the owner.
 - **The embedding checkpoint's own licence terms** on ModelScope (§31.1 item 2): the repository is
   Apache-2.0; the model card has not been read. Gates any distribution.

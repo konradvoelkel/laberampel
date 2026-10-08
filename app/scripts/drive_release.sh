@@ -143,6 +143,9 @@ else
   echo "  table view already on"; tap content-desc "$L_LIST"; sleep 1.5; shot 09-running-list; tap content-desc "$L_TABLE"; sleep 1
 fi
 "$ADB" shell input tap $START; sleep 2; shot 10-after-stop
+# On a silent AVD the stop returns to the setup screen; in a room with voices it shows the frozen
+# summary first (§32), and "New session" is the way back to the mode chips.
+if centre text "$L_NEW" >/dev/null; then tap text "$L_NEW"; sleep 1; fi
 
 echo "-- a Level-only session"
 scroll_chips "$L_VOICES" left

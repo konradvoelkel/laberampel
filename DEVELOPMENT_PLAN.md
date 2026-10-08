@@ -2849,3 +2849,21 @@ landing page), both landing pages read "version 0.1.4".
 **The tree moved to versionCode 7 / 0.1.5** (§38.5); `verifyVersionCodeBumped` says "7 > 6 at
 v0.1.4", goldens and unit tests unchanged (no screen renders the version name). A pages-only
 deploy between releases now needs `DOWNLOAD_VERSION=0.1.4 KEEP_DOWNLOAD=1`.
+
+### 52.3 The published bytes on the Pixel, and one more thing the script assumed (2026-10-08, evening)
+
+The phone came back on wireless debugging (a new port each time; the pairing held). Its slice
+was the morning's build, `c05e0a4f…`, not the published `62870621…`: R8 and signing do not
+reproduce byte for byte across two builds of the same sources. `drive_release.sh --keep`
+installed the published arm64 APK over it -- `pm path` + `pull` + `sha256sum` then equal the
+live `SHA256SUMS` -- and walked it: settings, licences, For the room, rationale, a Voices session
+in both orientations with the ring, no crash. Then the Level-only block missed every tap: the
+room was not silent, so the stop showed the frozen Voices summary (§32: "0:29 Sitzungsdauer ·
+davon 0:10 gesprochen", one card, five turns, "Neue Sitzung") instead of the setup screen the
+silent AVD always returns to. The summary state was on STATUS.md's unverified list and is now
+seen on a phone. The script taps "New session" when it is there (green on the AVD, where the
+summary now appears as well); the rerun on the Pixel met a fingerprint lock screen and then the
+owner's own use, so the Level-only block of the published bytes is still the morning's build's
+word. One lesson for the service check: `dumpsys activity services` lists the bound
+`AudioCaptureService` whenever the Activity is up; "a session is capturing" is
+`isForeground=true` on that record.
