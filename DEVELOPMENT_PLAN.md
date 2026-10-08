@@ -2867,3 +2867,8 @@ owner's own use, so the Level-only block of the published bytes is still the mor
 word. One lesson for the service check: `dumpsys activity services` lists the bound
 `AudioCaptureService` whenever the Activity is up; "a session is capturing" is
 `isForeground=true` on that record.
+The push of this section went red once more, for a third reason: the emulator action's
+`sdkmanager --install emulator` ended in "Premature EOF" (a truncated download), so no emulator
+came up, no test ran, and the report upload had nothing to carry; a rerun was green. The job
+downloads the emulator afresh on every run, so this class recurs by itself and is answered by
+`gh run rerun --failed`, not by a change in the tree.
