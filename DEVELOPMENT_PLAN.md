@@ -2872,3 +2872,8 @@ The push of this section went red once more, for a third reason: the emulator ac
 came up, no test ran, and the report upload had nothing to carry; a rerun was green. The job
 downloads the emulator afresh on every run, so this class recurs by itself and is answered by
 `gh run rerun --failed`, not by a change in the tree.
+Later that night, with the phone unlocked for it (its keyguard now asked for a fingerprint,
+which the script's swipe cannot give), the published bytes went through the whole drive: summary
+→ New session → Level-only session, both orientations, its summary → New session, fourteen
+screenshots, no crash. The §43.4 standard -- the published release driven by hand on the
+emulator only -- is surpassed for the first time.

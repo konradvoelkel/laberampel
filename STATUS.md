@@ -185,9 +185,9 @@ both apps ship (§35.1).
   2026-10-08 (§52), where the scrolling settings dialog, the licences and For-the-room screens
   and both session modes ran under R8 without a crash. The published bytes themselves followed
   that evening (§52.3): installed over the morning's build, `sha256` equal to the live
-  `SHA256SUMS`, and driven through every screen but the Level-only session, which the script
-  lost to the Voices summary (fixed; the phone was back in the owner's hands before a rerun).
-  Names across a rotation under R8 are still unverified on a phone: the drive types none.
+  `SHA256SUMS`, and driven through every screen, both session modes and both orientations, no
+  crash -- the published build has been on a phone, the §43.4 standard surpassed. Names across
+  a rotation under R8 are still unverified on a phone: the drive types none.
 - **A second physical device** (2023 mid-range class): everything on-device so far is one Pixel.
 - **Real-voice interaction checks** that the emulator cannot do: the remembered-speaker round trip
   across two sessions (§11.2), slot eviction in a real noisy room (§25), the blended-row hint on a
