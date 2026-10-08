@@ -1,6 +1,9 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-08, later (§52: the Compose release 0.1.4 driven on the owner's Pixel 10 Pro
+_Last reviewed: 2026-10-08, afternoon (§52.2: **0.1.4 published** -- `/download/` serves the signed
+APKs, tagged `v0.1.4`, checksums verified live, tree moved to versionCode 7 / 0.1.5; §52.1: CI red on
+the runner's side, one test moved off `Espresso.pressBack()`, the emulator job uploads its report on
+failure; §52: the Compose release 0.1.4 driven on the owner's Pixel 10 Pro
 over wireless debugging, in German, fourteen screens, no crash; the drive script grew locale tables,
 a wake-before-look, a dump-anchored dialog scroll and guarded back presses; one finding -- a slot name
 persisted from an earlier session can sit next to the same name typed into a tile; §51: a locale parity test over EN/DE, the release drive as
@@ -33,7 +36,7 @@ enrolment ("say your name"), a table ring view, loudness, a level-only Lärmampe
 adults-vs-children mode (§34, §35). Verified on the emulator, in Chrome, and (Android, earlier
 work) on the owner's Pixel 10 Pro; signed release build; measured accuracy across four public
 corpora. Not yet in anyone else's hands: repo private, no Play track; **`laberampel.de` is live** since 2026-09-20 (§37): landing page,
-`/privacy`, the browser app at `/app/`, the 0.1.3 APKs at `/download/` (§43.4, verified on the emulator;
+`/privacy`, the browser app at `/app/`, the 0.1.4 APKs at `/download/` (§52.2, driven on the emulator and the Pixel;
 since §45 (deployed 2026-10-07) every page also carries an Open Graph card;
 the Pixel carries the unpublished 0.1.4 since 2026-10-08, §52). Of everything
 built on 2026-09-20, enrolment, turns and the ring met a real microphone once, in the owner's own
@@ -112,7 +115,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
 Build: AGP 9.4.1 / Kotlin 2.4.20 (+ its Compose compiler plugin) / Gradle 9.8.1 (§48), Compose BOM
 2026.09.00 (ui 1.12.1, material3 1.4.0), compileSdk 37, targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
-`applicationId de.konradvoelkel.laberampel`, published at `versionCode 5` / `0.1.3` (§43.4), tree at 6 / 0.1.4; R8 on release
+`applicationId de.konradvoelkel.laberampel`, published at `versionCode 6` / `0.1.4` (§52.2), tree at 7 / 0.1.5; R8 on release
 (verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
@@ -177,11 +180,13 @@ both apps ship (§35.1).
 - **Battery/thermal over a real 45-minute session** (§14.1): the logger exists and is verified to
   write; no field run has been logged or analysed. The app has never been instrumented for its
   full intended duration on a physical device.
-- **The published 0.1.3 on a physical device** (§42, §43.4): never sideloaded; the Pixel went
-  from 0.1.2 (installed 2026-09-27, which these docs had recorded as 0.1.0) straight to the
-  unpublished 0.1.4 on 2026-10-08 (§52), where the scrolling settings dialog, the licences and
-  For-the-room screens and both session modes ran under R8 without a crash. Names across a
-  rotation under R8 are still unverified on a phone: the drive types none.
+- **The published build on a physical device** (§42, §43.4, §52.2): 0.1.3 never was. The Pixel
+  went from 0.1.2 (installed 2026-09-27, which these docs had recorded as 0.1.0) to 0.1.4 on
+  2026-10-08 (§52), where the scrolling settings dialog, the licences and For-the-room screens
+  and both session modes ran under R8 without a crash; the slice on the phone is the morning's
+  build from the same sources as the published one, not the published bytes themselves (the
+  phone had dropped off wireless debugging when 0.1.4 was published that afternoon). Names across
+  a rotation under R8 are still unverified on a phone: the drive types none.
 - **A second physical device** (2023 mid-range class): everything on-device so far is one Pixel.
 - **Real-voice interaction checks** that the emulator cannot do: the remembered-speaker round trip
   across two sessions (§11.2), slot eviction in a real noisy room (§25), the blended-row hint on a
@@ -197,8 +202,8 @@ both apps ship (§35.1).
 - **The magenta brand on a real screen** (§38): verified in Chrome, in the re-recorded Paparazzi
   goldens, on the emulator (every release build since 0.1.1) and, since 2026-10-08, on the Pixel's
   OLED in the dark theme (§52's screenshots); the light theme has not been on the Pixel.
-  `laberampel.de` carries it since 2026-09-24, and `/download/` serves the signed **0.1.3** since
-  2026-09-29 (tagged `v0.1.3`; note `assembleRelease` now refuses until versionCode passes 5). The store screenshots were retaken at 0.1.1 (§38.6)
+  `laberampel.de` carries it since 2026-09-24, and `/download/` serves the signed **0.1.4** since
+  2026-10-08 (tagged `v0.1.4`; `assembleRelease` now refuses until versionCode passes 6). The store screenshots were retaken at 0.1.1 (§38.6)
   — `02_main_listening_light` still shows a session with no bars, because the emulator has no
   microphone; a real-conversation screenshot needs the Pixel.
 - **How a shared `laberampel.de` link actually renders** (§45): deployed and verified live on

@@ -2828,3 +2828,24 @@ directly, and waits for the setup headline before asserting it; the `Espresso` i
 that suite. 42 instrumented green on the 262 dp API 34 AVD and, earlier, on the 448 dp API 36
 one; lint at zero. What the test no longer covers: the system back press out of those screens,
 which the Pixel drive exercises by hand (`drive_release.sh` presses `KEYCODE_BACK` out of both).
+
+### 52.2 Published as 0.1.4 (2026-10-08)
+
+**versionCode 6, versionName 0.1.4**, tagged `v0.1.4` (annotated, like `v0.1.3`) at `1e44319`,
+the commit the APKs were rebuilt from that afternoon; `apksigner` reports `442aefdb…654a` on
+both slices, unchanged since 0.1.0. The rebuilt x86_64 slice was driven once more on the AVD
+before the deploy (fourteen screens, no crash); the arm64 slice on the Pixel is the morning's
+build from the same sources (§52), and the phone had dropped off wireless debugging by then, so
+the published bytes themselves have not been on a phone -- the §43.4 standard, no better.
+
+**Deployed the same afternoon**, 19 files as in §43.4: both 0.1.4 APKs in, `SHA256SUMS`
+rewritten, both 0.1.3 APKs removed by `--delete`, the three pages and their compressed copies,
+`app/sw.js` by timestamp only (the app cache hash `laberampel-web-08b9bd289d88` is unchanged,
+`web/` has not moved since §45). Verified after: the live `SHA256SUMS` equal the local build byte
+for byte (`62870621…` arm64, 81 522 948 B; `10cde975…` universal, 214 516 336 B), both paths
+200, the 0.1.3 names 404, `www.` still 301, Brotli still served (2 346 B on the wire for the
+landing page), both landing pages read "version 0.1.4".
+
+**The tree moved to versionCode 7 / 0.1.5** (§38.5); `verifyVersionCodeBumped` says "7 > 6 at
+v0.1.4", goldens and unit tests unchanged (no screen renders the version name). A pages-only
+deploy between releases now needs `DOWNLOAD_VERSION=0.1.4 KEEP_DOWNLOAD=1`.
