@@ -71,18 +71,46 @@ class SpeakerIdentities(
         rememberedCount: Int,
         speakerCount: Int,
     ) {
+        val assigned = mutableSetOf<Int>()
         val enrolled = enrolledTiles.take(enrolledCount)
         enrolled.forEachIndexed { slot, tile ->
             tileNames[tile]?.let { names[slot] = it } ?: names.remove(slot)
             colors[slot] = strings.color(SpeakerColorPicker.PALETTE[tile % SpeakerColorPicker.PALETTE.size])
+            assigned += slot
         }
         var nextSlot = enrolledCount + rememberedCount
         (0 until speakerCount).filter { it !in enrolled && !tileNames[it].isNullOrBlank() }.forEach { tile ->
             names[nextSlot] = tileNames.getValue(tile)
             colors[nextSlot] = strings.color(SpeakerColorPicker.PALETTE[tile % SpeakerColorPicker.PALETTE.size])
+            assigned += nextSlot
             nextSlot++
         }
+        dropNamesTheTilesJustClaimed(assigned)
         persist()
+    }
+
+    /**
+     * §52.4, from the owner's own session on the Pixel: the ring showed "Konrad" and two rows both
+     * named "Ravi" in the same blue. Names persist per slot across sessions (above), the clusterer
+     * cold-starts, and [applyEnrolmentNames] writes only the slots it assigns -- so "Ravi" on slot
+     * 2 from yesterday survives into a session that types "Ravi" into tile 1. The tiles are this
+     * session's truth, so wherever one assigns a name, that name goes from every other slot. The
+     * colour goes with it, or the stale row keeps a shade that now belongs to someone else.
+     *
+     * Remembered slots are exempt: their name came from the consented store via [seedFromService]
+     * and is a real identity match, not a leftover. A duplicate there means the same person is
+     * both enrolled and remembered, which the person can see and rename.
+     */
+    private fun dropNamesTheTilesJustClaimed(assigned: Set<Int>) {
+        val claimed = assigned.mapNotNull { names[it]?.trim()?.takeIf(String::isNotEmpty) }
+        if (claimed.isEmpty()) return
+        names.keys.toList()
+            .filter { it !in assigned && it !in profileIdsBySlot }
+            .filter { slot -> claimed.any { it.equals(names.getValue(slot).trim(), ignoreCase = true) } }
+            .forEach { slot ->
+                names.remove(slot)
+                colors.remove(slot)
+            }
     }
 
     /** A blank name removes the custom one; the display falls back to "Speaker N". */

@@ -1,12 +1,14 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-08, afternoon (§52.2: **0.1.4 published** -- `/download/` serves the signed
+_Last reviewed: 2026-10-20 (§52.4: the duplicate name the Pixel's ring showed is fixed -- a tile
+that assigns a name now takes it off every other slot, remembered slots excepted; three unit
+tests, negative control run, nothing of it on a phone yet. Before that, 2026-10-08, afternoon -- §52.2: **0.1.4 published** -- `/download/` serves the signed
 APKs, tagged `v0.1.4`, checksums verified live, tree moved to versionCode 7 / 0.1.5; §52.1: CI red on
 the runner's side, one test moved off `Espresso.pressBack()`, the emulator job uploads its report on
 failure; §52: the Compose release 0.1.4 driven on the owner's Pixel 10 Pro
 over wireless debugging, in German, fourteen screens, no crash; the drive script grew locale tables,
 a wake-before-look, a dump-anchored dialog scroll and guarded back presses; one finding -- a slot name
-persisted from an earlier session can sit next to the same name typed into a tile; §51: a locale parity test over EN/DE, the release drive as
+persisted from an earlier session can sit next to the same name typed into a tile, fixed in §52.4; §51: a locale parity test over EN/DE, the release drive as
 `app/scripts/drive_release.sh`, two more Activity cases, `VadSensitivity` in place of the VAD library's
 enum in the UI contract; §50: the remembered-speaker store encrypts with the Android
 Keystore directly, Jetpack Security and Tink are gone, the old store is purged with a dialog on
@@ -124,12 +126,12 @@ pinned by SHA, on push to `main`. History: red from the §36 commit until 2026-0
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 
-Tests: **154 unit** (JVM: the pipeline, the ViewModel and its two holders on fakes, the EN/DE parity
+Tests: **157 unit** (JVM: the pipeline, the ViewModel and its two holders on fakes, the EN/DE parity
 checker, and 24 Paparazzi goldens covering every state of the screen, light, dark and landscape),
 **42 instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
 dialog-flow cases on the real ViewModel over fakes, the privacy, permission, accuracy and parity
-suites), **63 research-harness**, **86 browser (node)**, all passing; every suite was last run on
-2026-10-08 (§52): the Android ones on the 262 dp API 34 and the 448 dp API 36 AVDs, the harness
+suites), **63 research-harness**, **86 browser (node)**, all passing; the unit suite and lint were
+last run on 2026-10-20 (§52.4), the rest on 2026-10-08 (§52): the Android ones on the 262 dp API 34 and the 448 dp API 36 AVDs, the harness
 and browser ones on this machine. CI went red that morning on the runner's side (§52.1: a test
 that waited for window focus on the headless emulator; the job now uploads its report on
 failure). The signed release (R8) is driven by `app/scripts/drive_release.sh` (§51, §52), last on the
@@ -162,13 +164,13 @@ both apps ship (§35.1).
   open: a TalkBack pass over the new semantics, the rename / colour / remember / forget dialogs on
   a real speaker card (the drive does not open them), the knob's drag inside the settings dialog
   under a finger, and the one new German string (`more_options`, a session's draft).
-- **Slot names persisted across sessions next to tile names** (§52, seen in the owner's session):
-  the ring showed "Konrad" and two rows both named "Ravi" in the same blue. `SpeakerIdentities`
-  restores names and colours per slot at start and `applyEnrolmentNames` overwrites only the
-  slots it assigns, so a name that landed on slot 2 in an earlier session stays there when the
-  same name is typed into tile 1 today. Not reproduced by script; the mechanism is read from the
-  code. Owner's call: clear persisted names when tiles carry names, or drop a persisted name
-  wherever a tile assigns the same one.
+- **Slot names persisted across sessions next to tile names** (§52, seen in the owner's session;
+  **fixed 2026-10-20, §52.4**): the ring showed "Konrad" and two rows both named "Ravi" in the
+  same blue. `applyEnrolmentNames` now drops a name -- and its colour -- from every other slot
+  when a tile assigns it, except from a remembered slot, whose name comes from the consented
+  store. Three unit tests, negative control run. Still unverified on hardware: the sighting was
+  never reproduced by script and the fix has not been on a phone -- two sessions in a row with
+  the same name in a different tile would close it.
 - **Everything built on 2026-09-20 (§34/§35) with real audio**: enrolment tiles and seeded slots,
   the remembered-profile skip, turn counts and the quiet hint, loudness markers, the level meter's
   −18 dBFS default and the chime in a real room, the classifier on real children, TalkBack on the
@@ -225,7 +227,9 @@ both apps ship (§35.1).
    phone: it had no pre-§50 store. Settings says "0 von 8 belegt".
 0. **Owner, ten minutes with the Pixel** (0.1.4 is installed and left in place): TalkBack on, walk
    the setup screen, the settings dialog and a session; open the rename, colour, remember and
-   forget dialogs on a real card; decide the persisted-slot-names question above.
+   forget dialogs on a real card; and run two sessions in a row with the same name typed into a
+   different tile, which is what would confirm §52.4 on hardware (the fix needs a build newer
+   than the installed 0.1.4).
 1. **Owner, 15 minutes in a room**: the replay recordings (§29.4 W0.3) and, while set up, the
    three-way capture-source comparison (W1.4) with the debug build. Produces the first
    phone-microphone numbers this project has.

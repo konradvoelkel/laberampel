@@ -2877,3 +2877,32 @@ which the script's swipe cannot give), the published bytes went through the whol
 → New session → Level-only session, both orientations, its summary → New session, fourteen
 screenshots, no crash. The §43.4 standard -- the published release driven by hand on the
 emulator only -- is surpassed for the first time.
+
+### 52.4 The duplicate name the ring showed, fixed (2026-10-20)
+
+The owner picked the second of §52's two ways out: drop a persisted name from every other slot
+when a tile assigns it. `SpeakerIdentities.applyEnrolmentNames` now records which slots it wrote
+and, before persisting, removes the name from every *other* slot that carries the same one --
+trimmed, case-insensitively -- together with that slot's colour, since a row left with a shade
+that now belongs to someone else is the other half of what the ring showed ("Konrad" and two
+"Ravi"s in the same blue). The alternative -- clear every persisted name as soon as any tile
+carries one -- would have thrown away the names of people who are in the room but not in a tile,
+which is the case the per-slot memory exists for (owner feedback 2026-09-04, §11.1).
+
+Two slots are deliberately left alone. A **remembered** slot (`profileIdsBySlot`, seeded by
+`seedFromService` just before this call) keeps its name: it came from the consented store and is
+a real identity match, so a duplicate there means the same person is both enrolled and
+remembered -- visible on the card and renameable, not a leftover to delete silently. And a slot
+the tiles did not claim keeps any *different* name, which is the §11.1 behaviour unchanged.
+
+Three unit tests pin it (`SpeakerIdentitiesTest`, 157 unit tests now): the §52 scenario itself,
+the same name in another case (both sides arrive trimmed, so case is the difference a person
+actually produces; the comparison trims anyway), and the remembered exemption. The negative
+control was run -- with the one new call commented out, exactly the first two fail and the
+exemption test still passes, so it guards against the fix overreaching rather than against the
+bug. Verified: 157 unit tests, 24 goldens unchanged (no visual change), lint 0/0/0.
+
+**Not verified**: the §52 sighting itself was read from the code, never reproduced by script, and
+the fix has not been on a phone. What would close it is two sessions in a row on the Pixel with
+the same name typed into a different tile the second time -- part of the owner's ten minutes in
+STATUS.md's next step 0.

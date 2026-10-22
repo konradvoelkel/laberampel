@@ -42,6 +42,65 @@ class SpeakerIdentitiesTest {
         assertNull(ids.names[0])
     }
 
+    /** §52.4, the finding from the owner's session: one "Konrad" and two "Ravi"s in the ring. */
+    @Test
+    fun aNameATileAssignsIsDroppedFromTheSlotAnEarlierSessionLeftItOn() {
+        val ids = identities().apply {
+            rename(2, "Ravi") // typed in an earlier session, where slot 2 was the next free one
+            pickColor(2, 0xFF112233.toInt())
+            rename(3, "Bert") // a name no tile claims today
+        }
+
+        // Today: tile 0 enrolled as "Konrad", tile 1 typed "Ravi" -- which lands on slot 1.
+        ids.applyEnrolmentNames(
+            tileNames = mapOf(0 to "Konrad", 1 to "Ravi"),
+            enrolledTiles = listOf(0),
+            enrolledCount = 1,
+            rememberedCount = 0,
+            speakerCount = 3,
+        )
+
+        assertEquals(mapOf(0 to "Konrad", 1 to "Ravi", 3 to "Bert"), ids.names.toMap())
+        // The stale row's colour goes with its name, or it keeps a shade that is now someone else's.
+        assertNull(ids.colors[2])
+    }
+
+    /** Both sides arrive trimmed -- tiles through `EnrolmentTiles.setName`, slots through
+     * [SpeakerIdentities.rename] -- so case is the difference a person actually produces. */
+    @Test
+    fun theDuplicateItDropsIsTheSameNameInAnotherCase() {
+        val ids = identities().apply { rename(2, "ravi") }
+        ids.applyEnrolmentNames(
+            tileNames = mapOf(0 to "Ravi"),
+            enrolledTiles = listOf(0),
+            enrolledCount = 1,
+            rememberedCount = 0,
+            speakerCount = 3,
+        )
+        assertEquals(mapOf(0 to "Ravi"), ids.names.toMap())
+    }
+
+    @Test
+    fun aRememberedSlotKeepsItsNameWhenATileAssignsTheSameOne() {
+        val ids = identities()
+        ids.seedFromService(
+            profileIds = mapOf(1 to "p1"),
+            profiles = mapOf(1 to SpeakerProfile("p1", "Ravi", floatArrayOf(1f), 0L, 0L)),
+        )
+
+        ids.applyEnrolmentNames(
+            tileNames = mapOf(0 to "Konrad", 1 to "Ravi"),
+            enrolledTiles = listOf(0),
+            enrolledCount = 1,
+            rememberedCount = 1,
+            speakerCount = 3,
+        )
+
+        // Slot 1 is the recognised voice from the consented store, slot 2 the tile that typed the
+        // same name: a real double, visible and renameable, not a leftover to delete silently.
+        assertEquals(mapOf(0 to "Konrad", 1 to "Ravi", 2 to "Ravi"), ids.names.toMap())
+    }
+
     @Test
     fun namesAndColoursSurviveIntoAFreshHolder() {
         val saved = MapSavedValues()
