@@ -128,7 +128,8 @@ unit tests and the debug build, and the instrumented suite on an API 34 emulator
 pinned by SHA, on push to `main`. Since 2026-11-06 (§53) the first of the two jobs runs on the
 owner's self-hosted runner `ci-eu`, in a `gradle:9.8.1-jdk25-noble` container pinned by digest,
 with an empty Gradle home on every run; the emulator job stays on GitHub's runner (no KVM on
-`ci-eu`). History: red from the §36 commit until 2026-09-21 (two parent
+`ci-eu`). First run there green in both jobs (42128696650): `build` 3 min 19 s against 7 min 0 s
+on GitHub's runner, `instrumented` 11 min 17 s as before. History: red from the §36 commit until 2026-09-21 (two parent
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 

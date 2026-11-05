@@ -2989,9 +2989,30 @@ runner.
 For comparison, the last run on GitHub's runner (39911394312, 2026-10-23): `build` 7 min 0 s --
 lint 4 min 1 s, unit tests 55 s, `assembleDebug` 1 min 41 s; `instrumented` 11 min 6 s.
 
-**Not verified when this was written**: the run on `ci-eu` itself -- `setup-android` inside the
-container, the image pull on the host, the runner's handling of a root-owned work directory. The
-first push is that test; its numbers belong here.
+**The first run on `ci-eu`** (42128696650, 2026-11-06, the push of this section) was green in
+both jobs, first try:
+
+| | GitHub's runner (39911394312) | `ci-eu`, in the container |
+|---|---|---|
+| `build`, whole job | 7 min 0 s | **3 min 19 s** |
+| Lint | 4 min 1 s | 1 min 50 s |
+| Unit tests | 55 s | 24 s |
+| `assembleDebug` | 1 min 41 s | 17 s |
+| Job start to the first Gradle task | 21 s | 42 s, of which 18 s image pull and 4 s `apt` |
+| `instrumented` (GitHub's runner both times) | 11 min 6 s | 11 min 17 s |
+
+So the job is a little over twice as fast, and the whole workflow is no faster at all: it waits
+for the emulator job either way. What the move buys is the lint and unit-test answer four
+minutes earlier, and no GitHub minutes for `build`. `setup-android` ran inside the container
+without a change. On the host afterwards the runner's temp directory was empty -- nothing had
+been written under the mounted `$HOME` -- and the work directory was root's (1.9 GB), as §53.2
+says it would be. The 18 s image pull is a first-run cost; it returns after the runner's Sunday
+cleanup.
+
+**Left open by this section**: whether a second run is green too -- the image already on the
+host, the work directory already root-owned from the run before -- and what the job does when
+the image has just been pruned. The push that carries this paragraph is that second run, so the
+check mark on its commit settles the first of the two.
 
 Two things to expect later. The runner's weekly cleanup removes images by age, not by last use,
 so the image is pulled again after a Sunday (359 MB). And the runner takes **private repos
