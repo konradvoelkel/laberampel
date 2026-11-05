@@ -96,6 +96,14 @@ card, reviewing the German copy, Play Console).
   at zero), the unit tests, `assembleDebug`, and the 31 instrumented tests on an API 34 emulator
   job; actions are pinned by SHA. A new lint warning therefore fails CI: fix it or add a reasoned
   `tools:ignore` / `lint.disable` entry, never a baseline.
+- **The `build` job runs on the owner's self-hosted runner `ci-eu`** since 2026-11-06 (§53; the
+  runner is built by `~/files/work/ci-server`, whose README is its manual), inside a
+  `gradle:9.8.1-jdk25-noble` container pinned by digest. A Gradle bump therefore touches three
+  places: the wrapper, its checksum, and the image line in the workflow. `instrumented` stays on
+  `ubuntu-latest`: that machine has no KVM, so no emulator. **The runner takes private repos
+  only** -- a fork's pull request would run foreign code as root there. Before this repo goes
+  public, the runner has to go (ci-server's README says how); that is part of the visibility
+  decision, not an afterthought.
 - After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`. The
   goldens are composables rendered through `PreviewMainModel` (test source set), not layouts.
 - Two Compose traps that cost a device run each (§46.7, §46.8): Material 3's extended FAB keeps

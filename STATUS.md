@@ -1,6 +1,9 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-10-20 (§52.4: the duplicate name the Pixel's ring showed is fixed -- a tile
+_Last reviewed: 2026-11-06 (§53: CI's `build` job runs on the owner's self-hosted runner `ci-eu`,
+in a container pinned by digest; `instrumented` stays on GitHub's runner, because that machine has
+no KVM. No change to the app. Before that, 2026-10-20 -- §52.4: the duplicate name the Pixel's ring
+showed is fixed -- a tile
 that assigns a name now takes it off every other slot, remembered slots excepted; three unit
 tests, negative control run, nothing of it on a phone yet. Before that, 2026-10-08, afternoon -- §52.2: **0.1.4 published** -- `/download/` serves the signed
 APKs, tagged `v0.1.4`, checksums verified live, tree moved to versionCode 7 / 0.1.5; §52.1: CI red on
@@ -122,7 +125,10 @@ JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cac
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
 unit tests and the debug build, and the instrumented suite on an API 34 emulator job, actions
-pinned by SHA, on push to `main`. History: red from the §36 commit until 2026-09-21 (two parent
+pinned by SHA, on push to `main`. Since 2026-11-06 (§53) the first of the two jobs runs on the
+owner's self-hosted runner `ci-eu`, in a `gradle:9.8.1-jdk25-noble` container pinned by digest,
+with an empty Gradle home on every run; the emulator job stays on GitHub's runner (no KVM on
+`ci-eu`). History: red from the §36 commit until 2026-09-21 (two parent
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 

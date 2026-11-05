@@ -2906,3 +2906,93 @@ bug. Verified: 157 unit tests, 24 goldens unchanged (no visual change), lint 0/0
 the fix has not been on a phone. What would close it is two sessions in a row on the Pixel with
 the same name typed into a different tile the second time -- part of the owner's ten minutes in
 STATUS.md's next step 0.
+
+## 53. The build job on the owner's runner (2026-11-06)
+
+The owner runs a self-hosted GitHub Actions runner for his private repos (`ci-eu`: a Hetzner
+virtual server with 16 vCPU and 32 GB, built and owned by the repo `~/files/work/ci-server`; its
+README is the manual). On 2026-11-05 he decided to move three repos onto it, this one second. No
+change to the app; this section is about `android-ci.yml` only.
+
+### 53.1 What moved, and what did not
+
+**`build`** (`lintDebug`, `testDebugUnitTest`, `assembleDebug`) runs on `[self-hosted, ci-eu]`.
+**`instrumented`** stays on `ubuntu-latest`: the emulator needs KVM and that machine has none --
+no `/dev/kvm`, no `vmx`/`svm` flag in `/proc/cpuinfo`, measured 2026-11-05. It is a virtual server
+without nested virtualisation, so this is not something a setting changes.
+
+Two lines the runner's README asks for, because a repo has exactly one runner there and jobs
+queue instead of running side by side: `timeout-minutes: 30` on `build` (GitHub's default of 360
+would let a hung job block the lane for six hours), and a workflow-level `concurrency` group that
+cancels the older run for the same ref. The group covers both jobs, so a second push also stops
+the first push's emulator job.
+
+### 53.2 In a container, not on the host
+
+The runner offers two ways to run a job: directly on the host, as an unprivileged user capped at
+**4 cores and 6 GB**, or in a container, which is not capped. `build` runs in a container, for
+three reasons.
+
+1. **The cap does not fit.** `nproc` reports 16 inside the cap, so Gradle would size its workers
+   for 16 cores on 4; and the Gradle daemon (2 GB heap), the Kotlin daemon, lint and the Paparazzi
+   test JVMs leave no margin under 6 GB. Measured in the container on the owner's desktop: the
+   job's cgroup peaked at **10,157 MiB** (`memory.peak`, which counts page cache as well as heaps
+   -- so it shows there is no margin, not that 6 GB must fail). The runner's README has its own
+   measurement of that cap, on a C++ test suite: 6.7 times slower, and an OOM kill in a 16-way
+   parallel run.
+2. **Every run starts cold.** The runner is persistent: same `$HOME`, same work directory as the
+   last run. A Gradle home that survives between runs is exactly what §36 warns about -- a warm
+   cache hides a parent POM missing from `gradle/verification-metadata.xml`, and CI was the one
+   place that caught it (red from the §36 commit until 2026-09-21). The container starts from the
+   same image every time, with `GRADLE_USER_HOME` inside it.
+3. **The host has no JDK, no `unzip` and no `sudo`**, by design; its answer to "I need a package"
+   is a container.
+
+The image is Docker Hub's official `gradle:9.8.1-jdk25-noble`, pinned by digest
+(`sha256:1105bc1a…`, resolved 2026-11-05): Temurin 25.0.4.1 on Ubuntu 24.04. Its Gradle is not
+used -- `./gradlew` still fetches the distribution the wrapper pins by checksum. It is chosen for
+what it carries besides the JDK, namely `git` and `unzip`, which `eclipse-temurin` lacks; and the
+JDK build is now pinned by the digest instead of being whatever `setup-java` resolves "25" to that
+day, so the `setup-java` step is gone from this job. **A Gradle bump now has three places**: the
+wrapper URL, its checksum, the image line.
+
+Four things the container needs that GitHub's runner did not:
+
+- **`apt-get install bzip2`** as the first step. The image has none, and
+  `fetch_vendored_deps.sh` unpacks sherpa-onnx's `.tar.bz2` with `tar xjf`. This is the one
+  unpinned download in the job (Ubuntu's archive, signature-checked by apt).
+- **`git config --system --add safe.directory`** after the checkout. The checkout belongs to the
+  runner's user, the job is root, and git refuses such a repository ("detected dubious
+  ownership"); `actions/checkout` lifts that for its own step only. The versionCode check calls
+  `git describe` with `isIgnoreExitValue`, so without this it would be skipped because git
+  failed rather than because a shallow checkout has no tag -- the same outcome today, for a
+  reason that would stop being true the day CI fetches tags.
+- **`GRADLE_USER_HOME`, `ANDROID_SDK_ROOT` and `ANDROID_USER_HOME` under `/opt/ci`.** In a
+  container job `$HOME` is a directory mounted from the runner. Anything under it stays on the
+  host as root-owned trees the runner's user cannot delete, and the next run finds them -- a warm
+  Gradle home by accident, which would quietly undo reason 2. `setup-android` reads
+  `ANDROID_SDK_ROOT` and otherwise installs to `$HOME/.android/sdk`.
+- **Only ever build in the container.** The build output in the work directory is root's. The
+  next container run cleans it; a job run directly on the host could not.
+
+### 53.3 Verified, and not
+
+Before the push, the job was run on the owner's desktop the way the runner will run it: the same
+image by digest, as root, on a `--depth 1` clone without tags owned by another user, `$HOME` on a
+mount, the three paths under `/opt/ci`. Lint 2 min 57 s, unit tests with the Paparazzi goldens
+25 s, `assembleDebug` 22 s, 290 s in all on 16 threads; BUILD SUCCESSFUL three times, four debug
+APKs, nothing left under `$HOME`; Gradle home 2.1 GB and SDK 507 MB, both gone with the
+container. One substitution: the SDK's command-line tools were unpacked by hand (the same build
+15859902 that `setup-android` installs), because a JavaScript action does not run outside a
+runner.
+
+For comparison, the last run on GitHub's runner (39911394312, 2026-10-23): `build` 7 min 0 s --
+lint 4 min 1 s, unit tests 55 s, `assembleDebug` 1 min 41 s; `instrumented` 11 min 6 s.
+
+**Not verified when this was written**: the run on `ci-eu` itself -- `setup-android` inside the
+container, the image pull on the host, the runner's handling of a root-owned work directory. The
+first push is that test; its numbers belong here.
+
+Two things to expect later. The runner's weekly cleanup removes images by age, not by last use,
+so the image is pulled again after a Sunday (359 MB). And the runner takes **private repos
+only**: the day this repo's visibility changes, the runner has to be removed first.
