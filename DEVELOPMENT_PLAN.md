@@ -3090,8 +3090,8 @@ again. The arm64 slice is **77.7 MB**, the same as 0.1.4's under AGP 9.4.1 (§52
 did not grow.
 
 **Not verified.** Nothing of this has been on a phone: the arm64 slice under AGP 9.5.1 has not
-run on the Pixel, which needs the owner. And the `createComposeRule` v2 migration above is
-untouched.
+run on the Pixel, which needs the owner. (The `createComposeRule` migration it left open is done
+in §54.2.)
 
 ### 54.1 CI confirms it, and the log is down to one warning (2026-11-06)
 
@@ -3107,4 +3107,30 @@ What the push was really for is the log. The `build` job now prints **zero** kot
 One warning is left in the whole run, in `instrumented`: the `createComposeRule` deprecation from
 §54's reading, deliberately unfixed. `WARNING: A terminally deprecated method in sun.misc.Unsafe
 has been called` appears three times in the unit-test step and appeared three times before the
-bump too, so it is a JDK 25 artefact of a dependency, not ours and not new.
+bump too, so it is a JDK 25 artefact of a dependency, not ours and not new -- the same run on
+the emulator names the dependency: `com.google.protobuf.UnsafeUtil$MemoryAccessor` in
+protobuf-java 3.25.5, on the Gradle side, nothing the app ships.
+
+### 54.2 The last warning: the v2 compose rule, with a negative control (2026-11-06)
+
+The migration §54 left for its own pass turned out to be one import line. Two of the three
+instrumented classes were **already** on the v2 rule -- `MainActivityUiTest` and
+`MainActivitySessionTest` have used `junit4.v2.createAndroidComposeRule` since §46 (§46.8 records
+why) -- so `MainScreenFlowsTest` was the one that lagged, and the v2 package has a content-less
+`createComposeRule(CoroutineContext)` returning the same `ComposeContentTestRule`
+(checked with `javap` against the cached `ui-test-junit4` classes). `StandardTestDispatcher` had
+therefore been driving most of this suite all along; the worry in §54 was larger than the fact.
+
+Nothing else in the file needed touching. The six cases assert either through the rule's own
+finders, which synchronise, or on `vm`/`store` state after a click whose handler is synchronous
+(the rename, colour, remember and forget paths launch no coroutine; the one `LaunchedEffect` in
+reach is the settings dialog's `refreshRememberedCount`, which no case asserts on).
+
+**Verified, and the negative control is the point.** The reason to be careful here is that a
+queuing dispatcher could make a case pass without exercising anything, so a green run alone proves
+little. `"Anna"` in the rename assertion was changed to `"Bea"` and the class re-run: it failed
+with `expected:<[Be]a> but was:<[Ann]a>`, i.e. the rename genuinely happened under the v2 rule and
+the assertion is live. Restored, the full suite is **42 instrumented, 0 failures** on the
+Pixel_9_Pro_XL AVD, `lintDebug` clean, and `compileDebugAndroidTestKotlin` prints **no warning at
+all** -- the whole tree, build script and both test source sets, is now at zero Kotlin compile
+warnings, which is what §54's gap paragraph asked for. Still not verified: nothing on a phone.

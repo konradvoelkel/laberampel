@@ -4,8 +4,9 @@ _Last reviewed: 2026-11-06 (§54: toolchain to Gradle 9.8.2 and AGP 9.5.1 -- the
 with Gradle 10" line in the CI log reads backwards and there is no Gradle 10; the one deprecation
 was AGP's own and is gone in 9.5.1, two were ours and are fixed; 478 -> 479 pinned components, 0
 checksums changed for an unchanged version; the release driven on the emulator and CI green on
-the new image with exactly one warning left in the whole log -- §54.1, nothing on a
-phone; §53: CI's `build` job runs on the owner's self-hosted runner `ci-eu`,
+the new image -- §54.1; §54.2: that log's last warning is gone too, `MainScreenFlowsTest` on the
+v2 compose rule with a negative control, so the tree is at zero Kotlin compile warnings; nothing
+on a phone; §53: CI's `build` job runs on the owner's self-hosted runner `ci-eu`,
 in a container pinned by digest; `instrumented` stays on GitHub's runner, because that machine has
 no KVM. No change to the app. Before that, 2026-10-20 -- §52.4: the duplicate name the Pixel's ring
 showed is fixed -- a tile
