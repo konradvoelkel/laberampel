@@ -3,7 +3,8 @@
 _Last reviewed: 2026-11-06 (§54: toolchain to Gradle 9.8.2 and AGP 9.5.1 -- the "incompatible
 with Gradle 10" line in the CI log reads backwards and there is no Gradle 10; the one deprecation
 was AGP's own and is gone in 9.5.1, two were ours and are fixed; 478 -> 479 pinned components, 0
-checksums changed for an unchanged version; the release driven on the emulator, nothing on a
+checksums changed for an unchanged version; the release driven on the emulator and CI green on
+the new image with exactly one warning left in the whole log -- §54.1, nothing on a
 phone; §53: CI's `build` job runs on the owner's self-hosted runner `ci-eu`,
 in a container pinned by digest; `instrumented` stays on GitHub's runner, because that machine has
 no KVM. No change to the app. Before that, 2026-10-20 -- §52.4: the duplicate name the Pixel's ring
@@ -133,7 +134,9 @@ pinned by SHA, on push to `main`. Since 2026-11-06 (§53) the first of the two j
 owner's self-hosted runner `ci-eu`, in a `gradle:9.8.2-jdk25-noble` container pinned by digest,
 with an empty Gradle home on every run; the emulator job stays on GitHub's runner (no KVM on
 `ci-eu`). First run there green in both jobs (42128696650): `build` 3 min 19 s against 7 min 0 s
-on GitHub's runner, `instrumented` 11 min 17 s as before. History: red from the §36 commit until 2026-09-21 (two parent
+on GitHub's runner, `instrumented` 11 min 17 s as before. The 9.8.2 image's first run
+(42144306412, §54.1) held both figures -- 3 min 17 s and 11 min 34 s -- and its `build` log is
+free of kotlinc warnings and of any Gradle deprecation summary. History: red from the §36 commit until 2026-09-21 (two parent
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 

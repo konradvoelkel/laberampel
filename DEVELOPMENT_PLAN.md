@@ -3090,7 +3090,21 @@ again. The arm64 slice is **77.7 MB**, the same as 0.1.4's under AGP 9.4.1 (§52
 did not grow.
 
 **Not verified.** Nothing of this has been on a phone: the arm64 slice under AGP 9.5.1 has not
-run on the Pixel, which needs the owner. CI has not seen it either -- in particular the new
-container image is pinned but unproven, and the `instrumented` job on GitHub's runner is the one
-place `connectedDebugAndroidTest` runs against a cold cache. And the `createComposeRule` v2
-migration above is untouched.
+run on the Pixel, which needs the owner. And the `createComposeRule` v2 migration above is
+untouched.
+
+### 54.1 CI confirms it, and the log is down to one warning (2026-11-06)
+
+Pushed as `b177d65`; run 42144306412 is green in both jobs. The `build` job pulled
+`gradle:9.8.2-jdk25-noble` by the pinned digest -- "Downloaded newer image", 16 s, so the digest
+was right and this was its first use -- and finished in **3 min 17 s**, within noise of §53.3's
+3 min 19 s on the old image. `instrumented` took 11 min 34 s on GitHub's runner, which is the one
+place `connectedDebugAndroidTest` meets a cold cache.
+
+What the push was really for is the log. The `build` job now prints **zero** kotlinc warnings and
+**no** Gradle deprecation summary at all; before the bump it carried the two `srcDir` lines and
+"Deprecated Gradle features were used in this build, making it incompatible with Gradle 10."
+One warning is left in the whole run, in `instrumented`: the `createComposeRule` deprecation from
+§54's reading, deliberately unfixed. `WARNING: A terminally deprecated method in sun.misc.Unsafe
+has been called` appears three times in the unit-test step and appeared three times before the
+bump too, so it is a JDK 25 artefact of a dependency, not ours and not new.
