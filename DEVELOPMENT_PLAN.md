@@ -3017,3 +3017,80 @@ check mark on its commit settles the first of the two.
 Two things to expect later. The runner's weekly cleanup removes images by age, not by last use,
 so the image is pulled again after a Sunday (359 MB). And the runner takes **private repos
 only**: the day this repo's visibility changes, the runner has to be removed first.
+
+## 54. Toolchain: Gradle 9.8.2, AGP 9.5.1, and the warning that read backwards (2026-11-06)
+
+The owner read the `build` job of the first `ci-eu` run (42128696650, §53) and asked whether the
+line *"Deprecated Gradle features were used in this build, making it incompatible with Gradle 10"*
+meant the project could move to Gradle 10. It means the opposite -- this build would break *on*
+Gradle 10 -- and there is no Gradle 10 to move to: `services.gradle.org/versions/all` has 9.8.2 as
+the current final (19.10.2026) and `9.9.0-rc-1` in flight, and no 10.x at all, not even a
+milestone. The summary line always names the next major; the individual warning named Gradle 11.
+
+**Where the one deprecation came from.** `-Dorg.gradle.deprecation.trace=true` with
+`--warning-mode all` put it on AGP, not on this repo:
+
+    Configuration.setVisible(boolean) … scheduled to be removed in Gradle 11
+      at com.android.build.gradle.internal.plugins.BasePlugin$Companion$createAndroidJdkImageConfiguration
+      at com.android.build.gradle.internal.dependency.SourceSetManager.createConfiguration
+
+`setVisible` appears in no `.kts` or `.toml` here. **Under AGP 9.5.1 it is gone**: a
+`--warning-mode all` run prints neither the deprecation nor the summary line. That answers the
+question the bump was partly for.
+
+**What moved.**
+
+| | from | to | |
+|---|---|---|---|
+| Gradle | 9.8.1 | 9.8.2 | wrapper URL, `distributionSha256Sum`, **and** the CI image (§53) |
+| AGP | 9.4.1 | 9.5.1 | 9.6.0 is alphas only |
+| Kotlin | 2.4.20 | 2.4.20 | already the newest (07.09.2026) |
+| CI image | `gradle:9.8.1-jdk25-noble@sha256:1105bc1a…` | `gradle:9.8.2-jdk25-noble@sha256:a586c97f…` | digest, never a tag |
+
+A Gradle bump has three pins here since §53, and the image digest came from the registry API
+(`auth.docker.io` token, then `Docker-Content-Digest` on the manifest). The method was checked
+before it was trusted: asking it for `9.8.1-jdk25-noble` returned exactly the digest the workflow
+already pinned.
+
+**Two deprecations that were ours**, both in the job log the owner read, both silent until then:
+`app/build.gradle.kts:110-111`, `srcDir(Any)` → `kotlin.directories.add("src/sharedTest/kotlin")`
+for `test` and `androidTest`. §49's trap is unchanged and still the reason this exists: `kotlin`,
+not `java`, or kotlinc never sees the shared fakes. That both suites still compile them is proved
+by the suites, not by reading: 157 unit and 42 instrumented green.
+
+**Checksums** (§36's ritual, old file moved aside first, write pass from an empty
+`GRADLE_USER_HOME` on the spare SSD over `assembleDebug assembleRelease assembleDebugAndroidTest
+testDebugUnitTest lintDebug connectedDebugAndroidTest`, then the same six with `--rerun-tasks` and
+without `--write-…`): **478 → 479 components, 0 checksums changed for an unchanged version.** 47
+replaced -- the AGP tree from 9.4.1/32.4.1 to 9.5.1/32.5.1 (`gradle`, `aapt2`, `lint*`, `sdklib`,
+`manifest-merger`, `signflinger`, …) and `com.android.tools.androidtest:*` from 1.0.1 to 1.0.8 --
+and one genuinely new entry, `org.bouncycastle:bc-jdk18on-bom 1.80.2`, which AGP 9.5 pulls in.
+Write pass 6 min 23 s, strict pass 2 min 11 s, both BUILD SUCCESSFUL.
+
+**One finding this did not fix.** `MainScreenFlowsTest.kt:39` calls a deprecated
+`createComposeRule`; the fix is `androidx.compose.ui.test.junit4.v2.createComposeRule`, which
+swaps `UnconfinedTestDispatcher` for `StandardTestDispatcher` -- so tests that rely on immediate
+execution may need explicit synchronisation. It is older than this bump (it is in the instrumented
+job of 2026-11-05, before any of this) and it can change how the six dialog-flow cases behave, so
+it is its own pass and the owner's call, not a drive-by.
+
+**And the gap that let all three sit there.** Lint gates CI with warnings as errors (§48), but
+Kotlin *compile* warnings -- of the build script and of the test sources -- are not lint and fail
+nothing. Three of them had been printing into every job log for a month, and what surfaced them
+was the owner reading one.
+
+**Verified.** 157 unit tests including the 24 Paparazzi goldens, all unchanged -- a toolchain that
+moves a golden is a finding, and none moved; 42 instrumented on the API 36 AVD; `lintDebug` with 0
+issues of any severity under its warnings-as-errors gate; `assembleDebug`; `assembleRelease`. The
+signed release under AGP 9.5.1's R8 through `app/scripts/drive_release.sh` on the emulator
+(x86_64 slice, English): fourteen screenshots -- settings to its end in two swipes, licences, For
+the room, the rationale WebView, a Voices session in both orientations and the ring, a Level-only
+session in both orientations and its summary, New session -- no crash, process alive, uninstalled
+again. The arm64 slice is **77.7 MB**, the same as 0.1.4's under AGP 9.4.1 (§52), so R8's output
+did not grow.
+
+**Not verified.** Nothing of this has been on a phone: the arm64 slice under AGP 9.5.1 has not
+run on the Pixel, which needs the owner. CI has not seen it either -- in particular the new
+container image is pinned but unproven, and the `instrumented` job on GitHub's runner is the one
+place `connectedDebugAndroidTest` runs against a cold cache. And the `createComposeRule` v2
+migration above is untouched.

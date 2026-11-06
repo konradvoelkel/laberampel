@@ -47,11 +47,11 @@ jobs:
     #     gradle/verification-metadata.xml shows (§36: a warm cache hides a missing parent POM).
     #  3. The image pins the JDK build, not just "25".
     # The image is Docker Hub's official `gradle` image for the wrapper's Gradle version on
-    # Temurin 25 and Ubuntu 24.04, pinned by digest (resolved 2026-11-05). It is chosen for what it
+    # Temurin 25 and Ubuntu 24.04, pinned by digest (9.8.2 resolved 2026-11-06, §54). It is chosen for what it
     # carries besides the JDK -- git and unzip, which temurin's own image lacks. Its Gradle is not
     # used: ./gradlew still downloads the distribution the wrapper pins by checksum.
     container:
-      image: gradle:9.8.1-jdk25-noble@sha256:1105bc1af04b8f0bd6f6103d4c6662aeccbb3e996fc6d5f30a45757134c0aabb
+      image: gradle:9.8.2-jdk25-noble@sha256:a586c97fc3ebf46f7d75fc3c3c928c378b627d87f24287068ffac791688dab6a
     env:
       # In a container job $HOME is a directory mounted from the runner, and the job is root. A
       # Gradle home or an SDK under $HOME would stay behind on the host as root-owned trees the

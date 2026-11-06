@@ -61,7 +61,7 @@ card, reviewing the German copy, Play Console).
 - `./gradlew` works without `JAVA_HOME` since §48: `gradle/gradle-daemon-jvm.properties` pins the
   daemon to an installed JDK 25 (`/usr/lib/jvm/java-25-openjdk-amd64`; `java-17`/`java-21` here are
   JREs) and names no download URL, so a missing JDK fails loudly rather than fetching one. CI runs
-  JDK 25 too. AGP 9.4.1 with built-in Kotlin 2.4.20: never re-add `org.jetbrains.kotlin.android`.
+  JDK 25 too. AGP 9.5.1 with built-in Kotlin 2.4.20 (§54): never re-add `org.jetbrains.kotlin.android`.
   The configuration cache is on (`gradle.properties`, ASCII only there: Java reads `.properties`
   as ISO-8859-1, a `§` in a comment corrupted the line before it once).
 - Emulator: `/home/konrad/Android/Sdk/emulator/emulator -avd Pixel_9_Pro_XL -no-window -no-audio
@@ -98,7 +98,7 @@ card, reviewing the German copy, Play Console).
   `tools:ignore` / `lint.disable` entry, never a baseline.
 - **The `build` job runs on the owner's self-hosted runner `ci-eu`** since 2026-11-06 (§53; the
   runner is built by `~/files/work/ci-server`, whose README is its manual), inside a
-  `gradle:9.8.1-jdk25-noble` container pinned by digest. A Gradle bump therefore touches three
+  `gradle:9.8.2-jdk25-noble` container pinned by digest. A Gradle bump therefore touches three
   places: the wrapper, its checksum, and the image line in the workflow. `instrumented` stays on
   `ubuntu-latest`: that machine has no KVM, so no emulator. **The runner takes private repos
   only** -- a fork's pull request would run foreign code as root there. Before this repo goes

@@ -1,6 +1,10 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-06 (§53: CI's `build` job runs on the owner's self-hosted runner `ci-eu`,
+_Last reviewed: 2026-11-06 (§54: toolchain to Gradle 9.8.2 and AGP 9.5.1 -- the "incompatible
+with Gradle 10" line in the CI log reads backwards and there is no Gradle 10; the one deprecation
+was AGP's own and is gone in 9.5.1, two were ours and are fixed; 478 -> 479 pinned components, 0
+checksums changed for an unchanged version; the release driven on the emulator, nothing on a
+phone; §53: CI's `build` job runs on the owner's self-hosted runner `ci-eu`,
 in a container pinned by digest; `instrumented` stays on GitHub's runner, because that machine has
 no KVM. No change to the app. Before that, 2026-10-20 -- §52.4: the duplicate name the Pixel's ring
 showed is fixed -- a tile
@@ -117,7 +121,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   **`SpeakerColorPicker`** (palette, ink rule, grid and dialog), **`LaberampelTheme`**,
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
-Build: AGP 9.4.1 / Kotlin 2.4.20 (+ its Compose compiler plugin) / Gradle 9.8.1 (§48), Compose BOM
+Build: AGP 9.5.1 / Kotlin 2.4.20 (+ its Compose compiler plugin) / Gradle 9.8.2 (§48, §54), Compose BOM
 2026.09.00 (ui 1.12.1, material3 1.4.0), compileSdk 37, targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
 `applicationId de.konradvoelkel.laberampel`, published at `versionCode 6` / `0.1.4` (§52.2), tree at 7 / 0.1.5; R8 on release
@@ -126,7 +130,7 @@ ABI splits, signed with the owner's keystore; a permission allowlist and a versi
 as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
 unit tests and the debug build, and the instrumented suite on an API 34 emulator job, actions
 pinned by SHA, on push to `main`. Since 2026-11-06 (§53) the first of the two jobs runs on the
-owner's self-hosted runner `ci-eu`, in a `gradle:9.8.1-jdk25-noble` container pinned by digest,
+owner's self-hosted runner `ci-eu`, in a `gradle:9.8.2-jdk25-noble` container pinned by digest,
 with an empty Gradle home on every run; the emulator job stays on GitHub's runner (no KVM on
 `ci-eu`). First run there green in both jobs (42128696650): `build` 3 min 19 s against 7 min 0 s
 on GitHub's runner, `instrumented` 11 min 17 s as before. History: red from the §36 commit until 2026-09-21 (two parent

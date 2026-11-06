@@ -107,8 +107,9 @@ android {
         // Paparazzi and the Compose UI suites both render.
         // `kotlin`, not `java`: under AGP 9's built-in Kotlin only the Kotlin source directory set
         // reaches kotlinc (a `java.srcDir` with .kt files in it compiles nothing, silently).
-        getByName("test").kotlin.srcDir("src/sharedTest/kotlin")
-        getByName("androidTest").kotlin.srcDir("src/sharedTest/kotlin")
+        // `directories`, not `srcDir(Any)`: the latter is deprecated in AGP 9.5 (§54).
+        getByName("test").kotlin.directories.add("src/sharedTest/kotlin")
+        getByName("androidTest").kotlin.directories.add("src/sharedTest/kotlin")
     }
     lint {
         // Lint gates CI since §48, and a new warning fails the build instead of accumulating:
