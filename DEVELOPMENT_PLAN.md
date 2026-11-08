@@ -3172,8 +3172,12 @@ Four decisions in that step:
 * **The checkout and its `.git` stay** (18 MB + 51 MB), so the next checkout is a fetch, not a
   clone.
 
-1.9 GB per run becomes about 160 MB, and the step prints `du -sh` before and after, so the log
-says what it reclaimed instead of asserting it.
+The step prints `du -sh` before and after, so the log says what it reclaimed rather than
+asserting it. **Measured on its first run** (42527079207, 2026-11-08, `build` green in 3 min 7 s):
+**1.2 GB before, 117 MB after**, removing `.gradle/`, `.kotlin/`, `app/build/` and `build/`. The
+117 MB are the checkout, its shallow `.git` and the two kept downloads. Why this run's workspace
+was 1.2 GB where §53's first run left 1.9 GB is not established -- different measuring points,
+and nothing depends on it.
 
 **A warning that belongs with the command:** never run that line in a working checkout. `-x`
 removes ignored files, and here those include `BRANDING.md`, `app/keystore.properties`,
@@ -3190,33 +3194,70 @@ The workflow comment says so at the call site.
   rather than a bug.
 * `_work/_actions` and `_work/_tool` are shared between runs and small; deliberately left alone.
 
-**Not verified.** The step has not run yet; the next push to main is its first test.
+**Verified** on run 42527079207, both jobs green, with the figures above. What the first run also
+showed is a hazard the step itself created, fixed in §55.2.
 
-### 55.1 Why `build` is red right now, and why it is not this commit (2026-11-08)
+### 55.1 The fetch step's unreliable host, and two readings that were too confident (2026-11-08)
 
 Run 42474613805 (§54.2's push) failed in **both** jobs at `Fetch vendored native deps`, before any
 Gradle work: `instrumented` on curl 504, `build` on curl 503, both against the ERes2Net asset at
 `github.com/k2-fsa/sherpa-onnx/releases/download/...`. Two machines at once read like an upstream
 outage, and that was the first reading here. The re-run separated them:
 
-| job | runner | time | result |
+| time | job | runner | result |
 |---|---|---|---|
-| `instrumented` | GitHub-hosted | 11:17 | **fetched the asset, suite green** |
-| `build` | `ci-server-laberampel` (ci-eu) | 11:13 and 11:18 | curl 503, twice |
+| 11:13 | `instrumented` | GitHub-hosted | curl 504 |
+| 11:13 | `build` | ci-eu | curl 503 |
+| 11:17 | `instrumented` | GitHub-hosted | **asset fetched, suite green** |
+| 11:18 | `build` | ci-eu | curl 503 |
+| 21:49 | `build` | ci-eu | **asset fetched, job green** (§55's run) |
 
-GitHub's runner pulled the same URL successfully a minute before ci-eu failed on it again, so this
-is **ci-eu's egress**, not upstream and not the commit. ci-eu ran this same step green on
-2026-11-06, so it is new since then. Not diagnosed further from here: the cause lives on that host
-(`~/files/work/ci-server`, whose playbooks are not run from this repo), and this machine has no
-direct outbound network to test the URL against -- `curl https://github.com` returns status 000
-here, which says nothing about the asset.
+The middle of that table was read twice here, and both readings were too confident. Two machines
+failing at once looked like an upstream outage; then GitHub's runner succeeding a minute before
+ci-eu failed again looked like ci-eu's egress, and that is what the first draft of this section
+said. The evening run settles it in the dull direction: **the asset host is intermittent**, ci-eu
+reached it nine hours later without anything being changed on that host, and the morning's
+clustering on ci-eu is three data points, not a diagnosis. Nothing was ruled out further from
+here, because this machine has no direct outbound network to test the URL against -- `curl
+https://github.com` returns status 000 here, which says nothing about the asset.
 
-Two consequences that are this repo's business. The step is a single `curl -fsSL` with **no
-retry** against a third-party release asset, and it gates both jobs -- a retry with backoff would
-have absorbed the 504 on `instrumented` in the first attempt. And §55's cleanup deliberately keeps
-the fetched model and libs, which removes this download from the critical path of every `build`
-run on the persistent runner -- not a fix for the egress problem, but one fewer thing depending on
-it.
+Two consequences that are this repo's business, and both are now acted on. The step was a single
+`curl -fsSL` with **no retry** against a third-party release asset, gating both jobs -- a retry
+with backoff would have made every one of today's runs green without a human (§55.2). And §55's
+cleanup deliberately keeps the fetched model and libs, which takes this download off the critical
+path of every `build` run on the persistent runner: not a fix for an unreliable host, but one
+fewer thing depending on it each run.
 
 The green `instrumented` job is also the second-machine, cold-cache verification §54.2 was
 missing: the v2 compose rule passes on a different machine with a different dispatcher timing.
+
+### 55.2 The part-file the cleanup would have kept forever (2026-11-08)
+
+§55's first green run exposed a hazard §55 itself created. `fetch_vendored_deps.sh` downloaded the
+embedding model **straight to its final path**, while the sherpa tarball below it has always gone
+into a temp directory and been copied out only once its checksum held. That asymmetry was harmless
+while the workspace was disposable. It stops being harmless the moment a cleanup step keeps that
+file on purpose: a transfer dying mid-stream -- the case `-f` does not cover, because there is no
+HTTP status to fail on -- leaves a part-file at the final path, the next run takes the
+`skip (exists)` branch, and the checksum fails. On the persistent runner nothing would clear it
+again, so `build` would stay red until someone deleted a file on that host by hand. Before §55,
+`ci-prune` would have swept it within a week by accident.
+
+Fixed on the same day, in the same shape the tarball path already had: one scratch directory and
+one `trap` for the whole script (two `trap ... EXIT` lines do not stack -- the second replaces the
+first and the first directory leaks), download beside the target, verify, `mv` into place. The
+checksum on the skip path stays, and its comment now says what it is for: it is the only thing
+between a damaged file from an earlier run and an APK built around it.
+
+Retries came with it, which §55.1 had already argued for: `--retry 5 --retry-delay 2
+--retry-all-errors`, on both downloads. `--retry` alone covers the 503/504 of that morning;
+`--retry-all-errors` covers the dropped connection, i.e. exactly the case that produces a
+part-file (curl >= 7.71; both CI images carry 8.x, checked).
+
+**Verified, with the negative control for the guard that matters.** A tree with a truncated model
+file (the first 1000 bytes) makes the script print `skip (exists)` and then
+`CHECKSUM MISMATCH ... exit 1` -- so the failure mode is a loud red run and never a quietly
+model-less APK. On the real tree the skip path still prints two `checksum OK` lines and exits 0.
+The download path itself is **not** exercised here: this machine has no outbound network, so the
+`mv`-after-verify and the retry flags are read, not run, until the next CI run that finds an empty
+workspace.

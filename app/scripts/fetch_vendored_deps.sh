@@ -7,6 +7,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."  # app/
 
+# One scratch directory for every download, removed on any exit. Two `trap ... EXIT` lines would
+# not do: the second replaces the first, and the first directory would leak.
+tmp_dir=$(mktemp -d)
+trap 'rm -rf "$tmp_dir"' EXIT
+
+# Retries, because this script gates both CI jobs and the asset host is not always there: on
+# 2026-11-08 it answered 503 twice to the owner's runner and 504 once to GitHub's within five
+# minutes, while succeeding in between (DEVELOPMENT_PLAN.md §55.1). `--retry` alone already covers
+# 503/504; `--retry-all-errors` adds the connection that dies without an HTTP status, which is the
+# case that leaves a part-file behind (curl >= 7.71, and both CI images carry 8.x).
+CURL=(curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors)
+
 # The speaker-embedding model. 3D-Speaker's ERes2Net since 2026-09-09 (DEVELOPMENT_PLAN.md §30.9):
 # measurably better than the TitaNet-small it replaced on far-field audio, and 12MB smaller. Old
 # checkouts will still have the TitaNet file sitting in assets/ -- delete it, or the APK carries a
@@ -35,8 +47,21 @@ if [[ -f "$EMBEDDING_ONNX" ]]; then
   echo "skip (exists): $EMBEDDING_ONNX"
 else
   echo "fetching ERes2Net speaker-embedding ONNX model..."
-  curl -fsSL -o "$EMBEDDING_ONNX" "$EMBEDDING_URL"
+  # Beside the target and moved into place only once the checksum holds -- the same discipline the
+  # tarball below has always had, and this path lacked. A transfer that dies mid-stream would
+  # otherwise leave a part-file at the final path, the next run would take the "skip (exists)"
+  # branch and fail the checksum, and on the persistent runner nothing would clear it: §55's
+  # cleanup keeps exactly this file on purpose. The job would stay red until someone deleted it by
+  # hand.
+  "${CURL[@]}" -o "$tmp_dir/embedding.onnx" "$EMBEDDING_URL"
+  actual=$(sha256sum "$tmp_dir/embedding.onnx" | cut -d' ' -f1)
+  [[ "$actual" == "$EMBEDDING_SHA256" ]] || {
+    echo "CHECKSUM MISMATCH for the downloaded embedding model" >&2; exit 1;
+  }
+  mv "$tmp_dir/embedding.onnx" "$EMBEDDING_ONNX"
 fi
+# Also on the skip path, and that is the point: it is the only thing standing between a damaged
+# or truncated file left by an earlier run and an APK built around it.
 actual=$(sha256sum "$EMBEDDING_ONNX" | cut -d' ' -f1)
 [[ "$actual" == "$EMBEDDING_SHA256" ]] || { echo "CHECKSUM MISMATCH for $EMBEDDING_ONNX" >&2; exit 1; }
 echo "checksum OK: $EMBEDDING_ONNX"
@@ -52,9 +77,7 @@ if [[ "$already_have_all_libs" == true ]]; then
   echo "skip (exists): sherpa-onnx native libs"
 else
   echo "fetching sherpa-onnx v1.13.7 Android native libs..."
-  tmp_dir=$(mktemp -d)
-  trap 'rm -rf "$tmp_dir"' EXIT
-  curl -fsSL -o "$tmp_dir/sherpa.tar.bz2" "$SHERPA_TARBALL_URL"
+  "${CURL[@]}" -o "$tmp_dir/sherpa.tar.bz2" "$SHERPA_TARBALL_URL"
   actual=$(sha256sum "$tmp_dir/sherpa.tar.bz2" | cut -d' ' -f1)
   [[ "$actual" == "$SHERPA_TARBALL_SHA256" ]] || {
     echo "CHECKSUM MISMATCH for sherpa-onnx tarball" >&2; exit 1;

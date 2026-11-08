@@ -1,11 +1,14 @@
 # Laberampel — Project Status
 
 _Last reviewed: 2026-11-08 (§55: the `build` job cleans the persistent runner's workspace in a
-final step instead of leaving 1.9 GB per run for a weekly timer that would not have caught it
-anyway; the verified model and native libs stay on purpose, so a flaky third-party download leaves
-the critical path; §55.1: `build` is red on ci-eu's egress, not on this tree -- `instrumented`
-fetched the same asset a minute earlier and is green, which is also §54.2's missing second-machine
-verification. Before that, 2026-11-06 -- §54: toolchain to Gradle 9.8.2 and AGP 9.5.1 -- the "incompatible
+final step instead of leaving over a gigabyte a run for a weekly timer that would not reliably
+have caught it -- measured 1.2 GB down to 117 MB, CI green; the verified model and native libs
+stay on purpose, so an unreliable third-party download leaves the critical path of every build;
+§55.2: that keeping made an old asymmetry dangerous, so the model is now downloaded beside its
+target and moved in only once its checksum holds, and both downloads retry -- negative control on
+a truncated file, download path itself unexercised here; §55.1: the two red runs that morning were
+that host, not this tree, and the green `instrumented` among them is also §54.2's missing
+second-machine verification. Before that, 2026-11-06 -- §54: toolchain to Gradle 9.8.2 and AGP 9.5.1 -- the "incompatible
 with Gradle 10" line in the CI log reads backwards and there is no Gradle 10; the one deprecation
 was AGP's own and is gone in 9.5.1, two were ours and are fixed; 478 -> 479 pinned components, 0
 checksums changed for an unchanged version; the release driven on the emulator and CI green on
@@ -146,9 +149,12 @@ free of kotlinc warnings and of any Gradle deprecation summary. Since §55 the `
 empties that workspace in its last step (`git clean -xdff`, the fetched model and libs excluded):
 the runner had been keeping 1.9 GB of root-owned build outputs per run, and its own weekly
 `ci-prune` deletes a `_work` entry only seven days after that directory's own mtime last changed.
-**`build` is red since 2026-11-08, and not for anything in the tree:** ci-eu cannot fetch the
-ERes2Net asset (curl 503, twice), while GitHub's runner pulled the same URL a minute earlier and
-`instrumented` came back green -- §55.1 has the table. History: red from the §36 commit until 2026-09-21 (two parent
+Measured on its first run (42527079207): 1.2 GB before, 117 MB after, both jobs green.
+That morning's two red runs were the fetch step against an unreliable third-party host (503/504 on
+both runners within five minutes, success in between and again in the evening, §55.1); it now
+retries, and the model is downloaded beside its target and moved into place only once the checksum
+holds, because §55 keeps that file and a part-file would otherwise wedge `build` for good (§55.2).
+History: red from the §36 commit until 2026-09-21 (two parent
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 
