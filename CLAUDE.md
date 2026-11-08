@@ -104,6 +104,10 @@ card, reviewing the German copy, Play Console).
   only** -- a fork's pull request would run foreign code as root there. Before this repo goes
   public, the runner has to go (ci-server's README says how); that is part of the visibility
   decision, not an afterthought.
+  **That runner is persistent, so the job cleans up after itself** (§55): its last step is a
+  `git clean -xdff` that keeps only the checkout and the two verified downloads. Any step added to
+  that job must leave nothing on the host that a later run does not need -- the host's own
+  `ci-prune` is a weekly timer and does not reliably catch an actively built workspace.
 - After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`. The
   goldens are composables rendered through `PreviewMainModel` (test source set), not layouts.
 - Two Compose traps that cost a device run each (§46.7, §46.8): Material 3's extended FAB keeps

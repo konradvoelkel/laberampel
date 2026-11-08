@@ -1,6 +1,11 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-06 (§54: toolchain to Gradle 9.8.2 and AGP 9.5.1 -- the "incompatible
+_Last reviewed: 2026-11-08 (§55: the `build` job cleans the persistent runner's workspace in a
+final step instead of leaving 1.9 GB per run for a weekly timer that would not have caught it
+anyway; the verified model and native libs stay on purpose, so a flaky third-party download leaves
+the critical path; §55.1: `build` is red on ci-eu's egress, not on this tree -- `instrumented`
+fetched the same asset a minute earlier and is green, which is also §54.2's missing second-machine
+verification. Before that, 2026-11-06 -- §54: toolchain to Gradle 9.8.2 and AGP 9.5.1 -- the "incompatible
 with Gradle 10" line in the CI log reads backwards and there is no Gradle 10; the one deprecation
 was AGP's own and is gone in 9.5.1, two were ours and are fixed; 478 -> 479 pinned components, 0
 checksums changed for an unchanged version; the release driven on the emulator and CI green on
@@ -137,7 +142,13 @@ with an empty Gradle home on every run; the emulator job stays on GitHub's runne
 `ci-eu`). First run there green in both jobs (42128696650): `build` 3 min 19 s against 7 min 0 s
 on GitHub's runner, `instrumented` 11 min 17 s as before. The 9.8.2 image's first run
 (42144306412, §54.1) held both figures -- 3 min 17 s and 11 min 34 s -- and its `build` log is
-free of kotlinc warnings and of any Gradle deprecation summary. History: red from the §36 commit until 2026-09-21 (two parent
+free of kotlinc warnings and of any Gradle deprecation summary. Since §55 the `build` job
+empties that workspace in its last step (`git clean -xdff`, the fetched model and libs excluded):
+the runner had been keeping 1.9 GB of root-owned build outputs per run, and its own weekly
+`ci-prune` deletes a `_work` entry only seven days after that directory's own mtime last changed.
+**`build` is red since 2026-11-08, and not for anything in the tree:** ci-eu cannot fetch the
+ERes2Net asset (curl 503, twice), while GitHub's runner pulled the same URL a minute earlier and
+`instrumented` came back green -- §55.1 has the table. History: red from the §36 commit until 2026-09-21 (two parent
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 

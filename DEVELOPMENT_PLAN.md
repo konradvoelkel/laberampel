@@ -3134,3 +3134,89 @@ the assertion is live. Restored, the full suite is **42 instrumented, 0 failures
 Pixel_9_Pro_XL AVD, `lintDebug` clean, and `compileDebugAndroidTestKotlin` prints **no warning at
 all** -- the whole tree, build script and both test source sets, is now at zero Kotlin compile
 warnings, which is what §54's gap paragraph asked for. Still not verified: nothing on a phone.
+
+## 55. The build job cleans up after itself (2026-11-08)
+
+§53 moved the build job onto a persistent machine and nothing in the job said so. `ci-eu` keeps
+`_work/<repo>` between runs and the container job is root, so every build output, the
+project-local `.gradle` and the fetched model and native libs stayed behind as a root-owned tree:
+**1.9 GB after the very first run**, measured on the host on 2026-11-06 and recorded in
+ci-server's CHRONIK as an observation, not as something to fix.
+
+It wants fixing on a 601 GB disk that four repos now build on. The host does have a weekly
+`ci-prune` (Sundays 04:00 UTC, `ci_prune_keep_hours: 168`), but a calendar is not a brake, and it
+is weaker here than it looks: it deletes a `_work` entry only once **that directory's own mtime**
+is seven days old, and a checkout into an existing subdirectory never touches it. Between two
+Sundays nothing reclaims a byte. ci-server's own `group_vars` says why that is the wrong thing to
+lean on -- "ein einzelner Build kann an einem Dienstag 100 GB belegen ... ein Aufraeumen nach
+Kalender ist kein Schutz, sondern eine Hoffnung".
+
+So the job that fills the workspace empties it, in a final step:
+
+```
+git clean -xdff -e '/app/src/main/jniLibs/' -e '/app/src/main/assets/*.onnx'
+```
+
+Four decisions in that step:
+
+* **`if: always()`.** The run that leaves the most behind is the one that failed, and
+  `concurrency: cancel-in-progress` cancels this job whenever a newer push arrives -- `always()`
+  still runs the step there, `success()` would not. `continue-on-error: true` on top, so a job
+  that broke before the checkout is not reported as failed by its own cleanup.
+* **`git clean -x`, not `rm -rf` of named directories.** It catches what a future module or a new
+  Gradle output directory adds; a hand-kept list silently stops being complete.
+* **The two excludes keep ~90 MB on purpose.** The embedding model and the sherpa-onnx libs are
+  immutable verified *inputs*, not outputs: `fetch_vendored_deps.sh` re-checks the model's SHA-256
+  on every run even on the path where it skips the download. Keeping them also takes a 90 MB
+  third-party download off the critical path of every build, which matters today (§55.1).
+* **The checkout and its `.git` stay** (18 MB + 51 MB), so the next checkout is a fetch, not a
+  clone.
+
+1.9 GB per run becomes about 160 MB, and the step prints `du -sh` before and after, so the log
+says what it reclaimed instead of asserting it.
+
+**A warning that belongs with the command:** never run that line in a working checkout. `-x`
+removes ignored files, and here those include `BRANDING.md`, `app/keystore.properties`,
+`local.properties` and the research corpora symlinks -- a dry run in this tree listed all four.
+It is safe in the job because that workspace holds nothing but a checkout and what the job made.
+The workflow comment says so at the call site.
+
+**Two things this repo cannot fix, for ci-server's list:**
+
+* The pinned container image falls out every Sunday and is re-pulled. `ci-prune` filters images by
+  `until=168h`, which for images means *created before*, not *unused since* (ci-server's own B7
+  note, with the moby source), and the `ci.keep` exception is a label applied at build time -- a
+  `container:` image the workflow only consumes cannot carry one. A weekly ~1 GB pull, so a cost
+  rather than a bug.
+* `_work/_actions` and `_work/_tool` are shared between runs and small; deliberately left alone.
+
+**Not verified.** The step has not run yet; the next push to main is its first test.
+
+### 55.1 Why `build` is red right now, and why it is not this commit (2026-11-08)
+
+Run 42474613805 (§54.2's push) failed in **both** jobs at `Fetch vendored native deps`, before any
+Gradle work: `instrumented` on curl 504, `build` on curl 503, both against the ERes2Net asset at
+`github.com/k2-fsa/sherpa-onnx/releases/download/...`. Two machines at once read like an upstream
+outage, and that was the first reading here. The re-run separated them:
+
+| job | runner | time | result |
+|---|---|---|---|
+| `instrumented` | GitHub-hosted | 11:17 | **fetched the asset, suite green** |
+| `build` | `ci-server-laberampel` (ci-eu) | 11:13 and 11:18 | curl 503, twice |
+
+GitHub's runner pulled the same URL successfully a minute before ci-eu failed on it again, so this
+is **ci-eu's egress**, not upstream and not the commit. ci-eu ran this same step green on
+2026-11-06, so it is new since then. Not diagnosed further from here: the cause lives on that host
+(`~/files/work/ci-server`, whose playbooks are not run from this repo), and this machine has no
+direct outbound network to test the URL against -- `curl https://github.com` returns status 000
+here, which says nothing about the asset.
+
+Two consequences that are this repo's business. The step is a single `curl -fsSL` with **no
+retry** against a third-party release asset, and it gates both jobs -- a retry with backoff would
+have absorbed the 504 on `instrumented` in the first attempt. And §55's cleanup deliberately keeps
+the fetched model and libs, which removes this download from the critical path of every `build`
+run on the persistent runner -- not a fix for the egress problem, but one fewer thing depending on
+it.
+
+The green `instrumented` job is also the second-machine, cold-cache verification §54.2 was
+missing: the v2 compose rule passes on a different machine with a different dispatcher timing.

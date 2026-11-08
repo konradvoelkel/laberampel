@@ -9,6 +9,10 @@ name: Android CI
 # `ci-eu`, in a container; `instrumented` stays on GitHub's runner, because the emulator needs
 # KVM and that machine has none.
 #
+# `ci-eu` is persistent: it keeps its workspace between runs, so the `build` job empties it again
+# in its last step (§55). Nothing here may leave behind on that host what a later run does not
+# need -- the host's own `ci-prune` is a weekly timer and not a brake.
+#
 # JDK 25 on both jobs: gradle/gradle-daemon-jvm.properties pins the Gradle daemon to 25 and names
 # no download URL, so the JDK has to be there before Gradle starts -- on GitHub's runner
 # setup-java puts it there, in the `build` container the image brings it, on the owner's machine
@@ -109,6 +113,35 @@ jobs:
 
       - name: Build debug APK
         run: ./gradlew assembleDebug
+
+      # `ci-eu` is persistent and keeps _work/<repo> between runs, and this job is root in the
+      # container, so everything Gradle writes there stays behind as a root-owned tree -- 1.9 GB
+      # after the first run on this host (measured there 2026-11-06, ci-server's CHRONIK).
+      # ci-server's own `ci-prune` is a weekly timer (Sundays 04:00 UTC) and deletes a _work entry
+      # only once that directory's OWN mtime is seven days old, which a checkout into an existing
+      # subdirectory never touches -- so between two Sundays nothing reclaims this. The job that
+      # fills the workspace empties it again.
+      #
+      # `always()`, for two reasons: the run that leaves the most behind is the one that failed,
+      # and `concurrency: cancel-in-progress` above cancels this job on a newer push, where
+      # `always()` still runs the step and `success()` would not.
+      #
+      # Kept on purpose, via the two excludes: the embedding model and the sherpa-onnx native libs
+      # (~90 MB). Those are immutable verified inputs rather than outputs -- fetch_vendored_deps.sh
+      # re-checks the model's SHA-256 on every run even when it skips the download -- and keeping
+      # them takes a 90 MB third-party download off the critical path of every build. Kept too:
+      # the 18 MB checkout and its .git, so the next checkout is a fetch and not a clone.
+      #
+      # NEVER run this command in a working checkout: `-x` removes ignored files, which there
+      # include BRANDING.md, app/keystore.properties, local.properties and the research corpora.
+      # It is safe here because this workspace holds nothing but a checkout and what the job made.
+      - name: Clean the workspace (this runner keeps it between runs)
+        if: always()
+        continue-on-error: true
+        run: |
+          du -sh "$GITHUB_WORKSPACE" | sed 's/^/workspace before: /'
+          git clean -xdff -e '/app/src/main/jniLibs/' -e '/app/src/main/assets/*.onnx'
+          du -sh "$GITHUB_WORKSPACE" | sed 's/^/workspace after:  /'
 
   instrumented:
     # Stays on GitHub's runner on purpose (§53): the emulator needs KVM, and `ci-eu` has none --
