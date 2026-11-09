@@ -3165,19 +3165,18 @@ Four decisions in that step:
   that broke before the checkout is not reported as failed by its own cleanup.
 * **`git clean -x`, not `rm -rf` of named directories.** It catches what a future module or a new
   Gradle output directory adds; a hand-kept list silently stops being complete.
-* **The two excludes keep ~90 MB on purpose.** The embedding model and the sherpa-onnx libs are
-  immutable verified *inputs*, not outputs: `fetch_vendored_deps.sh` re-checks the model's SHA-256
-  on every run even on the path where it skips the download. Keeping them also takes a 90 MB
-  third-party download off the critical path of every build, which matters today (§55.1).
-* **The checkout and its `.git` stay** (18 MB + 51 MB), so the next checkout is a fetch, not a
-  clone.
+* **Nothing is spared for the next run, because nothing can be.** The first version of this step
+  excluded the embedding model and the sherpa-onnx libs, on the theory that they are verified
+  immutable *inputs* and that keeping them takes a 90 MB third-party download off every build.
+  That theory was wrong and §55.3 is its post-mortem: `actions/checkout` cleans the workspace
+  itself. The excludes are gone; the checkout and its `.git` are all that `-x` leaves standing.
 
 The step prints `du -sh` before and after, so the log says what it reclaimed rather than
 asserting it. **Measured on its first run** (42527079207, 2026-11-08, `build` green in 3 min 7 s):
-**1.2 GB before, 117 MB after**, removing `.gradle/`, `.kotlin/`, `app/build/` and `build/`. The
-117 MB are the checkout, its shallow `.git` and the two kept downloads. Why this run's workspace
-was 1.2 GB where §53's first run left 1.9 GB is not established -- different measuring points,
-and nothing depends on it.
+**1.2 GB before, 117 MB after**, removing `.gradle/`, `.kotlin/`, `app/build/` and `build/`. Of
+those 117 MB, 90 were the two downloads the first version excluded; without the excludes it is the
+checkout and its shallow `.git`. Why this run's workspace was 1.2 GB where §53's first run left
+1.9 GB is not established -- different measuring points, and nothing depends on it.
 
 **A warning that belongs with the command:** never run that line in a working checkout. `-x`
 removes ignored files, and here those include `BRANDING.md`, `app/keystore.properties`,
@@ -3231,7 +3230,7 @@ fewer thing depending on it each run.
 The green `instrumented` job is also the second-machine, cold-cache verification §54.2 was
 missing: the v2 compose rule passes on a different machine with a different dispatcher timing.
 
-### 55.2 The part-file the cleanup would have kept forever (2026-11-08)
+### 55.2 The model lands beside its target, and both downloads retry (2026-11-08)
 
 §55's first green run exposed a hazard §55 itself created. `fetch_vendored_deps.sh` downloaded the
 embedding model **straight to its final path**, while the sherpa tarball below it has always gone
@@ -3239,9 +3238,13 @@ into a temp directory and been copied out only once its checksum held. That asym
 while the workspace was disposable. It stops being harmless the moment a cleanup step keeps that
 file on purpose: a transfer dying mid-stream -- the case `-f` does not cover, because there is no
 HTTP status to fail on -- leaves a part-file at the final path, the next run takes the
-`skip (exists)` branch, and the checksum fails. On the persistent runner nothing would clear it
-again, so `build` would stay red until someone deleted a file on that host by hand. Before §55,
-`ci-prune` would have swept it within a week by accident.
+`skip (exists)` branch, and the checksum fails.
+
+**That last step was overstated, and §55.3 is the correction:** `actions/checkout` cleans the
+workspace at the start of every run, so in CI a part-file never survives to be skipped over. What
+stays true is the fix and the place it does bite -- a developer's own checkout, where nobody runs
+`actions/checkout` and where this script is the one that advertises itself as safe to re-run. The
+reasoning below was written believing CI was at stake; the change it made is right either way.
 
 Fixed on the same day, in the same shape the tarball path already had: one scratch directory and
 one `trap` for the whole script (two `trap ... EXIT` lines do not stack -- the second replaces the
@@ -3261,3 +3264,39 @@ model-less APK. On the real tree the skip path still prints two `checksum OK` li
 The download path itself is **not** exercised here: this machine has no outbound network, so the
 `mv`-after-verify and the retry flags are read, not run, until the next CI run that finds an empty
 workspace.
+
+### 55.3 `actions/checkout` cleans the workspace, which unmakes half of §55's reasoning (2026-11-10)
+
+The first run after §55.2 (42719948374) was green, and its log said something §55 had assumed
+away. The two excludes were supposed to keep the embedding model and the native libs across runs.
+They do -- until the next run starts:
+
+```
+##[group]Cleaning the repository
+[command]/usr/bin/git clean -ffdx
+Removing app/src/main/assets/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx
+Removing app/src/main/jniLibs/
+[command]/usr/bin/git reset --hard HEAD
+```
+
+`actions/checkout` does that itself, and has all along: its `clean` input defaults to true and
+means `git clean -ffdx && git reset --hard HEAD` before fetching. Two steps later the fetch script
+duly printed `fetching ERes2Net speaker-embedding ONNX model...`, not `skip (exists)`. So the
+excludes held 90 MB on the runner through every idle window for no benefit whatsoever, and two
+claims made in §55 and §55.2 were simply false: that keeping those files takes a download off the
+critical path, and that a part-file would wedge `build` until someone cleared it by hand. The
+checkout clears it, every run, before the script ever looks.
+
+**Fixed by deletion.** The excludes are gone and the step is a plain `git clean -xdff`, which is
+the whole of what §55 was asked for: the workspace does not sit at 1.2 GB while the runner idles.
+It drops to the checkout and its shallow `.git` now instead of 117 MB. §55.2's atomic download and
+its retries stay -- the first is right for a developer's checkout and costs nothing, the second is
+the only thing here that actually addressed the unreliable host of §55.1.
+
+**The lesson, which is the part worth carrying** (playbook §3.2 and §3.7): a persistent runner's
+workspace survives between runs, but `actions/checkout` wipes it at the start of the next one. A
+cleanup step therefore buys idle-window disk and never a warm cache, and nothing can be kept
+across runs without `clean: false` -- which also turns off the `git reset --hard` and would let a
+previous run's modifications to tracked files survive, so it is not a free switch. Read the
+action's own log before building on what it leaves behind; it was in the log the whole time, four
+lines above the step that was supposedly saving the download.

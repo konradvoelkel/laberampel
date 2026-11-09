@@ -126,11 +126,15 @@ jobs:
       # and `concurrency: cancel-in-progress` above cancels this job on a newer push, where
       # `always()` still runs the step and `success()` would not.
       #
-      # Kept on purpose, via the two excludes: the embedding model and the sherpa-onnx native libs
-      # (~90 MB). Those are immutable verified inputs rather than outputs -- fetch_vendored_deps.sh
-      # re-checks the model's SHA-256 on every run even when it skips the download -- and keeping
-      # them takes a 90 MB third-party download off the critical path of every build. Kept too:
-      # the 18 MB checkout and its .git, so the next checkout is a fetch and not a clone.
+      # Nothing is spared here for the next run to reuse, because nothing can be: `actions/checkout`
+      # runs `git clean -ffdx` and `git reset --hard HEAD` of its own accord (its `clean` input,
+      # true by default). The first version of this step excluded the embedding model and the
+      # sherpa-onnx libs on the theory that keeping them takes a 90 MB third-party download off
+      # every build; run 42719948374 showed the checkout deleting both and the fetch step
+      # downloading them again (§55.3). So this step buys exactly one thing, and it is the thing
+      # that was asked for: the disk stays free while the runner idles, instead of holding 1.2 GB
+      # until something else happens to it. The checkout and its `.git` stay, which is all that
+      # `-x` leaves standing anyway.
       #
       # NEVER run this command in a working checkout: `-x` removes ignored files, which there
       # include BRANDING.md, app/keystore.properties, local.properties and the research corpora.
@@ -140,7 +144,7 @@ jobs:
         continue-on-error: true
         run: |
           du -sh "$GITHUB_WORKSPACE" | sed 's/^/workspace before: /'
-          git clean -xdff -e '/app/src/main/jniLibs/' -e '/app/src/main/assets/*.onnx'
+          git clean -xdff
           du -sh "$GITHUB_WORKSPACE" | sed 's/^/workspace after:  /'
 
   instrumented:

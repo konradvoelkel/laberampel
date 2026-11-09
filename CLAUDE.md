@@ -105,9 +105,12 @@ card, reviewing the German copy, Play Console).
   public, the runner has to go (ci-server's README says how); that is part of the visibility
   decision, not an afterthought.
   **That runner is persistent, so the job cleans up after itself** (§55): its last step is a
-  `git clean -xdff` that keeps only the checkout and the two verified downloads. Any step added to
-  that job must leave nothing on the host that a later run does not need -- the host's own
-  `ci-prune` is a weekly timer and does not reliably catch an actively built workspace.
+  `git clean -xdff`, leaving the checkout and its `.git`. Any step added to that job must leave
+  nothing on the host that a later run does not need -- the host's own `ci-prune` is a weekly timer
+  and does not reliably catch an actively built workspace. Nothing can be carried *across* runs
+  either, and §55.3 is the writeup of believing otherwise: `actions/checkout` begins every run with
+  `git clean -ffdx && git reset --hard HEAD`, so excluding a fetched file from the cleanup only
+  parks it on the host until the next checkout deletes it.
 - After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`. The
   goldens are composables rendered through `PreviewMainModel` (test source set), not layouts.
 - Two Compose traps that cost a device run each (§46.7, §46.8): Material 3's extended FAB keeps
