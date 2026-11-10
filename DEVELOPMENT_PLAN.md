@@ -3304,3 +3304,65 @@ across runs without `clean: false` -- which also turns off the `git reset --hard
 previous run's modifications to tracked files survive, so it is not a free switch. Read the
 action's own log before building on what it leaves behind; it was in the log the whole time, four
 lines above the step that was supposedly saving the download.
+
+## 56. A flake in the menu test: a `waitUntil` predicate that threw instead of retrying (2026-11-10)
+
+Run **42879613815**, on commit `87931e5`, which changed two Markdown files and nothing else: `build`
+green, `instrumented` red, **one** of 42 tests. The report artifact (uploaded by the `if: failure()`
+step §52 added for exactly this, because Gradle's console still says only "There were failing
+tests") named it:
+
+```
+com.example.laberampel.MainActivityUiTest#theOverflowOpensTheRationalePageAndThePeopleIconTheNoticeForTheRoom
+java.lang.IllegalStateException: No compose hierarchies found in the app
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:117)
+	at ...SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
+	at ...MainActivityUiTest.…$lambda$3(MainActivityUiTest.kt:211)
+	at ...AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:893)
+```
+
+**The mechanism.** Line 211 was the wait after the up button of the "For the room" screen: *the main
+screen's headline is back*. The Compose test API looks at every composition in the process, and
+between two Activities there is a moment with none at all -- the second one's is gone, the first
+one's is not yet attached. `fetchSemanticsNodes()` does not return an empty list for that state, it
+throws; and `waitUntil` retries a predicate that returns **false**, while an exception goes straight
+through it and fails the test. So the four waits in that test were each a lottery whose odds were
+only ever good: sample the predicate inside that window and the test fails, with no bug anywhere
+near it. It took from §46 (2026-10-07) until now to be sampled once.
+
+**Why that run.** The emulator was fighting its GL stack the whole way through -- `Failed to find
+ColorBuffer: 133`, `bad color buffer handle 432`, eight such lines across the suite -- which is the
+kind of thing that stretches a between-Activities gap from microseconds into something a poll can
+land in. Nothing about the commit, and nothing about the app.
+
+**The fix** is one private helper, `waitThroughActivityChange`, that catches `IllegalStateException`
+from the predicate and treats it as "not yet", like any node that has not composed. It replaces the
+four waits in the menu test and the one after the rotation in
+`theCaretStaysOnTheTileItWasInAcrossARotation` -- a rotation recreates the Activity, so the same gap
+exists there; that one also moved from `fetchSemanticsNode()` to `onAllNodesWithTag(...)
+.fetchSemanticsNodes().firstOrNull()`, because the single-node form throws an `AssertionError` when
+the node is merely absent, which `waitUntil` would likewise not retry. `rotateTo`'s own wait reads
+`configuration.orientation` and never touches the composition, so it stays as it is.
+
+**Nothing else is swallowed**, and that is the half worth guarding: a helper that caught everything
+would turn a genuinely broken screen into a ten-second timeout naming no cause. The gap is retried,
+any other exception still fails the test.
+
+**The negative control** is a test, `waitingThroughAnActivityChangeToleratesTheGapAndNothingElse`,
+because the race cannot be summoned on demand -- it needs the process to be between two compositions
+at the moment the predicate is sampled. So the predicate stands in for the race: one that throws the
+gap's exception twice and then succeeds has to be retried to completion, and one that throws an
+`IllegalArgumentException` has to come through. This is the honest limit of the verification: the
+suite passing does not prove the flake is gone, since the flake was never reproducible here. What is
+proven is the helper's behaviour on both inputs, and that the five rewritten waits still do their job.
+
+**Verified** on the Pixel_9_Pro_XL AVD (Android 16) on 2026-11-10: **43 instrumented tests, 0
+failures** in 1 min 42 s, among them the menu test (5.8 s), the rotation test (3.8 s) and the new
+negative control (1.1 s). CI's emulator is API 34, so the suite has now run on both.
+
+**The lesson** (playbook §3.7): a `waitUntil` predicate is only a retry for the values it returns.
+Any predicate that queries Compose across an Activity boundary -- a second screen, a rotation -- has
+to survive the moment when there is no composition in the process at all, and the single-node
+`fetchSemanticsNode()` has to survive a node that is not there yet. This is the second time this
+one test's Activity transitions have cost a CI run: §52 is the first, where `Espresso.pressBack()`
+waited ten seconds for a window focus the headless emulator never gave it.

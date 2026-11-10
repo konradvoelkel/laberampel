@@ -1,9 +1,13 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-08 (§55: the `build` job cleans the persistent runner's workspace in a
+_Last reviewed: 2026-11-10 (§56: a docs-only commit turned the `instrumented` job red -- one test
+of 42, a flake that had been latent since §46: four waits in the menu test queried Compose across
+an Activity boundary, where for a moment the process has no composition at all and
+`fetchSemanticsNodes()` throws rather than returning empty, and `waitUntil` retries only what
+returns false; a helper now treats that gap as "not yet" and nothing else, with a test for both
+halves, because the race itself cannot be summoned. Before that, 2026-11-08 -- §55: the `build` job cleans the persistent runner's workspace in a
 final step instead of leaving over a gigabyte a run for a weekly timer that would not reliably
-have caught it -- measured 1.2 GB down to 117 MB, CI green; the verified model and native libs
-stay on purpose, so an unreliable third-party download leaves the critical path of every build;
+have caught it -- measured 1.2 GB down to 117 MB, CI green;
 §55.2: the model is now downloaded beside its target and moved in only once its checksum holds,
 and both downloads retry -- negative control on a truncated file, download path itself unexercised
 here; §55.3: the next run's log unmade half of §55's reasoning -- `actions/checkout` cleans the
@@ -148,7 +152,7 @@ with an empty Gradle home on every run; the emulator job stays on GitHub's runne
 on GitHub's runner, `instrumented` 11 min 17 s as before. The 9.8.2 image's first run
 (42144306412, §54.1) held both figures -- 3 min 17 s and 11 min 34 s -- and its `build` log is
 free of kotlinc warnings and of any Gradle deprecation summary. Since §55 the `build` job
-empties that workspace in its last step (`git clean -xdff`, the fetched model and libs excluded):
+empties that workspace in its last step (`git clean -xdff`):
 the runner had been keeping 1.9 GB of root-owned build outputs per run, and its own weekly
 `ci-prune` deletes a `_work` entry only seven days after that directory's own mtime last changed.
 Measured on its first run (42527079207): 1.2 GB before, 117 MB after, both jobs green;
@@ -163,9 +167,9 @@ for the account's 500 MB storage quota.
 
 Tests: **157 unit** (JVM: the pipeline, the ViewModel and its two holders on fakes, the EN/DE parity
 checker, and 24 Paparazzi goldens covering every state of the screen, light, dark and landscape),
-**42 instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
+**43 instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
 dialog-flow cases on the real ViewModel over fakes, the privacy, permission, accuracy and parity
-suites), **63 research-harness**, **86 browser (node)**, all passing; the unit suite and lint were
+suites, and §56's negative control for the Activity-change wait), **63 research-harness**, **86 browser (node)**, all passing; the unit suite and lint were
 last run on 2026-10-20 (§52.4), the rest on 2026-10-08 (§52): the Android ones on the 262 dp API 34 and the 448 dp API 36 AVDs, the harness
 and browser ones on this machine. CI went red that morning on the runner's side (§52.1: a test
 that waited for window focus on the headless emulator; the job now uploads its report on

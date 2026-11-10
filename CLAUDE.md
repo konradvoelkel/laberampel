@@ -93,7 +93,7 @@ card, reviewing the German copy, Play Console).
   the UI dump gives it, and tolerates a remembered table view (§52). On the Pixel use `--keep`,
   or it uninstalls the owner's app.
 - CI (`.github/workflows/android-ci.yml`, §48) runs `lintDebug` (warnings are errors; the tree is
-  at zero), the unit tests, `assembleDebug`, and the 31 instrumented tests on an API 34 emulator
+  at zero), the unit tests, `assembleDebug`, and the 43 instrumented tests on an API 34 emulator
   job; actions are pinned by SHA. A new lint warning therefore fails CI: fix it or add a reasoned
   `tools:ignore` / `lint.disable` entry, never a baseline.
 - **The `build` job runs on the owner's self-hosted runner `ci-eu`** since 2026-11-06 (§53; the
@@ -113,6 +113,13 @@ card, reviewing the German copy, Play Console).
   parks it on the host until the next checkout deletes it.
 - After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`. The
   goldens are composables rendered through `PreviewMainModel` (test source set), not layouts.
+- **A Compose test trap that cost a CI run** (§56): `waitUntil` retries a predicate that returns
+  false, but an exception in it fails the test outright -- and between two Activities the process
+  has no composition at all, where `fetchSemanticsNodes()` throws instead of returning empty. Any
+  wait that queries Compose across an Activity boundary (a second screen, a rotation) goes through
+  `MainActivityUiTest.waitThroughActivityChange`, which treats that one gap as "not yet" and lets
+  every other exception through; the single-node `fetchSemanticsNode()` also throws on a node that
+  is merely absent, so these waits use `onAllNodes…().fetchSemanticsNodes().firstOrNull()`.
 - Two Compose traps that cost a device run each (§46.7, §46.8): Material 3's extended FAB keeps
   its text out of the merged semantics, so a button that must be found by its label needs an
   explicit `contentDescription`; and `rememberSaveable` is positional (and its `key` parameter is

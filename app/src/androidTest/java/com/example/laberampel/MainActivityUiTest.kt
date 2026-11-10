@@ -180,9 +180,9 @@ class MainActivityUiTest {
         rotateTo(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, Configuration.ORIENTATION_LANDSCAPE)
 
         // Focus is claimed back once the new composition is up, so give it a moment.
-        composeRule.waitUntil(10_000) {
-            composeRule.onNodeWithTag(TestTags.ENROLMENT_TILE_NAME + 2).fetchSemanticsNode()
-                .config.getOrNull(SemanticsProperties.Focused) == true
+        waitThroughActivityChange {
+            composeRule.onAllNodesWithTag(TestTags.ENROLMENT_TILE_NAME + 2).fetchSemanticsNodes()
+                .firstOrNull()?.config?.getOrNull(SemanticsProperties.Focused) == true
         }
         composeRule.onNodeWithTag(TestTags.ENROLMENT_TILE_NAME + 2).assertIsFocused()
     }
@@ -200,16 +200,40 @@ class MainActivityUiTest {
     fun theOverflowOpensTheRationalePageAndThePeopleIconTheNoticeForTheRoom() {
         composeRule.onNodeWithContentDescription(string(R.string.more_options)).performClick()
         composeRule.onNodeWithText(string(R.string.rationale_title)).performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(string(R.string.rationale_title)).fetchSemanticsNodes().isNotEmpty() }
+        waitThroughActivityChange { composeRule.onAllNodesWithText(string(R.string.rationale_title)).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithContentDescription(string(R.string.navigate_up)).assertIsDisplayed().performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(TestTags.SETUP_HEADLINE).fetchSemanticsNodes().isNotEmpty() }
+        waitThroughActivityChange { composeRule.onAllNodesWithTag(TestTags.SETUP_HEADLINE).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag(TestTags.SETUP_HEADLINE).assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription(string(R.string.for_the_room_title)).performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(string(R.string.for_the_room_headline)).fetchSemanticsNodes().isNotEmpty() }
+        waitThroughActivityChange { composeRule.onAllNodesWithText(string(R.string.for_the_room_headline)).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithContentDescription(string(R.string.navigate_up)).assertIsDisplayed().performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(TestTags.SETUP_HEADLINE).fetchSemanticsNodes().isNotEmpty() }
+        waitThroughActivityChange { composeRule.onAllNodesWithTag(TestTags.SETUP_HEADLINE).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag(TestTags.SETUP_HEADLINE).assertIsDisplayed()
+    }
+
+    /**
+     * The negative control for [waitThroughActivityChange] (DEVELOPMENT_PLAN.md §56): the race it
+     * exists for cannot be summoned on demand -- it needs the process to be between two
+     * compositions at the moment the predicate is sampled -- so the predicate stands in for it
+     * here. Both halves matter. The gap has to be retried, or the flake is back; and an exception
+     * that is not the gap has to come through, or a genuinely broken screen turns into a
+     * ten-second timeout that names no cause.
+     */
+    @Test
+    fun waitingThroughAnActivityChangeToleratesTheGapAndNothingElse() {
+        var attempts = 0
+        waitThroughActivityChange {
+            attempts++
+            if (attempts < 3) throw IllegalStateException("No compose hierarchies found in the app")
+            true
+        }
+        assertEquals(3, attempts)
+
+        val escaped = runCatching {
+            waitThroughActivityChange { throw IllegalArgumentException("not the gap") }
+        }.exceptionOrNull()
+        assertTrue("an exception that is not the gap must fail the test", escaped is IllegalArgumentException)
     }
 
     /**
@@ -254,6 +278,30 @@ class MainActivityUiTest {
      * the recreation is asynchronous, and reading the tiles too early would read the old
      * composition and pass whatever the new one does.
      */
+    /**
+     * `waitUntil` for a condition that an Activity change has to settle first: the menu entries
+     * open a second Activity, a rotation recreates this one.
+     *
+     * Compose's test API looks at every composition in the process, and between two Activities
+     * there is a moment with none at all. `fetchSemanticsNodes()` then throws
+     * IllegalStateException("No compose hierarchies found in the app") instead of returning an
+     * empty list, and `waitUntil` retries only a predicate that returns false -- a throw goes
+     * straight through and fails the test. That gap is normally far too short to be sampled; CI
+     * hit it on 2026-11-10 on an emulator that was struggling with its GL stack (DEVELOPMENT_PLAN.md
+     * §56). So here, and only here, the gap counts as "not yet", exactly like a node that has not
+     * composed. Nothing else is swallowed -- any other exception still fails the test, and
+     * [waitingThroughAnActivityChangeToleratesTheGapAndNothingElse] holds both halves of that.
+     */
+    private fun waitThroughActivityChange(condition: () -> Boolean) {
+        composeRule.waitUntil(10_000) {
+            try {
+                condition()
+            } catch (noHierarchyRightNow: IllegalStateException) {
+                false
+            }
+        }
+    }
+
     private fun rotateTo(orientation: Int, expectedOrientation: Int) {
         composeRule.activityRule.scenario.onActivity { it.requestedOrientation = orientation }
         composeRule.waitUntil(10_000) {
