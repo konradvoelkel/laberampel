@@ -152,7 +152,7 @@ empties that workspace in its last step (`git clean -xdff`, the fetched model an
 the runner had been keeping 1.9 GB of root-owned build outputs per run, and its own weekly
 `ci-prune` deletes a `_work` entry only seven days after that directory's own mtime last changed.
 Measured on its first run (42527079207): 1.2 GB before, 117 MB after, both jobs green;
-now the checkout and its shallow `.git`, since §55.3 removed two excludes that kept 90 MB for
+28 MB on run 42772222014 after §55.3 removed two excludes that kept 90 MB for
 nothing -- `actions/checkout` runs `git clean -ffdx` itself at the start of every run, so nothing
 can be kept across runs and the step buys idle-window disk, not a warm cache. That morning's two
 red runs were the fetch step against an unreliable third-party host (503/504 on both runners

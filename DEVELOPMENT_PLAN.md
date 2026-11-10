@@ -3289,7 +3289,11 @@ checkout clears it, every run, before the script ever looks.
 
 **Fixed by deletion.** The excludes are gone and the step is a plain `git clean -xdff`, which is
 the whole of what §55 was asked for: the workspace does not sit at 1.2 GB while the runner idles.
-It drops to the checkout and its shallow `.git` now instead of 117 MB. §55.2's atomic download and
+**Measured on run 42772222014** (both jobs green, `build` 3 min 51 s): 1.2 GB before, **28 MB
+after** -- the checkout and its shallow `.git`, where the version with the excludes left 117 MB.
+That run's log also shows the mechanism from the other side: its *checkout* begins by removing the
+model and `jniLibs/` that the previous run had parked there, and the fetch step downloads both
+again. §55.2's atomic download and
 its retries stay -- the first is right for a developer's checkout and costs nothing, the second is
 the only thing here that actually addressed the unreliable host of §55.1.
 
