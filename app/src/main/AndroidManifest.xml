@@ -44,8 +44,9 @@
              merged manifest has no such component and the SDK has nothing to start from; the
              runtime itself does not need it. LaberampelApp sets the documented environment
              switch as well.
-             MissingClass is ignored on purpose: under the pinned 1.28.0 the class does not exist
-             yet, and the rule has to be here before a version that has it arrives, not after. -->
+             MissingClass is ignored on purpose: the rule was written under 1.28.0, which has no
+             such class, and has to survive the pin going back there: a rule that lint only
+             accepts while the thing it removes exists would be deleted at the wrong moment. -->
         <provider
             android:name="ai.onnxruntime.TelemetryInitializer"
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"

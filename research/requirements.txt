@@ -9,14 +9,21 @@
 # The "numpy must stay below 2.0, it segfaults session.run" constraint was specific to
 # onnxruntime 1.16.3 and does not apply to 1.28.0.
 # Pinned to match what actually runs on-device: com.microsoft.onnxruntime:onnxruntime-android
-# is explicitly pinned to 1.28.0 in gradle/libs.versions.toml (DEVELOPMENT_PLAN.md §13 -- chosen
+# was explicitly pinned to 1.28.0 in gradle/libs.versions.toml (DEVELOPMENT_PLAN.md §13 -- chosen
 # empirically for 16KB-page-size alignment and no bundled telemetry SDK), overriding whatever
 # android-vad:silero would pull in transitively (1.16.3 under 2.0.6, 1.22.0 under the 2.0.10 the
 # app resolves since 2026-10-07). Bumped here 2026-09-05 (owner's explicit
 # direction: exact match with the app preferred, fall back to a newer version only if the exact
 # one isn't available for this Python) from the older 1.16.3 this file used to pin, which matched
 # android-vad's own un-overridden transitive dependency, not what the app actually ships.
-onnxruntime==1.28.0
+#
+# 1.32.0 since 2026-11-15 (DEVELOPMENT_PLAN.md §59), with the app. Verified by the 63 tests and by
+# regenerating results/vad_parity_reference.json: byte-identical to the one 1.28.0 wrote.
+# From 1.29.0 on this wheel carries Microsoft's telemetry SDK, ON by default, and this machine has
+# a network: src/laberampel_research/__init__.py sets ORT_DISABLE_TELEMETRY=1 on import, and
+# tests/test_telemetry_switch.py holds it. Anything that runs onnxruntime outside that package
+# has to set the variable itself.
+onnxruntime==1.32.0
 soundfile
 pytest
 scipy==1.17.1     # DCT for MFCC (fftpack), simpleder's Hungarian-algorithm speaker mapping, and

@@ -126,8 +126,10 @@ log floor `FLT_EPSILON`, then per-segment global mean subtraction per the model'
 `feature_normalize_type` metadata). The fallback was accepted only because the parity test
 passes: cosine 1.000000 (to six decimals) on all five fixture clips.
 
-`onnxruntime-web` is pinned to **1.29.0**, not the app's 1.28.0: 1.28.0 was never published to
-npm (only a dev build between 1.27.0 and 1.29.0). The Android §13 concern with 1.29.0 (a
+`onnxruntime-web` is pinned to **1.29.0**. It was chosen as the nearest release to the app's
+then-1.28.0, which was never published to npm (only a dev build between 1.27.0 and 1.29.0); the
+app moved to 1.32.0 on 2026-11-15 (`DEVELOPMENT_PLAN.md` §59) and this pin did not move with it
+(npm's newest that day was 1.31.1). The Android §13 concern with 1.29.0 (a
 telemetry file on disk) has no counterpart in a wasm build without a filesystem and behind the
 CSP below.
 

@@ -12,7 +12,8 @@ mkdir -p "$VENDOR/onnxruntime-web" "$VENDOR/models"
 
 # ---------------------------------------------------------------------------------------------
 # onnxruntime-web 1.29.0 (MIT). Runs both ONNX models in the browser (and in the node tests).
-# Why 1.29.0 and not the Android app's 1.28.0: onnxruntime-web 1.28.0 was never published to npm
+# Why 1.29.0: the Android app ran 1.28.0 when this was chosen (1.32.0 since 2026-11-15, §59; this
+# pin did not move with it), and onnxruntime-web 1.28.0 was never published to npm
 # (only a 1.28.0-dev build exists between 1.27.0 and 1.29.0); 1.29.0 is the nearest stable
 # release above it. The wasm build has no filesystem and the CSP blocks every network request,
 # so the §13 telemetry-file concern with 1.29.0 on Android does not carry over.

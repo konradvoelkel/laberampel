@@ -65,8 +65,15 @@ passed — the manual `am instrument` route avoids that footgun entirely.
 
 ## Setup
 
-**Python 3.13**, with the pins in `requirements.txt` -- `onnxruntime==1.28.0` to match the app
-exactly (`DEVELOPMENT_PLAN.md` §13), `sherpa-onnx==1.13.7`, `scipy`, `simpleder`.
+**Python 3.13**, with the pins in `requirements.txt` -- `onnxruntime==1.32.0` to match the app
+exactly (`DEVELOPMENT_PLAN.md` §13, §59), `sherpa-onnx==1.13.7`, `scipy`, `simpleder`.
+
+**onnxruntime's telemetry is on by default in this wheel** (since 1.29.0), and this machine has a
+network. Importing `laberampel_research` sets `ORT_DISABLE_TELEMETRY=1`, which is why every script
+here imports the package before it builds a session, and `tests/test_telemetry_switch.py` checks
+it. Running onnxruntime any other way -- a one-off `python -c`, a notebook -- needs the variable
+set by hand; without it the runtime creates `~/.cache/Microsoft/DeveloperTools/.onnxruntime/`
+with a device identifier and an upload queue (§59).
 
 Moved off Python 3.11 on 2026-09-07 (owner's preference for a current interpreter). The old pin
 existed only because onnxruntime 1.16.3 had no 3.12+ wheel; that version was replaced by 1.28.0 on

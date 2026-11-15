@@ -3620,3 +3620,141 @@ that is the expected state and not a warning lint counts.
 
 CI had seen none of §57 and §58 when this was written, and CI's emulator is API 34: the wider audit
 has only run on API 36 so far.
+
+## 59. onnxruntime 1.32.0, and the harness that had a network (2026-11-15)
+
+The owner read §58 and moved the pin: **`onnxruntime-android` 1.28.0 → 1.32.0**, two days after
+its release, with both locks in place. The research pin moved with it, and that half found the
+more serious thing.
+
+### 59.1 The app
+
+**The library** (AAR from Maven Central, sha256 `8e8dbb41…`, the value Gradle then wrote into
+`verification-metadata.xml`): every `.so` on all four ABIs is 16 KB-aligned; the manifest and the
+consumer R8 rules are identical to 1.31.1's (the provider, `INTERNET`, `ACCESS_NETWORK_STATE`);
+no `mat-debug` string, the collector URL twice; and the packaging defect of §58.1 is still there on
+arm64, armeabi-v7a and x86_64 -- `isDeviceIdCollectionEnabled` declared in Java, exported nowhere.
+So 1.32.0's telemetry cannot start on Android either, and the locks are what will matter on the
+day upstream repairs that.
+
+**Checksums** (§36's ritual): **479 → 479 components, one replaced** -- `onnxruntime-android`
+1.28.0 out, 1.32.0 in, an AAR and a POM -- **and 0 checksums changed for an unchanged version**.
+Write pass with `--rerun-tasks` from an empty dependency cache, 142 of 142 tasks executed,
+5 min 41 s; strict pass, the same six task groups with `--rerun-tasks` and without `--write-…`,
+142 of 142, 2 min 15 s; the file identical before and after it.
+
+**Three stumbles on the way, each a small lesson:**
+
+1. `services.gradle.org` delivered the wrapper's distribution at 34 MB in a quarter of an hour.
+   The fresh home was seeded with the distribution from `~/.gradle/wrapper/dists` instead -- it is
+   the dependency cache that has to be empty, and the distribution there was verified against
+   `distributionSha256Sum` when it was downloaded.
+2. The first write pass failed in `processDebugMainManifest` with nothing but "Error parsing
+   AndroidManifest.xml": a comment written that evening contained ` -- `, which XML forbids inside
+   a comment. Worth knowing: the failed build still wrote a complete checksum file, byte-identical
+   to the one the successful run wrote afterwards -- write mode resolves every configuration
+   whether or not the build gets that far.
+3. Between the write pass and the strict pass, Gradle's own cleanup deleted the seeded
+   distribution: it had been copied with its old timestamps into a home whose usage journal had
+   just been deleted. The strict pass then tried to download it and died on the wrapper's 10 s
+   `networkTimeout`. Copied again without preserving timestamps, it stayed.
+
+**Verified**, API 36 AVD, strict verification: `lintDebug` clean, 157 unit tests,
+`verifyPaparazziDebug` with the 24 goldens unchanged, **46 instrumented, 0 failures** (the VAD
+parity fixture and the accuracy fixture among them); `PrivacyStorageAuditTest` **alone on a fresh
+install plus `pm clear`**: 4 of 4, the data directory empty afterwards, no telemetry line in
+logcat; the signed x86_64 release through `drive_release.sh`, fourteen screenshots, no crash,
+logcat cleared beforehand and free of telemetry lines afterwards. The arm64 slice is 89,211,126
+bytes, **7.4 MiB more** than with 1.28.0.
+
+**CI closed one of §58's caveats meanwhile**: run 43757047850 on §57/§58 was green on both jobs,
+so the wider audit also holds on the API 34 emulator.
+
+### 59.2 The research harness
+
+`research/.venv` did not exist (§57.1). Recreated from the committed requirements first, as the
+baseline: 63 tests passed on onnxruntime 1.28.0, and `gen_parity_reference.py` wrote a
+`vad_parity_reference.json` byte-identical to the committed one. Then `onnxruntime==1.32.0`: 63
+passed, the reference **byte-identical again** (625 frames, 256 speech) -- the newer runtime
+computes what the device reference expects, on both sides.
+
+**But the Linux wheel's telemetry works.** Before importing it, the wheel was read:
+`libonnxruntime.so.1.32.0` carries the collector URL and the switch; 1.28.0's had neither. Then
+the suite was run with networking cut off (`unshare -r -n`) and `HOME` pointing at an empty
+temporary directory:
+
+| | left in `HOME` |
+|---|---|
+| no switch | `.cache/Microsoft/DeveloperTools/.onnxruntime/onnxruntime.db` and `…/deviceid` |
+| `ORT_DISABLE_TELEMETRY=1` | nothing |
+
+On Android this SDK has no network permission, no provider and, for now, a defect that keeps it
+from starting. On the machine the harness runs on it has all it needs: a persistent identifier
+and a queue of events for `mobile.events.data.microsoft.com`. So the switch is now part of the
+harness, not of the shell: **`laberampel_research/__init__.py` sets it on import**, which every
+module and script here goes through before it builds a session (the variable is read when the
+runtime initialises, not when the module loads), and `tests/test_telemetry_switch.py` holds it
+with two cases in a child process -- the variable after import, and an empty `HOME` after a VAD
+run. Their negative control was run by hand, again without a network: with the line removed both
+fail, the second one naming the two files above. 65 tests, with the variable absent from the
+shell.
+
+What this does not cover is onnxruntime run any other way -- a one-off `python -c`, a notebook,
+another project's virtualenv. `research/README.md` says so.
+
+### 59.3 Not done
+
+- **Nothing on a phone, nothing on arm64**; the published build at `/download/` is still 0.1.4
+  with onnxruntime 1.28.0.
+- **`onnxruntime-web` stays at 1.29.0.** It was chosen as the nearest release to the app's 1.28.0;
+  npm's newest is 1.31.1 and has no 1.32.0. The wasm build has no telemetry (§57.3).
+- **The web parity fixture's provenance line** still says it was generated on onnxruntime 1.28.0,
+  which is true of the file; it was not regenerated.
+- **Play's view** of an APK that contains a disabled SDK (§58.5) is as unknown as before.
+- sherpa-onnx's own onnxruntime inside `libsherpa-onnx-jni.so` is untouched by this: §60.
+
+## 60. A look at sherpa-onnx 2.0.1 (2026-11-15)
+
+Asked for after §59: is the bump from 1.13.7 worth doing, and what would it cost. Nothing was
+changed for it; the libraries were swapped in for one trial run and put back, checksums verified.
+§57.1 filed this under "not worth it". **That was wrong, for a reason that is not technical.**
+
+**The reason to do it: the licence.** sherpa-onnx 2.0.0 removed espeak-ng and piper-phonemize
+(upstream PR 4055, whose description says "That library is GPL, so it stays optional: sherpa-onnx
+is GPL-free after this PR"). The prebuilt `libsherpa-onnx-jni.so` is one library for every feature
+sherpa has, text-to-speech included, so 1.13.7's contains that code although this app never calls
+it: its strings include `ESPEAK_DATA_PATH`, "Failed to set eSpeak-ng voice" and espeak-ng's
+phoneme-table names; 2.0.1's contain none of them. The app is MIT-licensed and its published APK
+carries the 1.13.7 library. Whether that is a problem is the owner's judgement and a lawyer's,
+not this file's; the bump makes the question go away.
+
+**The cost looks small.** Between `v1.13.7` and `v2.0.1` (111 commits):
+
+- Every source file this app depends on is **byte-identical**: `kotlin-api/Speaker.kt` and
+  `OnlineStream.kt` (what the three vendored Kotlin files are cut from), the JNI glue for both
+  (`jni/speaker-embedding-extractor.cc`, `jni/online-stream.cc`),
+  `csrc/speaker-embedding-extractor-general-impl.h` and `csrc/features.cc` -- the last two being
+  what `web/js/pipeline/` is a port of.
+- What did move underneath: kaldi-native-fbank 1.22.3 → 1.22.4 (the log-zero guard became
+  configurable) and the onnxruntime linked in, 1.27.1 → 1.28.2, upstream's own static build, with
+  none of the telemetry strings.
+- The Android archive (sha256 `fe1c9cef…`, equal to the digest GitHub publishes for the asset):
+  the three ABIs the app ships are 16 KB-aligned, about 0.5 MB larger each, and export the same
+  thirteen JNI functions for `SpeakerEmbeddingExtractor` and `OnlineStream`.
+- **Embeddings, Python, Linux x86_64:** four speech segments of the parity fixture through all
+  four models in `research/models` (ERes2Net, TitaNet-small, two WeSpeaker), under sherpa-onnx
+  1.13.7 and 2.0.1 -- **16 of 16 vectors byte-identical.** The harness's 65 tests pass under 2.0.1.
+- **On the emulator**, libraries swapped in under onnxruntime 1.32.0: `lintDebug` clean, 46
+  instrumented tests with 0 failures, the release drive with fourteen screenshots and no crash.
+  The arm64 slice would be 89,738,030 bytes.
+
+**What the bump would touch:** `app/scripts/fetch_vendored_deps.sh` (URL and checksums) and
+`app/THIRD_PARTY_PROVENANCE.md`; the version in the three vendored Kotlin files' headers and in
+`open_source_notices.txt`; `research/requirements.txt`; the comments in `web/` that cite 1.13.7's
+source; `CLAUDE.md`. CI needs nothing: both jobs go through the fetch script. And a release, since
+the point is the published APK.
+
+**Not verified:** arm64 and a phone -- the byte-identical embeddings are x86_64, and a different
+onnxruntime underneath can round differently on another architecture, so the accuracy fixture on
+the Pixel is the check that counts; the corpus measurements of §29-§30 were not re-run, and with
+identical embeddings on the machine that produced them there is no reason they would move.

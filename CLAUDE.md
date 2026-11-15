@@ -170,13 +170,19 @@ card, reviewing the German copy, Play Console).
   file aside first so stale entries fall out, then check by script that no checksum changed for an
   unchanged version (§46.7, §48.4 have the numbers); a checksum that changes for an unchanged
   version is an incident, not a reason to regenerate.
-- **`onnxruntime-android` stays at 1.28.0 until the owner says otherwise** (§58, 2026-11-15).
-  Since 1.29.0 the AAR brings a telemetry SDK, two permissions and a ContentProvider that starts
-  it. §58 tested 1.31.1 with two locks and it passed; the bump is a one-line decision plus §36's
-  ritual and the research pin, not something to do in passing. For any newer version: `readelf`
-  alignment, **the AAR's `AndroidManifest.xml`** and `strings | grep events.data.microsoft.com`
-  (the `mat-debug` string §13 names is gone from 1.31.1 while the SDK is not), then
-  `PrivacyStorageAuditTest` alone on a `pm clear`-fresh install.
+- **`onnxruntime-android` is at 1.32.0** (§59, 2026-11-15; 1.28.0 before). Since 1.29.0 the AAR
+  brings Microsoft's telemetry SDK, two permissions and a ContentProvider that starts it; the two
+  locks below are why that is acceptable. Before any further bump: `readelf` alignment on every
+  ABI, **the AAR's `AndroidManifest.xml`** and `strings | grep events.data.microsoft.com` (the
+  `mat-debug` string §13 names is gone since 1.31 while the SDK is not), then
+  `PrivacyStorageAuditTest` alone on a `pm clear`-fresh install with the data directory listed
+  through `run-as`. 1.31.1 and 1.32.0 cannot start their telemetry on Android because of an
+  upstream packaging defect (§58.1), so a green audit on them proves nothing about the locks:
+  when a version repairs it, rerun §58.3's control on that version.
+- **The Python wheel of onnxruntime has working telemetry, and this machine has a network**
+  (§59.2). `laberampel_research/__init__.py` sets `ORT_DISABLE_TELEMETRY=1` on import and
+  `tests/test_telemetry_switch.py` holds it; any other way of running onnxruntime here -- a
+  `python -c`, a scratch virtualenv -- needs the variable set first.
 - **The two telemetry locks stay, whatever the pin** (§58): `AndroidManifest.xml` removes
   `ai.onnxruntime.TelemetryInitializer` and `ACCESS_NETWORK_STATE`, held by the provider allowlist
   in `app/build.gradle.kts` and `ManifestPermissionsTest`; `LaberampelApp.attachBaseContext` sets

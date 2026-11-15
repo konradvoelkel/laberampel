@@ -19,7 +19,8 @@ threaded/asyncify/jspi variants.
 
 npm integrity of the tarball: `sha512-LuQlpX6MFLJZu756erwUeb1mNfoJGbs1kzDwJGNlf5RvfYMdqhcY3vNpDPK40CUV2HoWTkIj+uS0o36GFHjeYw==`.
 
-Why 1.29.0 and not the Android app's 1.28.0: `onnxruntime-web@1.28.0` does not exist on npm
+Why 1.29.0: when it was chosen the Android app ran 1.28.0 (1.32.0 since 2026-11-15,
+`DEVELOPMENT_PLAN.md` §59; this pin did not move with it), and `onnxruntime-web@1.28.0` does not exist on npm
 (the registry lists 1.27.0, `1.28.0-dev.20260624-ba45260eed`, then 1.29.0). 1.29.0 is the nearest
 stable release. The §13 telemetry-file concern with onnxruntime 1.29.0 on Android does not carry
 over to a wasm build (no filesystem) behind the CSP; `js/pipeline/ort.js` pins its `wasmPaths` to the vendored folder (the vendored

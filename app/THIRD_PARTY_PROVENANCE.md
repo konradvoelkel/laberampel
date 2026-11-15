@@ -93,4 +93,8 @@ unlike the newer 1.29.0, doesn't bundle Microsoft's `cpp_client_telemetry` SDK (
 `mat-debug-<pid>.log` file to the app's cache dir on init — a real regression caught by
 `PrivacyStorageAuditTest` while investigating 1.29.0, not something present at the previously
 pinned 1.16.3). sherpa-onnx's own `libsherpa-onnx-jni.so`, still v1.13.7, was directly confirmed
-already 16KB-aligned — no change needed there. See §13 for the full writeup.)*
+already 16KB-aligned — no change needed there. See §13 for the full writeup.)* *(2026-11-15,
+§58/§59: `onnxruntime-android` is at 1.32.0. The telemetry SDK is in it and switched off twice --
+the manifest removes the provider it starts from and the permissions it asks for, and
+`LaberampelApp` sets `ORT_DISABLE_TELEMETRY` -- with the privacy audit proving each switch on
+1.29.0, the version that wrote that file.)*

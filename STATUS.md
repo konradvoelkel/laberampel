@@ -1,6 +1,14 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-15 (§58: onnxruntime's telemetry tested instead of avoided -- on 1.29.0 the
+_Last reviewed: 2026-11-15 (§60: a look at sherpa-onnx 2.0.1 -- the sources this app binds to are
+byte-identical to 1.13.7's, 16 of 16 embeddings byte-identical in Python, 46 instrumented green on
+the emulator with the libraries swapped in, and **a reason to do it: 1.13.7's library contains
+GPL-licensed espeak-ng, which upstream removed in 2.0.0**; nothing changed for it yet. §59:
+**onnxruntime 1.28.0 -> 1.32.0** by the owner's decision, 479 -> 479 pinned components with one
+replaced, everything green on the emulator including the privacy audit alone on a fresh install;
+the research pin moved with it, and **the Linux wheel's telemetry is live** -- without the switch
+it left a device identifier and an upload queue in an empty HOME -- so the harness now sets the
+switch on import, with tests and a negative control; CI green on §57/§58, API 34 included. §58: onnxruntime's telemetry tested instead of avoided -- on 1.29.0 the
 widened privacy audit goes red as shipped and green with either of two switches alone, 1.31.1 with
 both passes everything on the emulator; the audit now walks the whole data directory and scans for
 foreign databases, a provider allowlist and an environment switch are in the tree with their
@@ -182,12 +190,12 @@ Tests: **157 unit** (JVM: the pipeline, the ViewModel and its two holders on fak
 checker, and 24 Paparazzi goldens covering every state of the screen, light, dark and landscape),
 **46 instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
 dialog-flow cases on the real ViewModel over fakes, the privacy, permission, accuracy and parity
-suites, §56's negative control for the Activity-change wait, and §58's detector and lock tests), **63 research-harness**, **86 browser (node)**, all passing; the unit suite and lint were
-last run on 2026-10-20 (§52.4), the rest on 2026-10-08 (§52): the Android ones on the 262 dp API 34 and the 448 dp API 36 AVDs, the harness
-and browser ones on this machine. CI went red that morning on the runner's side (§52.1: a test
+suites, §56's negative control for the Activity-change wait, and §58's detector and lock tests), **65 research-harness**, **86 browser (node)**. The Android suites, lint and the
+harness were last run on 2026-11-15 (§59): the Android ones on the 448 dp API 36 AVD and, through CI, on API 34; the harness on this machine.
+**The browser suite was last run on 2026-10-08** (§52) and cannot run on this checkout until `web/vendor/` is fetched again (§57.1). CI went red that morning on the runner's side (§52.1: a test
 that waited for window focus on the headless emulator; the job now uploads its report on
 failure). The signed release (R8) is driven by `app/scripts/drive_release.sh` (§51, §52), last on the
-emulator (x86_64 slice, English) and on the Pixel 10 Pro (arm64 slice, German) on 2026-10-08, both
+emulator (x86_64 slice, English) on 2026-11-15 (§59) and on the Pixel 10 Pro (arm64 slice, German) on 2026-10-08, both
 green; arm64 slice 77.7 MB.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
@@ -214,11 +222,14 @@ both apps ship (§35.1).
 - **The web and research suites on this checkout** (§57.1): `web/vendor/` and `research/.venv`
   are absent since at least 2026-11-15, and neither suite runs in CI. Redo the fetch and the venv
   and run both once before any bump that touches them.
-- **A newer onnxruntime-android on a phone** (§58): 1.31.1 with both telemetry locks passed lint,
-  157 unit, 46 instrumented and the release drive on the x86_64 emulator on 2026-11-15, and each
-  lock alone was proven on 1.29.0, where the telemetry really runs. The tree stays on 1.28.0: the
-  bump is the owner's decision. Not looked at: arm64, a phone, the release build's data directory
-  (`run-as` needs a debuggable build), and Play's view of an APK that contains a disabled SDK.
+- **onnxruntime 1.32.0 on a phone** (§58, §59): verified on 2026-11-15 on the x86_64 emulator
+  only -- both checksum passes, lint, 157 unit, 24 goldens, 46 instrumented, the privacy audit
+  alone on a fresh install with an empty data directory, the release drive. Not looked at: arm64,
+  a phone, the release build's data directory (`run-as` needs a debuggable build), and Play's
+  view of an APK that contains a disabled SDK. The published 0.1.4 still has 1.28.0.
+- **sherpa-onnx 2.0.1** (§60): looked at, not done. The licence question about the espeak-ng code
+  inside 1.13.7's library is the owner's to judge; the bump needs the accuracy fixture on the
+  Pixel, because the byte-identical embeddings were measured on x86_64.
 - **The Compose UI on a physical device** (§46.7, §52): every screen of release 0.1.4 was driven
   on the Pixel 10 Pro on 2026-10-08 by script -- settings to its end, licences, For the room, the
   rationale, a Voices and a Level-only session in both orientations, the ring, the frozen summary,

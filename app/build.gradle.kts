@@ -361,10 +361,13 @@ dependencies {
     // the real on-device 16KB-page-size compatibility warning found 2026-09-04
     // (DEVELOPMENT_PLAN.md §13); the 2.0.10 resolved since §48 asks for 1.22.0. Gradle resolves
     // conflicting versions of the same dependency to the highest requested one, so this bumps it
-    // app-wide. Pinned to 1.28.0 specifically, not the newer 1.29.0: both are 16KB-aligned
-    // (confirmed via readelf), but 1.29.0 bundles a Microsoft telemetry SDK that writes a file to
-    // the cache dir on init -- a real PrivacyStorageAuditTest-caught regression 1.28.0 doesn't
-    // have. See §13 before bumping this further.
+    // app-wide. 1.32.0 since DEVELOPMENT_PLAN.md §59 (2026-11-15); 1.28.0 before, for two months.
+    // From 1.29.0 on the AAR carries Microsoft's telemetry SDK, on by default, and 1.29.0 wrote a
+    // file into the cache dir on init, which PrivacyStorageAuditTest caught (§13). It is switched
+    // off twice here (§58): AndroidManifest.xml removes the ContentProvider the SDK starts from
+    // and the two permissions the AAR asks for, held by the allowlists above, and LaberampelApp
+    // sets ORT_DISABLE_TELEMETRY before any other code of the process runs. Before bumping this
+    // further: CLAUDE.md lists the checks, and the audit has to pass alone on a fresh install.
     implementation(libs.onnxruntime.android)
     // Remembered-speaker profiles (DEVELOPMENT_PLAN.md §11.2) are encrypted by the platform's own
     // Keystore and Cipher since §50; Jetpack Security (androidx.security:security-crypto), which
