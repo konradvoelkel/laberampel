@@ -182,12 +182,25 @@ val expectedManifestPermissions = listOf(
     "de.konradvoelkel.laberampel.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 )
 
+// The same lock for ContentProviders (DEVELOPMENT_PLAN.md §58, 2026-11-15). A provider is code a
+// dependency gets to run at process start, before anything of the app's own: onnxruntime-android
+// starts its telemetry SDK from one since 1.29.0. AndroidManifest.xml removes that provider; this
+// list is what makes the removal a fact about the build instead of a line somebody can delete --
+// and it catches the next library that brings a provider of its own.
+val expectedManifestProviders = listOf(
+    // androidx.startup: runs the initializers of lifecycle-process and profileinstaller.
+    "androidx.startup.InitializationProvider",
+)
+
 abstract class VerifyManifestPermissionsTask : DefaultTask() {
     @get:InputFile
     abstract val mergedManifest: RegularFileProperty
 
     @get:Input
     abstract val allowedPermissions: ListProperty<String>
+
+    @get:Input
+    abstract val allowedProviders: ListProperty<String>
 
     @TaskAction
     fun verify() {
@@ -210,6 +223,23 @@ abstract class VerifyManifestPermissionsTask : DefaultTask() {
             )
         }
         logger.lifecycle("Manifest permissions OK: ${found.sorted()}")
+
+        val providers = Regex("""<provider[^>]*android:name="([^"]+)"""")
+            .findAll(manifest.readText())
+            .map { it.groupValues[1] }
+            .toSet()
+        val allowedProviderSet = allowedProviders.get().toSet()
+        if (providers != allowedProviderSet) {
+            throw GradleException(
+                "Merged manifest ContentProviders differ from the allowlist in app/build.gradle.kts " +
+                    "(${manifest.path}).\n" +
+                    "  unexpected: ${providers - allowedProviderSet}\n" +
+                    "  missing:    ${allowedProviderSet - providers}\n" +
+                    "A provider runs at process start, before any code of this app; a dependency " +
+                    "that adds one is what this check exists to catch -- see DEVELOPMENT_PLAN.md §58.",
+            )
+        }
+        logger.lifecycle("Manifest providers OK: ${providers.sorted()}")
     }
 }
 
@@ -284,9 +314,10 @@ androidComponents {
         val variantName = variant.name.replaceFirstChar { it.uppercase() }
         val verify = tasks.register<VerifyManifestPermissionsTask>("verify${variantName}ManifestPermissions") {
             group = "verification"
-            description = "Fails if the merged $variantName manifest requests any permission outside the allowlist."
+            description = "Fails if the merged $variantName manifest requests a permission or declares a ContentProvider outside the allowlists."
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             allowedPermissions.set(expectedManifestPermissions)
+            allowedProviders.set(expectedManifestProviders)
         }
         // Every path that produces an installable: APK (assemble), AAB (bundle), and `check`.
         tasks.matching { it.name == "assemble$variantName" || it.name == "bundle$variantName" || it.name == "check" }

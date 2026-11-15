@@ -43,7 +43,7 @@ the owner's own session on the Pixel on 2026-10-08 (§52); the rest has not.
 
 The Android app works end to end and is privacy-sound by construction and by test: no `INTERNET`
 permission (enforced by a build-time allowlist and an instrumented test, §31.4), no audio on disk
-(`PrivacyStorageAuditTest`), one consent-gated exception for remembered voice embeddings (§11.2).
+(`PrivacyStorageAuditTest`, over the whole data directory since §58), one consent-gated exception for remembered voice embeddings (§11.2).
 It has a brand theme (magenta, §38), a session timer, a listening indicator, a "For the room" notice for
 bystanders, German strings awaiting the owner's review, count chips, a live rotary threshold knob,
 per-speaker colours, blended-row detection, R8-minified per-ABI release builds signed with the
@@ -93,7 +93,7 @@ card, reviewing the German copy, Play Console).
   the UI dump gives it, and tolerates a remembered table view (§52). On the Pixel use `--keep`,
   or it uninstalls the owner's app.
 - CI (`.github/workflows/android-ci.yml`, §48) runs `lintDebug` (warnings are errors; the tree is
-  at zero), the unit tests, `assembleDebug`, and the 43 instrumented tests on an API 34 emulator
+  at zero), the unit tests, `assembleDebug`, and the 46 instrumented tests on an API 34 emulator
   job; actions are pinned by SHA. A new lint warning therefore fails CI: fix it or add a reasoned
   `tools:ignore` / `lint.disable` entry, never a baseline.
 - **The `build` job runs on the owner's self-hosted runner `ci-eu`** since 2026-11-06 (§53; the
@@ -170,8 +170,18 @@ card, reviewing the German copy, Play Console).
   file aside first so stale entries fall out, then check by script that no checksum changed for an
   unchanged version (§46.7, §48.4 have the numbers); a checksum that changes for an unchanged
   version is an incident, not a reason to regenerate.
-- **`onnxruntime-android` stays at 1.28.0** until the §13 checks (`readelf` alignment, no
-  `mat-debug` telemetry string, privacy test on a clean install) are redone for a newer version.
+- **`onnxruntime-android` stays at 1.28.0 until the owner says otherwise** (§58, 2026-11-15).
+  Since 1.29.0 the AAR brings a telemetry SDK, two permissions and a ContentProvider that starts
+  it. §58 tested 1.31.1 with two locks and it passed; the bump is a one-line decision plus §36's
+  ritual and the research pin, not something to do in passing. For any newer version: `readelf`
+  alignment, **the AAR's `AndroidManifest.xml`** and `strings | grep events.data.microsoft.com`
+  (the `mat-debug` string §13 names is gone from 1.31.1 while the SDK is not), then
+  `PrivacyStorageAuditTest` alone on a `pm clear`-fresh install.
+- **The two telemetry locks stay, whatever the pin** (§58): `AndroidManifest.xml` removes
+  `ai.onnxruntime.TelemetryInitializer` and `ACCESS_NETWORK_STATE`, held by the provider allowlist
+  in `app/build.gradle.kts` and `ManifestPermissionsTest`; `LaberampelApp.attachBaseContext` sets
+  `ORT_DISABLE_TELEMETRY=1`, held by a test that reads it back. A new ContentProvider from any
+  dependency fails the build until the allowlist is changed deliberately, like a permission.
 - **`proguard-rules.pro` keeps `com.k2fsa.sherpa.onnx.**`, `ai.onnxruntime.**` and
   `com.konovalov.vad.**` whole**: JNI resolves them by name.
 - **Never change `applicationId`** (`de.konradvoelkel.laberampel`); `namespace` stays

@@ -227,8 +227,10 @@ the telemetry SDK, then the privacy test on a `pm clear`-fresh install. The vend
 `libsherpa-onnx-jni.so` v1.13.7 is already 16 KB-aligned.
 
 *2026-11-15:* the API was the only switch tried here. onnxruntime documents a stronger one,
-`ORT_DISABLE_TELEMETRY=1` in the environment before initialisation, present since 1.29.0 and
-untested in this repo -- §57.3 has what a test of it must cover.
+`ORT_DISABLE_TELEMETRY=1` in the environment before initialisation, and its Android build has a
+second, the provider its telemetry starts from. §58 tested both on 1.29.0 and 1.31.1: each works.
+**The `mat-debug` grep above no longer detects the SDK** (gone from 1.31.1's strings, SDK still
+in): read the AAR's `AndroidManifest.xml` and grep for `events.data.microsoft.com` instead.
 
 ## 14. Field procedures and release plumbing
 
@@ -3459,8 +3461,8 @@ identifier from being created at all. It is not new: the sentence and
 version §13 rejected. The same document confirms that WebAssembly builds contain no telemetry,
 which is what `web/` already assumed.
 
-So a newer onnxruntime-android is *possibly* open, and nothing here has tested it. What a test has
-to cover, beyond §13's three checks:
+So a newer onnxruntime-android is *possibly* open, and nothing here had tested it when this was
+written; §58 is the test, run the same evening. What it had to cover, beyond §13's three checks:
 
 - The variable has to be set (`android.system.Os.setenv`) before the first `OrtEnvironment`, which
   android-vad creates inside `VadSilero` -- two call sites (`AudioCaptureService`,
@@ -3483,3 +3485,138 @@ AutoKorrektur sits on the same pin under the same rule (playbook §3.3), without
 its own; a result here is what it would rest on. Its strings check of 1.30.0 on 2026-10-09 had
 already seen the knob's name in the binary -- next to `mat-debug-` and 45 telemetry strings -- and
 read it as proof the SDK was still in, which it is; nobody set it.
+
+## 58. onnxruntime's telemetry: two locks, tested both ways (2026-11-15)
+
+§57.3 left a question: does the switch onnxruntime documents let a newer `onnxruntime-android` in
+past §13? The owner said to test it. It does -- and the test found three things nobody was looking
+for. **The pin itself is unchanged at 1.28.0**; what moved is that the two locks, the wider audit
+and their tests are in the tree, so the bump is the owner's one-line decision instead of an open
+question.
+
+### 58.1 What the library ships since 1.29.0
+
+Read from the AARs on Maven Central (1.29.0, 1.31.1, 1.32.0; sha1 checked against the repository's
+sidecar) and from the source at the `v1.31.1` tag:
+
+- The AAR's own manifest asks for `INTERNET` and `ACCESS_NETWORK_STATE` and declares a
+  **ContentProvider, `ai.onnxruntime.TelemetryInitializer`**. A provider runs at process start,
+  before `Application.onCreate` and before any code of the app: it loads `libonnxruntime.so` and
+  constructs the telemetry SDK's `HttpClient` with the application context. 1.28.0's manifest has
+  neither permission nor component.
+- `OneDsTelemetry::Initialize()` returns before creating anything if `ORT_DISABLE_TELEMETRY` is
+  truthy in the environment, **or** -- on Android only -- if that Java `HttpClient` was never
+  constructed ("Android telemetry is unavailable because the 1DS Java HttpClient was not
+  initialized"). So there are two independent switches, and one of them is a build-time fact.
+- All `libonnxruntime.so` of 1.31.1 are 16 KB-aligned (`0x4000`, four ABIs), and the x86_64 ones of
+  1.29.0 and 1.32.0.
+- **§13's second check has expired.** `strings | grep mat-debug` finds the SDK in 1.29.0 and
+  finds nothing in 1.31.1 and 1.32.0, where the SDK's logging is compiled out and the SDK is still
+  there. What does find it in all of them: the AAR's `AndroidManifest.xml` (the provider and the
+  two permissions) and `events.data.microsoft.com` in the binary's strings.
+- **1.31.1 and 1.32.0 cannot start their telemetry on Android at all.** The Java class declares
+  `native boolean isDeviceIdCollectionEnabled()`, and `libonnxruntime.so` exports no such function
+  on any ABI looked at; the provider's `onCreate` dies in an `UnsatisfiedLinkError`, logs "Unable
+  to initialize telemetry" and the SDK never gets its client. That is a packaging defect upstream,
+  not a property: the release that repairs it will have telemetry that runs. It also means a
+  green privacy test on 1.31.1 proves nothing about any switch, which is why the control below is
+  1.29.0.
+
+### 58.2 The audit had three holes
+
+`PrivacyStorageAuditTest` watched five directories and compared a snapshot before with one after.
+
+1. **It did not watch where a library might write.** `databases/`, `shared_prefs/` and any
+   `app_*` directory were outside the list. It now walks the whole data directory, its
+   device-protected twin, and the app's whole directory on external storage.
+2. **A diff has no answer for what was written before its first line** -- by a provider at
+   process start, or by an `OrtEnvironment` an earlier test in the same process created (it is a
+   singleton). So there is now an absolute check beside the diff: the app keeps no SQLite database
+   anywhere, therefore any file with SQLite's 16-byte header is a dependency's store (WebView's
+   own profile directory excepted). A new test plants such a file in `databases/` and requires
+   both detectors to see it, the way the MediaStore audit proves itself.
+3. **It was red or green by timing.** Run alone on a fresh install, the second case failed on
+   `files/profileInstalled` -- the 24-byte marker androidx.profileinstaller writes a few seconds
+   after first launch. In the full suite it lands before this class runs, which is the only
+   reason CI never showed it. It is the one file the audit now knows by name and lets pass.
+
+### 58.3 The runs
+
+Debug build, x86_64, Pixel_9_Pro_XL AVD (API 36); each run a fresh install plus `pm clear`, the
+audit class alone, then the data directory listed from outside with `run-as` and logcat read.
+`INTERNET` is removed by the app's manifest in every row.
+
+| onnxruntime | telemetry provider + `ACCESS_NETWORK_STATE` | env switch | audit | data directory after |
+|---|---|---|---|---|
+| 1.28.0 | not in the AAR | -- | green | empty |
+| 1.29.0 | as shipped | -- | **red**: `cache/mat-debug-<pid>.log` | that file |
+| 1.29.0 | as shipped | set | green | empty |
+| 1.29.0 | removed | -- | green | empty; logcat has the "HttpClient was not initialized" line |
+| 1.31.1 | as shipped | -- | green apart from hole 3 | `files/profileInstalled`; logcat has the `UnsatisfiedLinkError` |
+| 1.31.1 | removed | set | green | empty |
+
+The second row is §13's finding reproduced, and the reason the rest means anything: on the
+version where the telemetry runs, the widened audit goes red, and **each switch alone turns it
+green**.
+
+### 58.4 What is in the tree now
+
+- **Lock one, build time.** `AndroidManifest.xml` removes the provider and `ACCESS_NETWORK_STATE`
+  (`tools:node="remove"`, beside the existing rule for `INTERNET`). The removal is held by an
+  allowlist, not by the line: `verify<Variant>ManifestPermissions` now also requires the merged
+  manifest's providers to be exactly `androidx.startup.InitializationProvider`, and
+  `ManifestPermissionsTest` reads the same from the installed package.
+- **Lock two, run time.** `LaberampelApp.attachBaseContext` sets `ORT_DISABLE_TELEMETRY=1` --
+  the earliest code of the app's own in the process, before any provider. A test in the app's
+  process reads the variable back.
+- **Negative controls, all run:** with the provider left in, the build stops and names
+  `ai.onnxruntime.TelemetryInitializer`; with the build check skipped, the installed-provider test
+  fails; without the `android:name` on `<application>`, the switch test fails; with
+  `ACCESS_NETWORK_STATE` left in, the permission allowlist stops the build as it always would have.
+
+**The candidate, 1.31.1 with both locks** (dependency verification lenient for these runs, the
+only complaints being the two 1.31.1 artifacts): `lintDebug` clean, 157 unit tests, **46
+instrumented** on the API 36 AVD -- 43 plus the detector test and the two lock tests, the VAD
+parity and accuracy fixtures among them, so the newer runtime computes what the committed
+reference expects -- `assembleRelease`, and the signed x86_64 release through
+`drive_release.sh`: fourteen screenshots, no crash, uninstalled. The arm64 slice is 87,097,590
+bytes, **5.4 MiB more** than with 1.28.0.
+
+**The tree as left, 1.28.0 with both locks**, strict verification: see §58.6.
+
+### 58.5 Not done, and the owner's to decide
+
+- **The bump itself.** One line in the catalog, then §36's ritual, `research/requirements.txt`
+  (which mirrors the app's runtime on purpose) and the web/research suites once they can run
+  again (§57.1). Take 1.31.1, not the two-day-old 1.32.0.
+- **What it means to ship it.** The APK would contain a telemetry SDK that is switched off twice
+  and cannot reach a network. The privacy policy and the Play data-safety form describe what the
+  app does and stay true; whether Play's SDK scan asks about it is unknown.
+- **Nothing on a phone**, and nothing on arm64: every run here is x86_64 on an emulator.
+- **The release build's storage was not looked at.** `run-as` needs a debuggable build; the
+  release drive shows no crash, not an empty data directory.
+- **1.31.1's own telemetry could not be switched on to test against** (§58.1). The proof of both
+  switches is 1.29.0's. When upstream repairs the missing JNI function, rerun the second row of
+  §58.3 on that version before trusting the locks there.
+- **sherpa-onnx carries its own onnxruntime** (1.27.1, before the SDK). A sherpa bump has to be
+  checked for the SDK on its own: its build may or may not include it, and it has no AAR manifest
+  to read.
+
+### 58.6 Verified as left
+
+The tree ends the day on **1.28.0 with both locks**, dependency verification strict, on the API 36
+AVD: `lintDebug` with no issues, 157 unit tests, `verifyPaparazziDebug` with the 24 goldens
+unchanged, **46 instrumented tests, 0 failures**, `assembleDebug`, `assembleRelease` (arm64 slice
+81,490,196 bytes, 16 more than §57.2's) and the signed x86_64 release through `drive_release.sh`:
+fourteen screenshots, no crash, uninstalled.
+
+That run was the second attempt, and the first is worth a line: with the pin back on 1.28.0,
+`lintDebug` failed on `MissingClass` -- the manifest's removal rule names
+`ai.onnxruntime.TelemetryInitializer`, which 1.28.0 does not contain. The rule carries
+`tools:ignore="MissingClass"` with the reason beside it (it has to be in place before a version
+that has the class arrives, not after), and lint is clean on 1.28.0 and on 1.31.1. The manifest
+merger notes on every build that the three removal rules found nothing to remove; under 1.28.0
+that is the expected state and not a warning lint counts.
+
+CI had seen none of §57 and §58 when this was written, and CI's emulator is API 34: the wider audit
+has only run on API 36 so far.

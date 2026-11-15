@@ -1,6 +1,13 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-15 (§57: a dependency survey -- little is behind, the 18 advisory hits are all
+_Last reviewed: 2026-11-15 (§58: onnxruntime's telemetry tested instead of avoided -- on 1.29.0 the
+widened privacy audit goes red as shipped and green with either of two switches alone, 1.31.1 with
+both passes everything on the emulator; the audit now walks the whole data directory and scans for
+foreign databases, a provider allowlist and an environment switch are in the tree with their
+negative controls, **the pin itself stays at 1.28.0 for the owner to decide**; three side
+findings: §13's `mat-debug` grep no longer detects the SDK, 1.31.1/1.32.0 cannot start their
+telemetry on Android through a packaging defect, and the audit was red or green by timing on a
+fresh install. §57: a dependency survey -- little is behind, the 18 advisory hits are all
 build tooling and none is on the release classpath; Kotlin 2.4.20 -> 2.4.21 through the checksum
 ritual, 479 -> 479 components with 28 replaced one for one and 0 changed for an unchanged version,
 lint, 157 unit, 24 goldens, 43 instrumented and the release drive green on the emulator, **not
@@ -173,9 +180,9 @@ for the account's 500 MB storage quota.
 
 Tests: **157 unit** (JVM: the pipeline, the ViewModel and its two holders on fakes, the EN/DE parity
 checker, and 24 Paparazzi goldens covering every state of the screen, light, dark and landscape),
-**43 instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
+**46 instrumented** (the two Activity suites on the Compose test rule with accessibility checks, six
 dialog-flow cases on the real ViewModel over fakes, the privacy, permission, accuracy and parity
-suites, and §56's negative control for the Activity-change wait), **63 research-harness**, **86 browser (node)**, all passing; the unit suite and lint were
+suites, §56's negative control for the Activity-change wait, and §58's detector and lock tests), **63 research-harness**, **86 browser (node)**, all passing; the unit suite and lint were
 last run on 2026-10-20 (§52.4), the rest on 2026-10-08 (§52): the Android ones on the 262 dp API 34 and the 448 dp API 36 AVDs, the harness
 and browser ones on this machine. CI went red that morning on the runner's side (§52.1: a test
 that waited for window focus on the headless emulator; the job now uploads its report on
@@ -207,8 +214,11 @@ both apps ship (§35.1).
 - **The web and research suites on this checkout** (§57.1): `web/vendor/` and `research/.venv`
   are absent since at least 2026-11-15, and neither suite runs in CI. Redo the fetch and the venv
   and run both once before any bump that touches them.
-- **`ORT_DISABLE_TELEMETRY` (§57.3)**: documented by onnxruntime since 1.29.0, never tried here.
-  Until the privacy test has been widened and run both ways on a newer version, 1.28.0 stays.
+- **A newer onnxruntime-android on a phone** (§58): 1.31.1 with both telemetry locks passed lint,
+  157 unit, 46 instrumented and the release drive on the x86_64 emulator on 2026-11-15, and each
+  lock alone was proven on 1.29.0, where the telemetry really runs. The tree stays on 1.28.0: the
+  bump is the owner's decision. Not looked at: arm64, a phone, the release build's data directory
+  (`run-as` needs a debuggable build), and Play's view of an APK that contains a disabled SDK.
 - **The Compose UI on a physical device** (§46.7, §52): every screen of release 0.1.4 was driven
   on the Pixel 10 Pro on 2026-10-08 by script -- settings to its end, licences, For the room, the
   rationale, a Voices and a Level-only session in both orientations, the ring, the frozen summary,

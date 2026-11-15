@@ -184,7 +184,7 @@ jobs:
       - name: Fetch vendored native deps (embedding model, sherpa-onnx libs)
         run: ./app/scripts/fetch_vendored_deps.sh
 
-      # The 43 instrumented tests (DEVELOPMENT_PLAN.md §10.1, §46.5, §51, §56): the Compose UI suites with
+      # The 46 instrumented tests (DEVELOPMENT_PLAN.md §10.1, §46.5, §51, §56, §58): the Compose UI suites with
       # accessibility checks, the dialog flows on fakes, the privacy audit, the permission
       # allowlist, the accuracy and parity fixtures. API 34 x86_64, the same level the suite runs
       # on locally; no Google APIs needed.

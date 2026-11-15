@@ -1,6 +1,7 @@
 package com.example.laberampel
 
 import android.content.pm.PackageManager
+import android.system.Os
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -38,5 +39,37 @@ class ManifestPermissionsTest {
             expected,
             requested,
         )
+    }
+
+    /**
+     * The installed APK's ContentProviders (DEVELOPMENT_PLAN.md §58). A provider is code that runs
+     * at process start, before anything of the app's own; onnxruntime-android starts its
+     * telemetry SDK from one since 1.29.0, and AndroidManifest.xml removes it. Exact equality, as
+     * above: the one provider left is androidx.startup's.
+     */
+    @Test
+    fun installedApkDeclaresExactlyTheExpectedProviders() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PROVIDERS)
+        val declared = info.providers?.map { it.name }?.toSet().orEmpty()
+
+        val expected = setOf("androidx.startup.InitializationProvider")
+        assertEquals(
+            "installed ContentProviders drifted from the allowlist -- unexpected: ${declared - expected}, " +
+                "missing: ${expected - declared}",
+            expected,
+            declared,
+        )
+    }
+
+    /**
+     * The second lock (§58): onnxruntime reads this variable when it initialises, and with it set
+     * creates neither uploader nor events nor device identifier. [LaberampelApp] sets it in
+     * `attachBaseContext`; this test runs in the app's process and reads it back, so removing the
+     * `android:name` from the manifest, or the line from the class, turns it red.
+     */
+    @Test
+    fun onnxruntimeTelemetrySwitchIsSetInTheAppProcess() {
+        assertEquals("1", Os.getenv(LaberampelApp.ORT_DISABLE_TELEMETRY))
     }
 }
