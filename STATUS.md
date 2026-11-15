@@ -1,6 +1,12 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-10 (§56: a docs-only commit turned the `instrumented` job red -- one test
+_Last reviewed: 2026-11-15 (§57: a dependency survey -- little is behind, the 18 advisory hits are all
+build tooling and none is on the release classpath; Kotlin 2.4.20 -> 2.4.21 through the checksum
+ritual, 479 -> 479 components with 28 replaced one for one and 0 changed for an unchanged version,
+lint, 157 unit, 24 goldens, 43 instrumented and the release drive green on the emulator, **not
+on a phone**; the android-vad 2.0.6 texts corrected; §57.3: onnxruntime
+documents an environment switch for its telemetry that §13 never tried, so the 1.28.0 pin may be
+open -- untested. Before that, 2026-11-10 -- §56: a docs-only commit turned the `instrumented` job red -- one test
 of 42, a flake that had been latent since §46: four waits in the menu test queried Compose across
 an Activity boundary, where for a moment the process has no composition at all and
 `fetchSemanticsNodes()` throws rather than returning empty, and `waitUntil` retries only what
@@ -137,7 +143,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   **`SpeakerColorPicker`** (palette, ink rule, grid and dialog), **`LaberampelTheme`**,
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
-Build: AGP 9.5.1 / Kotlin 2.4.20 (+ its Compose compiler plugin) / Gradle 9.8.2 (§48, §54), Compose BOM
+Build: AGP 9.5.1 / Kotlin 2.4.21 (+ its Compose compiler plugin) / Gradle 9.8.2 (§48, §54, §57), Compose BOM
 2026.09.00 (ui 1.12.1, material3 1.4.0), compileSdk 37, targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
 `applicationId de.konradvoelkel.laberampel`, published at `versionCode 6` / `0.1.4` (§52.2), tree at 7 / 0.1.5; R8 on release
@@ -195,6 +201,14 @@ both apps ship (§35.1).
 
 ## What's NOT yet verified
 
+- **Kotlin 2.4.21 (§57.2) on a phone**: verified on 2026-11-15 on this machine -- both checksum
+  passes, lint, unit, goldens, 43 instrumented on the API 36 AVD, the release drive on the
+  emulator. Nothing of it on the Pixel.
+- **The web and research suites on this checkout** (§57.1): `web/vendor/` and `research/.venv`
+  are absent since at least 2026-11-15, and neither suite runs in CI. Redo the fetch and the venv
+  and run both once before any bump that touches them.
+- **`ORT_DISABLE_TELEMETRY` (§57.3)**: documented by onnxruntime since 1.29.0, never tried here.
+  Until the privacy test has been widened and run both ways on a newer version, 1.28.0 stays.
 - **The Compose UI on a physical device** (§46.7, §52): every screen of release 0.1.4 was driven
   on the Pixel 10 Pro on 2026-10-08 by script -- settings to its end, licences, For the room, the
   rationale, a Voices and a Level-only session in both orientations, the ring, the frozen summary,

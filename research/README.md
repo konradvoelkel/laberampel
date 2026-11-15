@@ -16,8 +16,10 @@ kept for the eventual technical report, not as an invitation to keep re-litigati
 
 `src/laberampel_research/vad_silero.py` is a line-by-line behavioral port of
 `VadSilero.kt` + `AudioUtils.kt` from `com.github.gkonovalov.android-vad:silero:2.0.6` — the
-*exact* dependency and version this project's app uses (see `app/build.gradle.kts`), not a
-generic Silero VAD wrapper. It reproduces implementation details that a clean-room VAD would not,
+*exact* dependency the app used when the port was written, not a generic Silero VAD wrapper. (The
+app resolves 2.0.10 since 2026-10-07, `DEVELOPMENT_PLAN.md` §48: `VadSileroParityTest` still shows
+0 of 625 frames differing against this port, and the 2.0.10 AAR carries the same
+`silero_vad.onnx` bytes, see `models/PROVENANCE.md`.) It reproduces implementation details that a clean-room VAD would not,
 because the point is to test what the app actually does, not "Silero VAD in general":
 
 - int16→float32 normalization by `/ 32767.0` (not the more common `/ 32768.0`)

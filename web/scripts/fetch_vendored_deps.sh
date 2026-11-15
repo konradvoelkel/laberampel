@@ -32,6 +32,9 @@ declare -A ORT_FILES=(
 # Silero VAD ONNX (MIT). The exact bytes the Android app runs: extracted from the android-vad
 # 2.0.6 AAR on JitPack, the same way research/models/PROVENANCE.md documents. The VAD parity
 # test (test/vad_parity.test.mjs) only means something against this exact file.
+# The app resolves android-vad 2.0.10 since 2026-10-07 (DEVELOPMENT_PLAN.md §48); the model inside
+# that AAR has the same SHA-256 as SILERO_ONNX_SHA256 below (compared 2026-11-15), so this still
+# fetches the 2.0.6 AAR and the checksum on the extracted file is what holds the two together.
 # ---------------------------------------------------------------------------------------------
 SILERO_AAR_URL="https://jitpack.io/com/github/gkonovalov/android-vad/silero/2.0.6/silero-2.0.6.aar"
 SILERO_AAR_SHA256="4a771f0f332562d008209ff32ebc2e0eb270e517889dec82109fa7758790f24d"

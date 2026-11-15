@@ -324,10 +324,11 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.compose.ui.test.junit4.accessibility)
     implementation(libs.android.vad.silero)
-    // Explicit override, not just a transitive pin: android-vad:silero:2.0.6 depends on
-    // onnxruntime-android:1.16.3 (March 2024), whose native libs are 4KB-page-aligned only --
-    // confirmed via readelf, and the concrete cause of the real on-device 16KB-page-size
-    // compatibility warning found 2026-09-04 (DEVELOPMENT_PLAN.md §13). Gradle resolves
+    // Explicit override, not just a transitive pin: android-vad:silero asks for an older
+    // onnxruntime-android than the app may ship. Under 2.0.6 that was 1.16.3 (March 2024), whose
+    // native libs are 4KB-page-aligned only -- confirmed via readelf, and the concrete cause of
+    // the real on-device 16KB-page-size compatibility warning found 2026-09-04
+    // (DEVELOPMENT_PLAN.md §13); the 2.0.10 resolved since §48 asks for 1.22.0. Gradle resolves
     // conflicting versions of the same dependency to the highest requested one, so this bumps it
     // app-wide. Pinned to 1.28.0 specifically, not the newer 1.29.0: both are 16KB-aligned
     // (confirmed via readelf), but 1.29.0 bundles a Microsoft telemetry SDK that writes a file to

@@ -2,6 +2,17 @@
 
 Recorded 2026-09-03, for reproducibility of any benchmark run against this file.
 
+**Update 2026-11-15.** The text below is the record of 2026-09-03 and names the versions of that
+day. Since then: the app resolves `android-vad:silero` **2.0.10** (since 2026-10-07,
+`DEVELOPMENT_PLAN.md` §48; the Kotlin 1.9.0 reason for staying on 2.0.6 is gone), and both sides
+run onnxruntime **1.28.0** (`gradle/libs.versions.toml`, `../requirements.txt`), not 1.16.3. The
+model did not change with the bump: `assets/silero_vad.onnx` inside `silero-2.0.10.aar` (AAR
+sha256 `176341df367f12b5860d8e53f4ddbcd014bf2acd57ec26a43b0eb31a2913dbfb`, the value
+`gradle/verification-metadata.xml` pins) has sha256
+`a35ebf52fd3ce5f1469b2a36158dba761bc47b973ea3382b3186ca15b1f5af28`, the same as the file recorded
+here -- compared on 2026-11-15 against the AAR in the Gradle cache. So nothing had to be
+re-extracted.
+
 ## What this file is
 
 The exact ONNX model bundled inside the Android dependency this project ships:

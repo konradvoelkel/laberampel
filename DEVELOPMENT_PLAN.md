@@ -72,7 +72,7 @@ flowchart LR
 | Phase | Delivered | Where |
 |---|---|---|
 | 0 Foundations | git, CI (`.github/workflows/android-ci.yml`), permission flow, toolchain bump | §12 |
-| 1 Capture backbone | foreground service, ring buffer, Silero VAD (JitPack `android-vad` 2.0.6; upgrading is unblocked but needs a VAD-parity re-check) | `AudioCaptureService` |
+| 1 Capture backbone | foreground service, ring buffer, Silero VAD (JitPack `android-vad`, 2.0.10 since §48 with the VAD-parity re-check done there; 2.0.6 before) | `AudioCaptureService` |
 | 2 Speaker distinction | candidate C ported; `SegmentAccumulator`, `OnlineClusterer`, `SpeakerEmbedder`, `SpeakerTimeAggregator` | §3 |
 | 3 Aggregation + UI | live bars, summary, edge states; Material 3 redesign; clarity pass | §10, §29.4 W3, §30.8 |
 | 4 Privacy hardening | `PrivacyStorageAuditTest`, `DiarizationAccuracyTest`, `ComposedSessionShareErrorTest` | §5, §6 |
@@ -128,9 +128,8 @@ asserted:
 ## 8. Dependencies
 
 `gradle/libs.versions.toml` is the source of truth. Load-bearing pins: `onnxruntime-android`
-1.28.0 (§13), `android-vad:silero` 2.0.6 (JitPack), `security-crypto` 1.1.0 (deprecated upstream,
-still sound), `Dhaval2404:ColorPicker` 2.3 (JitPack, last released 2021; plan B is a hand-rolled
-palette grid). Vendored, not in git: the ERes2Net model and `libsherpa-onnx-jni.so` v1.13.7, fetched
+1.28.0 (§13) and `android-vad:silero` 2.0.10 (JitPack; 2.0.6 until §48). `security-crypto` left
+with §50 and `Dhaval2404:ColorPicker` with §34.7. Vendored, not in git: the ERes2Net model and `libsherpa-onnx-jni.so` v1.13.7, fetched
 by `app/scripts/fetch_vendored_deps.sh` with checksums (`app/THIRD_PARTY_PROVENANCE.md`).
 
 ## 9. Decisions log
@@ -226,6 +225,10 @@ cache directory on `OrtEnvironment` init**, caught by `PrivacyStorageAuditTest`,
 Before any future bump: `readelf` for alignment, `strings libonnxruntime.so | grep mat-debug` for
 the telemetry SDK, then the privacy test on a `pm clear`-fresh install. The vendored
 `libsherpa-onnx-jni.so` v1.13.7 is already 16 KB-aligned.
+
+*2026-11-15:* the API was the only switch tried here. onnxruntime documents a stronger one,
+`ORT_DISABLE_TELEMETRY=1` in the environment before initialisation, present since 1.29.0 and
+untested in this repo -- §57.3 has what a test of it must cover.
 
 ## 14. Field procedures and release plumbing
 
@@ -3366,3 +3369,117 @@ to survive the moment when there is no composition in the process at all, and th
 `fetchSemanticsNode()` has to survive a node that is not there yet. This is the second time this
 one test's Activity transitions have cost a CI run: §52 is the first, where `Espresso.pressBack()`
 waited ten seconds for a window focus the headless emulator never gave it.
+
+## 57. A dependency survey, and Kotlin 2.4.21 (2026-11-15)
+
+The owner passed on a dependency review of the sibling projects and asked for this repo's own:
+what is behind, what makes a bump riskier than it looks, and a plan. Lint's three version-currency
+checks are off on purpose (§48), `web/` has no npm dependencies and `research/` is a
+`requirements.txt`, so no ecosystem command answers the question here; the registries were asked
+directly (Google Maven, Maven Central, JitPack, `services.gradle.org`, npm, PyPI, GitHub releases).
+
+### 57.1 What the survey found
+
+| | pinned | newest stable | |
+|---|---|---|---|
+| Kotlin + Compose compiler plugin | 2.4.20 | 2.4.21 | bumped below |
+| Gradle | 9.8.2 | 9.9.1 (2026-11-10) | three pins (§53); image `gradle:9.9.1-jdk25-noble` exists; not done |
+| Paparazzi | 2.0.0-alpha05 | alpha05.1 | new render model, its notes announce changed goldens; not done |
+| onnxruntime-android | 1.28.0 | 1.32.0 (2026-11-13) | held, §13 -- and see §57.3 |
+| sherpa-onnx (native lib, research pin) | 1.13.7 | 2.0.1 | a major; nothing asks for it |
+| onnxruntime-web | 1.29.0 | 1.31.1 | ships to browsers; no advisory against 1.29.0 |
+| research: scipy / simpleder | 1.17.1 / 0.0.5 | 1.18.1 / 0.0.8 | move only with a re-run of the measurements |
+| CI actions | checkout v5, setup-java v5, setup-android v4 | v7.0.1, v6.3.0, v4.0.4 | majors crossed: read notes and `runs.using` first |
+
+AGP 9.5.1, Compose BOM 2026.09.00, core-ktx, activity, lifecycle, coroutines, JUnit, the three
+androidx.test artifacts and android-vad 2.0.10 were the newest stable that day.
+
+**Advisories** (`~/files/work/server/bin/osv-check` over all time): research (17 packages as
+`uv pip compile` resolves the requirements today) 0 hits, onnxruntime-web 1.29.0 0 hits, the 479
+Gradle components 18 packages with hits -- Guava, protobuf-javalite, commons-compress,
+commons-lang3, httpclient, jose4j, Bouncy Castle, jdom2, jsoup. **None of them is on
+`releaseRuntimeClasspath`** (103 coordinates resolved and compared; besides androidx it holds
+android-vad, onnxruntime-android, the Kotlin stdlib, coroutines, serialization-core, annotations,
+jspecify and the empty `listenablefuture` stub). They are build and test tooling and move only
+when AGP or Paparazzi do. What OSV cannot see is native code: the APK carries
+`libonnxruntime.so` 1.28.0 and a second onnxruntime, **1.27.1, linked statically into
+`libsherpa-onnx-jni.so`** (read from the binary's strings); neither was checked against
+onnxruntime's own advisories.
+
+**Three things the survey turned up beside versions.** `web/vendor/` and `research/.venv` are
+absent from this checkout, so neither the web suite nor the research suite can run until the fetch
+script and a venv are redone -- and neither suite runs in CI. `soundfile`, `pytest` and `numpy` in
+`research/requirements.txt` float: a fresh venv gets numpy 2.5.4, not the 2.5.3 the file's comment
+names. And nine places still said the app uses android-vad 2.0.6, which §48 moved to 2.0.10; the
+texts that claimed it are corrected, the ones that say what a port was *written from* are left.
+The model did not move with that bump: `silero_vad.onnx` inside the 2.0.10 AAR has the sha256 the
+web fetch pins for the one from 2.0.6 (`a35ebf52…`), so the browser still runs the app's bytes.
+
+### 57.2 Kotlin 2.4.20 → 2.4.21
+
+A patch release, one `version.ref` for the Gradle plugin and the Compose compiler plugin. §54's
+table called 2.4.20 "already the newest" on 2026-11-06; that was wrong -- Maven Central's
+`kotlin-gradle-plugin-2.4.21.pom` is dated 2026-10-08, four weeks before.
+
+**Checksums** (§36's ritual): **479 → 479 components, 28 replaced one for one** -- every one in
+`org.jetbrains.kotlin` or `org.jetbrains.kotlin.plugin.compose`, 2.4.20 out and 2.4.21 in, none
+without a successor or a predecessor -- **and 0 checksums changed for an unchanged version**; the
+`<configuration>` block is identical. The run did not go by the book, and the difference is worth
+recording: the first write pass was killed with the session that ran it, mid
+`connectedDebugAndroidTest`, before Gradle writes the file. The second started from the same
+directory with everything but the wrapper's distribution deleted, so the dependency cache was
+empty -- but the first run's outputs were still in `app/build`, and 130 of 142 tasks were
+up-to-date (3 min 43 s). An up-to-date task still resolves its inputs, and the component-level
+diff above shows nothing went missing; what settles it is the strict pass, which ran
+`--rerun-tasks` without `--write-…` from the same home: **142 of 142 tasks executed**, 2 min 26 s,
+BUILD SUCCESSFUL. Anything an executing task resolves that the write pass had not seen would have
+been a fresh download with no entry, and failed there.
+
+**Verified** on 2026-11-15: `lintDebug` with no issues under warnings-as-errors and no Kotlin
+compile warning in the log; 157 unit tests; `verifyPaparazziDebug` with all 24 goldens unchanged;
+43 instrumented tests on the Pixel_9_Pro_XL AVD (API 36), 0 failures; `assembleDebug`;
+`assembleRelease`, the arm64 slice at 81,490,180 bytes (77.7 MiB, as in §54); and the signed
+x86_64 release through `app/scripts/drive_release.sh` on that emulator, English: fourteen
+screenshots, a Voices session listening in both orientations and the ring, a Level-only session
+and its summary, no crash, process alive, uninstalled again.
+
+**Not verified.** CI has not seen it: the change is local and uncommitted at the time of writing,
+by the owner's instruction. Nothing of it has been on a phone.
+
+### 57.3 The onnxruntime pin: a switch §13 never tried
+
+The owner pointed at onnxruntime's `docs/Privacy.md`. It says what §13 found -- official Android
+builds carry the 1DS telemetry SDK, on by default -- and names three ways off. The API
+(`setTelemetry(false)`, the one §13 tried) is the weakest by the document's own words: "may
+already have emitted a minimal initialization event before the API can be called". The one §13 did
+not try is **`ORT_DISABLE_TELEMETRY=1` in the process environment before onnxruntime
+initialises**, which the document says keeps the uploader, the events and the persistent device
+identifier from being created at all. It is not new: the sentence and
+`onnxruntime/core/platform/telemetry_environment.h` are both in the `v1.29.0` tag, the very
+version §13 rejected. The same document confirms that WebAssembly builds contain no telemetry,
+which is what `web/` already assumed.
+
+So a newer onnxruntime-android is *possibly* open, and nothing here has tested it. What a test has
+to cover, beyond §13's three checks:
+
+- The variable has to be set (`android.system.Os.setenv`) before the first `OrtEnvironment`, which
+  android-vad creates inside `VadSilero` -- two call sites (`AudioCaptureService`,
+  `EnrolmentRecorder`) and no `Application` class today. A guard that depends on call order needs
+  its own negative control: the same run without the variable has to turn the privacy test red.
+- `PrivacyStorageAuditTest` watches five directories (files, cache, no-backup, the two external
+  ones). Since 1.31 the document says the SDK uses "native SQLite storage on Android" and that
+  "SDK logging is compiled out" -- so the `mat-debug` file §13 caught may be gone while a database
+  appears somewhere the test does not look. Widen it to the whole data directory first.
+- The SDK brings Java classes for its HTTP client. `INTERNET` is removed in the manifest and the
+  allowlist would catch a permission the AAR adds; whether R8 needs a keep rule for classes JNI
+  resolves by name is unknown until a release build is driven.
+- An SDK that is present but switched off is still in the APK: the privacy policy, the Play
+  data-safety form and the rationale page say what the app *does*, and stay true; whether Play's
+  SDK scan asks about it is unknown.
+- `libsherpa-onnx-jni.so` has its own onnxruntime inside; the switch is read by each copy, and a
+  sherpa bump would have to be checked for the same SDK separately.
+
+AutoKorrektur sits on the same pin under the same rule (playbook §3.3), without a storage audit of
+its own; a result here is what it would rest on. Its strings check of 1.30.0 on 2026-10-09 had
+already seen the knob's name in the binary -- next to `mat-debug-` and 45 telemetry strings -- and
+read it as proof the SDK was still in, which it is; nobody set it.

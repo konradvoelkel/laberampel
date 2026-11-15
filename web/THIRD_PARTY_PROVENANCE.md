@@ -32,7 +32,9 @@ it runs single-threaded and needs no SharedArrayBuffer.
 ## `vendor/models/silero_vad.onnx` — Silero VAD (MIT)
 
 The exact bytes the Android app runs: extracted from the android-vad 2.0.6 AAR on JitPack, the
-same artefact `research/models/PROVENANCE.md` documents.
+same artefact `research/models/PROVENANCE.md` documents. The app itself resolves android-vad
+2.0.10 since 2026-10-07 (`DEVELOPMENT_PLAN.md` §48); the `silero_vad.onnx` inside that AAR has the
+same SHA-256 as the one below (compared 2026-11-15), so the fetch still takes it from 2.0.6.
 
 | artefact | SHA-256 |
 |---|---|

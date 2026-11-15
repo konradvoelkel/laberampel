@@ -9,9 +9,10 @@
 # The "numpy must stay below 2.0, it segfaults session.run" constraint was specific to
 # onnxruntime 1.16.3 and does not apply to 1.28.0.
 # Pinned to match what actually runs on-device: com.microsoft.onnxruntime:onnxruntime-android
-# is explicitly pinned to 1.28.0 in app/build.gradle.kts (DEVELOPMENT_PLAN.md §13 -- chosen
+# is explicitly pinned to 1.28.0 in gradle/libs.versions.toml (DEVELOPMENT_PLAN.md §13 -- chosen
 # empirically for 16KB-page-size alignment and no bundled telemetry SDK), overriding whatever
-# android-vad:silero:2.0.6 would pull in transitively. Bumped here 2026-09-05 (owner's explicit
+# android-vad:silero would pull in transitively (1.16.3 under 2.0.6, 1.22.0 under the 2.0.10 the
+# app resolves since 2026-10-07). Bumped here 2026-09-05 (owner's explicit
 # direction: exact match with the app preferred, fall back to a newer version only if the exact
 # one isn't available for this Python) from the older 1.16.3 this file used to pin, which matched
 # android-vad's own un-overridden transitive dependency, not what the app actually ships.

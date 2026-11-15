@@ -96,7 +96,7 @@ test/                 node tests, fixtures, parity page
 
 | Android | web | note |
 |---|---|---|
-| `VadSilero` (android-vad 2.0.6) via `research/.../vad_silero.py` | `js/pipeline/vad_silero.js` | same `silero_vad.onnx` bytes; state machine ported line by line; parity 0 mismatches |
+| `VadSilero` (android-vad; ported from 2.0.6, the app resolves 2.0.10) via `research/.../vad_silero.py` | `js/pipeline/vad_silero.js` | same `silero_vad.onnx` bytes; state machine ported line by line; parity 0 mismatches |
 | `SpeakerEmbedder` (sherpa-onnx) | `js/pipeline/embedder.js` + `fbank.js` | see "Why not the sherpa-onnx wasm" |
 | `SegmentAccumulator` | `segment_accumulator.js` | 0.3–2 s |
 | `OnlineClusterer` | `online_clusterer.js` | count as a prior, live threshold, eviction |
