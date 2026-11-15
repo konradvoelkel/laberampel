@@ -33,14 +33,27 @@ EMBEDDING_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-r
 # picks one at merge time, which breaks whichever consumer didn't get its expected version/ABI.
 # The static variant bakes onnxruntime into libsherpa-onnx-jni.so itself, avoiding the collision
 # entirely. See app/THIRD_PARTY_PROVENANCE.md for the full explanation.
-SHERPA_TARBALL_SHA256="3250cc5cea341c9a3b85b2612a7c231dbae839b4a2973216efeca100770362e9"
-SHERPA_TARBALL_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.7/sherpa-onnx-v1.13.7-android-static-link-onnxruntime.tar.bz2"
-SHERPA_LIBS=(libsherpa-onnx-jni.so)
+# v2.0.1 since 2026-11-16 (DEVELOPMENT_PLAN.md §61; v1.13.7 before). The reason was the licence:
+# v2.0.0 removed espeak-ng and piper-phonemize, GPL code that the one-library-for-every-feature
+# prebuilt of 1.13.7 contained although this app never called it.
+SHERPA_VERSION="2.0.1"
+SHERPA_TARBALL_SHA256="fe1c9ceffd86770218a1d4bba6b410d6f726b2b8dda6a5488499b05250b53aea"
+SHERPA_TARBALL_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-v${SHERPA_VERSION}-android-static-link-onnxruntime.tar.bz2"
+SHERPA_LIB=libsherpa-onnx-jni.so
 # x86 excluded: this release's x86 build under the static-link tarball is NOT actually statically
-# linked (ships a separate libonnxruntime.so, unlike the other 3 ABIs) -- the same collision this
-# variant exists to avoid. x86 (32-bit) has no real modern devices; TitaNet/embedding extraction
-# simply isn't available if the app ever runs there (VAD and everything else still works).
-SHERPA_ABIS=(arm64-v8a armeabi-v7a x86_64)
+# linked (ships a separate libonnxruntime.so, unlike the other 3 ABIs; still so in v2.0.1) -- the
+# same collision this variant exists to avoid. x86 (32-bit) has no real modern devices; embedding
+# extraction simply isn't available if the app ever runs there (VAD and everything else still
+# works).
+#
+# One checksum per library, checked on the skip path too. Before §61 the skip path asked only
+# whether the files existed, so a checkout that already had libraries would have kept the old
+# version through a bump of the URL above, built an APK around it and said "skip (exists)".
+declare -A SHERPA_LIB_SHA256=(
+  [arm64-v8a]="491b1b6e287fdfe5e0e1ffa918f5e5556299cb14bea7b7b8a0c19468f4156193"
+  [armeabi-v7a]="fd2ab3cac78d88c89e8240900ac00c0548a538d225b44de4d083c13c8b1c792d"
+  [x86_64]="9cd971c6a7fc3ec3ea5c22c516ca346c7e395d665cde794e2319e596ec25719b"
+)
 
 mkdir -p src/main/assets
 if [[ -f "$EMBEDDING_ONNX" ]]; then
@@ -66,30 +79,41 @@ actual=$(sha256sum "$EMBEDDING_ONNX" | cut -d' ' -f1)
 [[ "$actual" == "$EMBEDDING_SHA256" ]] || { echo "CHECKSUM MISMATCH for $EMBEDDING_ONNX" >&2; exit 1; }
 echo "checksum OK: $EMBEDDING_ONNX"
 
+sherpa_lib_ok() {  # sherpa_lib_ok <abi>: present and the pinned bytes
+  local f="src/main/jniLibs/$1/$SHERPA_LIB"
+  [[ -f "$f" ]] && [[ "$(sha256sum "$f" | cut -d' ' -f1)" == "${SHERPA_LIB_SHA256[$1]}" ]]
+}
+
 already_have_all_libs=true
-for abi in "${SHERPA_ABIS[@]}"; do
-  for lib in "${SHERPA_LIBS[@]}"; do
-    [[ -f "src/main/jniLibs/$abi/$lib" ]] || already_have_all_libs=false
-  done
+for abi in "${!SHERPA_LIB_SHA256[@]}"; do
+  sherpa_lib_ok "$abi" || already_have_all_libs=false
 done
 
 if [[ "$already_have_all_libs" == true ]]; then
-  echo "skip (exists): sherpa-onnx native libs"
+  echo "skip (exists): sherpa-onnx v${SHERPA_VERSION} native libs"
 else
-  echo "fetching sherpa-onnx v1.13.7 Android native libs..."
+  # Also the path a version bump takes on a checkout that has the previous libraries: they fail
+  # the checksum above and are replaced here, each moved into place only once it holds.
+  echo "fetching sherpa-onnx v${SHERPA_VERSION} Android native libs..."
   "${CURL[@]}" -o "$tmp_dir/sherpa.tar.bz2" "$SHERPA_TARBALL_URL"
   actual=$(sha256sum "$tmp_dir/sherpa.tar.bz2" | cut -d' ' -f1)
   [[ "$actual" == "$SHERPA_TARBALL_SHA256" ]] || {
     echo "CHECKSUM MISMATCH for sherpa-onnx tarball" >&2; exit 1;
   }
   tar xjf "$tmp_dir/sherpa.tar.bz2" -C "$tmp_dir"
-  for abi in "${SHERPA_ABIS[@]}"; do
+  for abi in "${!SHERPA_LIB_SHA256[@]}"; do
+    actual=$(sha256sum "$tmp_dir/jniLibs/$abi/$SHERPA_LIB" | cut -d' ' -f1)
+    [[ "$actual" == "${SHERPA_LIB_SHA256[$abi]}" ]] || {
+      echo "CHECKSUM MISMATCH for $abi/$SHERPA_LIB inside the tarball" >&2; exit 1;
+    }
     mkdir -p "src/main/jniLibs/$abi"
-    for lib in "${SHERPA_LIBS[@]}"; do
-      cp -v "$tmp_dir/jniLibs/$abi/$lib" "src/main/jniLibs/$abi/$lib"
-    done
+    cp "$tmp_dir/jniLibs/$abi/$SHERPA_LIB" "src/main/jniLibs/$abi/$SHERPA_LIB.part"
+    mv -v "src/main/jniLibs/$abi/$SHERPA_LIB.part" "src/main/jniLibs/$abi/$SHERPA_LIB"
   done
-  echo "checksum OK: sherpa-onnx native libs"
 fi
+for abi in "${!SHERPA_LIB_SHA256[@]}"; do
+  sherpa_lib_ok "$abi" || { echo "CHECKSUM MISMATCH for $abi/$SHERPA_LIB" >&2; exit 1; }
+  echo "checksum OK: src/main/jniLibs/$abi/$SHERPA_LIB"
+done
 
 echo "done."

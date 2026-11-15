@@ -1,6 +1,11 @@
 // Kaldi-style log-mel filterbank, ported from kaldi-native-fbank v1.22.3 (the version
 // sherpa-onnx v1.13.7 builds against; Apache-2.0) with exactly the options sherpa-onnx's
-// SpeakerEmbeddingExtractorGeneralImpl uses for a 3D-Speaker model:
+// SpeakerEmbeddingExtractorGeneralImpl uses for a 3D-Speaker model.
+// The Android app runs sherpa-onnx v2.0.1 since 2026-11-16 (DEVELOPMENT_PLAN.md §61), which
+// builds against kaldi-native-fbank v1.22.4. Compared for that bump: sherpa's features.{h,cc}
+// and speaker-embedding-extractor-general-impl.h are byte-identical between the two versions, and
+// v1.22.4's only change in the ported files makes the log floor configurable (use_log_floor,
+// eps) with defaults that are this file's Math.max(energy, FLT_EPSILON). So nothing here moved:
 //
 //   FeatureExtractorConfig (sherpa-onnx/csrc/features.h defaults, nothing overridden except
 //   sampling_rate and normalize_samples from the model's metadata):

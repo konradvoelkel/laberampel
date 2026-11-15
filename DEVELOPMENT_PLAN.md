@@ -3758,3 +3758,96 @@ the point is the published APK.
 onnxruntime underneath can round differently on another architecture, so the accuracy fixture on
 the Pixel is the check that counts; the corpus measurements of §29-§30 were not re-run, and with
 identical embeddings on the machine that produced them there is no reason they would move.
+
+## 61. sherpa-onnx 2.0.1 (2026-11-16)
+
+The owner's decision after §60. The native library the app vendors, the research pin and the
+comments of the browser port move from 1.13.7 to 2.0.1; the reason is §60's (the GPL code linked
+into 1.13.7's all-features library). **Nothing is published**: `/download/` still serves 0.1.4,
+which contains 1.13.7, so the reason is only served by the next release.
+
+### 61.1 What changed
+
+- **`app/scripts/fetch_vendored_deps.sh`**: the archive (`v2.0.1`, sha256 `fe1c9cef…`), and a
+  defect the bump would have walked into. The script's skip path for the libraries asked only
+  whether the three files existed -- the model next to it has had its checksum on the skip path
+  since §55.2, the libraries never did. So on any checkout that already had libraries, raising the
+  URL would have printed "skip (exists)" and built an APK around 1.13.7 with every document saying
+  2.0.1. (CI would not have shown it: `actions/checkout` cleans the workspace, §55.3.) The script
+  now pins one SHA-256 per ABI, treats a library that fails it as absent, checks the freshly
+  unpacked one before moving it into place, and verifies all three at the end on both paths.
+  Exercised here on exactly that case: the 1.13.7 libraries were replaced on the first run, the
+  second run took the skip path with three "checksum OK" lines.
+- **The vendored Kotlin** did not change beyond the version in `Speaker.kt`'s header. Upstream's
+  `Speaker.kt`, `SpeakerEmbeddingExtractorConfig.kt`, `OnlineStream.kt` and the JNI glue for them
+  are byte-identical between the two tags, and the vendored copies equal 2.0.1's text.
+- **`research/requirements.txt`**: `sherpa-onnx==2.0.1`. The wheel brings its own
+  `libonnxruntime.so` (1.28.2; 1.27.1 before), separate from the pinned `onnxruntime` and without
+  the telemetry SDK's strings.
+- **`web/`**: no code. `js/pipeline/fbank.js` is a port of kaldi-native-fbank 1.22.3 with sherpa's
+  options; 2.0.1 builds against 1.22.4. sherpa's `features.{h,cc}` and
+  `speaker-embedding-extractor-general-impl.h` are byte-identical between the tags, and
+  1.22.3 → 1.22.4 is two commits whose only change in the ported files makes the log floor
+  configurable (`use_log_floor`, `eps`), defaulting to the old `log(max(e, FLT_EPSILON))` that the
+  port implements; sherpa sets neither. The comments and `THIRD_PARTY_PROVENANCE.md` say so. The
+  parity fixture was regenerated (below), which changed one line of its JSON.
+
+### 61.2 Verified
+
+**On the Pixel 10 Pro (arm64, Android 17), the check §60 named as the one that counts.** The
+owner's release-signed 0.1.4 is installed there and a debug build cannot replace it, so the
+debug build ran beside it under an `applicationIdSuffix` set from a Gradle init script -- kept
+afterwards as `app/scripts/side_by_side.init.gradle`, with a different suffix than the run used.
+The owner's app and its data were not touched, and the side-by-side package is gone again. Same
+tree, same build, once with each set of libraries:
+
+- A scratch instrumented test (not committed) embedded 28 three-second windows -- 11 from
+  `diarization_accuracy_fixture.wav`, 17 from `composed5_fixture.wav` -- and logged the SHA-256 of
+  each vector's float bits. **28 of 28 identical between 1.13.7 and 2.0.1 on arm64.**
+- `DiarizationAccuracyTest`, `ComposedSessionShareErrorTest`, `SpeakerEmbedderTest` and
+  `VadSileroParityTest` passed under both, and the two accuracy tests' log lines are identical to
+  the last printed digit: on the 120 s composed fixture (five AMI speakers, one clip, §30.2's
+  caveat applies to any wider reading) 5 displayed speakers for a true 5, mean share error
+  5.4 pp, worst 6.9 pp; on the 75 s ES2002a clip an overlap of 0.915. The x86_64 emulator
+  logged the same three lines digit for digit the same night, so on these fixtures every segment
+  lands in the same slot on both architectures. (That compares attributions, not vectors: the
+  embeddings were compared before and after on each architecture, not across them.)
+- The arm64 debug APK that ran the second pass was opened afterwards: the library inside it is
+  2.0.1's (`491b1b6e…`).
+- A by-product: this was the first time the tree's onnxruntime-android 1.32.0 (§59) and Kotlin
+  2.4.21 (§57) ran on arm64 at all. `VadSileroParityTest` passing there says the 1.32.0 library
+  loads and decides every frame as the reference does. The privacy audit and the two lock tests
+  of §58 were not among the five classes, so they remain emulator-only.
+
+**On the emulator** (Pixel_9_Pro_XL AVD, API 36, x86_64): `lintDebug` with no issues, 46
+instrumented tests with 0 failures, `assembleRelease`, and the signed x86_64 release through
+`app/scripts/drive_release.sh`: fourteen screenshots, both session modes, both orientations, no
+crash, process alive, uninstalled. The 157 unit tests and the 24 goldens were up to date in that
+run -- none of their inputs changed -- and ran again after the header edit in `Speaker.kt`. The
+three release slices were opened: each holds 2.0.1's library. The libraries are 16 KB-aligned on
+all three ABIs.
+
+**Size.** The arm64 release slice is 89,738,030 bytes, 526,904 more than with 1.13.7 (§59).
+
+**Research harness:** 65 tests pass under 2.0.1. `web/test/fixtures/gen_embedding_fixture.py` was
+run twice: under 1.13.7 it reproduced the committed clips and JSON byte for byte, under 2.0.1 all
+five embeddings are bit for bit the same and only the `harness` line differs (it now names 2.0.1,
+and no longer names the pip `onnxruntime`, which that path never used).
+
+**Browser app:** `web/vendor/` was fetched again (§57.1 had left it absent), and `npm test`
+passes 86 of 86, the embedding parity against the regenerated fixture among them. This is the
+browser suite's first run since 2026-10-08.
+
+### 61.3 Not verified
+
+- **The release build on a phone.** arm64 was tested as a debug build, R8 as an x86_64 release;
+  the two together -- the arm64 release slice on the Pixel -- were not, because installing it
+  would replace the owner's 0.1.4 with an unpublished build that cannot be rolled back without
+  losing the app's data. The ProGuard rules and the bound classes are unchanged.
+- **armeabi-v7a** has never run anywhere, before or after.
+- **A session with real voices**, and the corpus measurements of §29-§30 (not re-run; with
+  bit-identical embeddings on both architectures there is nothing for them to measure).
+- **CI** had not seen it at the time of writing. Both jobs fetch through the changed script, so
+  its first run is also the first run of that script on a clean checkout.
+- **The licence question itself** is not answered by this file: the bump removes the GPL code
+  from the tree and from the next build, not from the 0.1.4 that is published.

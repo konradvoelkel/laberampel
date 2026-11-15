@@ -7,7 +7,11 @@ Five short (0.5–1.2 s) 16 kHz mono 16-bit PCM clips cut from
 see `app/src/androidTest/assets/diarization_accuracy_fixture_ATTRIBUTION.md` for the corpus
 attribution) at the speech runs the VAD reference marks, and the ERes2Net embedding of each clip
 as produced by the research harness (`laberampel_research.speaker_embedding.SpeakerEmbedder`,
-sherpa_onnx 1.13.7 on onnxruntime 1.28.0, the same path the Android app uses).
+sherpa_onnx 2.0.1, the same path the Android app uses). Regenerated on 2026-11-16 for the bump
+from 1.13.7 (`DEVELOPMENT_PLAN.md` §61): the five clips and all five embeddings came out bit for
+bit as before, so only the `harness` line of the JSON changed. That line used to name
+"onnxruntime 1.28.0" as well; the embedding path never used the pip `onnxruntime` package, the
+sherpa-onnx wheel brings its own (1.28.2 in 2.0.1).
 
 Regenerate with (from `research/`):
 

@@ -61,7 +61,7 @@ Model metadata (read from the file): `framework=3d-speaker`, `sample_rate=16000`
 
 ## Not vendored: sherpa-onnx wasm (v1.13.7)
 
-Inspected, not used. `sherpa-onnx-wasm-simd-v1.13.7-speaker-diarization.tar.bz2`
+Inspected on 2026-09-20 at the version the app ran then, not used; not re-inspected for v2.0.1. `sherpa-onnx-wasm-simd-v1.13.7-speaker-diarization.tar.bz2`
 (SHA-256 `f197725498893010a8da8f18c62ee67c62ed7294ab33d68a0b182211fcba0b7d`) exports only the
 `OfflineSpeakerDiarization` C API and bakes a pyannote segmentation model plus an embedding model
 into its `.data`; no `SpeakerEmbeddingExtractor` symbols. `sherpa-onnx-wasm-simd-v1.13.7-vad.tar.bz2`
@@ -77,6 +77,14 @@ own `VoiceActivityDetector`, whose hang-time semantics differ from android-vad's
   `feature-fbank.cc`, `mel-computations.cc`, `feature-functions.cc`, `online-feature.cc`, with the
   option values from sherpa-onnx v1.13.7 `sherpa-onnx/csrc/features.{h,cc}` and
   `speaker-embedding-extractor-general-impl.h`.
+  **Checked against sherpa-onnx v2.0.1 on 2026-11-16** (`DEVELOPMENT_PLAN.md` §61), the version the
+  Android app runs since then: those three sherpa files are byte-identical to v1.13.7's; v2.0.1
+  pins kaldi-native-fbank v1.22.4 (tarball SHA-256
+  `257fea639585ca6ee00860493bb9d7ab32488b8a5407ffe434c1f361ea545fae` per its cmake file), whose
+  diff to v1.22.3 touches only `feature-fbank.{h,cc}` among the ported files: the log floor
+  became configurable (`use_log_floor`, `eps`), with defaults equal to the old hard-coded
+  `log(max(e, FLT_EPSILON))` that the port implements, and sherpa sets neither. The port did not
+  change, and the parity fixture regenerated under 2.0.1 has the same embeddings bit for bit.
 - `js/pipeline/vad_silero.js` is a port of `research/src/laberampel_research/vad_silero.py`,
   itself a port of android-vad 2.0.6's `VadSilero.kt` (MIT).
 

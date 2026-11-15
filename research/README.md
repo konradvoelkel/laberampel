@@ -66,7 +66,8 @@ passed — the manual `am instrument` route avoids that footgun entirely.
 ## Setup
 
 **Python 3.13**, with the pins in `requirements.txt` -- `onnxruntime==1.32.0` to match the app
-exactly (`DEVELOPMENT_PLAN.md` §13, §59), `sherpa-onnx==1.13.7`, `scipy`, `simpleder`.
+exactly (`DEVELOPMENT_PLAN.md` §13, §59), `sherpa-onnx==2.0.1` (with the app since §61; its wheel brings its own onnxruntime, 1.28.2,
+without telemetry), `scipy`, `simpleder`.
 
 **onnxruntime's telemetry is on by default in this wheel** (since 1.29.0), and this machine has a
 network. Importing `laberampel_research` sets `ORT_DISABLE_TELEMETRY=1`, which is why every script

@@ -46,7 +46,7 @@ def main() -> None:
         "model_sha256": MODEL_SHA256,
         "source": "app/src/androidTest/assets/vad_parity_fixture.wav (AMI corpus excerpt, CC BY 4.0)",
         "sample_rate": 16000,
-        "harness": "laberampel_research.speaker_embedding.SpeakerEmbedder (sherpa_onnx 1.13.7, onnxruntime 1.28.0)",
+        "harness": "laberampel_research.speaker_embedding.SpeakerEmbedder (sherpa_onnx 2.0.1)",
         "clips": [],
     }
     for k, (a, b) in enumerate(clips):

@@ -1,0 +1,19 @@
+// Not part of any normal build. Lets a debug build and its instrumented tests run on a phone
+// that has the release-signed app installed, without touching that app or its data: a debug build
+// cannot replace it (different signature), and uninstalling it would delete the owner's
+// remembered speakers. With this init script the debug build gets its own application id, sits
+// beside the installed app, and connectedDebugAndroidTest removes it again afterwards.
+//
+//   ANDROID_SERIAL=<phone> ./gradlew --init-script app/scripts/side_by_side.init.gradle \
+//     connectedDebugAndroidTest \
+//     -Pandroid.testInstrumentationRunnerArguments.class=com.example.laberampel.SpeakerEmbedderTest
+//
+// First used for DEVELOPMENT_PLAN.md §61.2. Pipeline tests only: nothing here was tried with the
+// UI tests, which would light up and drive a phone the owner may be holding. Never pass this to a
+// release build -- the application id of what is published must not change. The next ordinary
+// build puts the normal id back into build/outputs.
+allprojects {
+    pluginManager.withPlugin('com.android.application') {
+        extensions.getByName('android').defaultConfig.applicationIdSuffix = '.sidebyside'
+    }
+}

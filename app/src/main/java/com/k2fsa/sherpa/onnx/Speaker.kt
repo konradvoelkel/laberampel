@@ -1,4 +1,5 @@
-// Vendored from https://github.com/k2-fsa/sherpa-onnx/blob/v1.13.7/sherpa-onnx/kotlin-api/Speaker.kt
+// Vendored from https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.1/sherpa-onnx/kotlin-api/Speaker.kt
+// (taken at v1.13.7; upstream's file is byte-identical at v2.0.1, compared 2026-11-16, §61).
 // See app/THIRD_PARTY_PROVENANCE.md. Trimmed to only SpeakerEmbeddingExtractor -- upstream also
 // defines SpeakerEmbeddingManager and a SpeakerRecognition singleton for speaker enrollment/
 // search, neither used by this project. Must stay in this package with unchanged class/method

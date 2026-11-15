@@ -85,6 +85,12 @@ card, reviewing the German copy, Play Console).
 - Install the `app-arm64-v8a-*` APK slice on the Pixel, not the universal one. Do not drive the
   arm64 slice on the x86_64 emulator: its ARM translation segfaults in native code the moment a
   session starts (§52), which says nothing about the build.
+- **Instrumented tests on the Pixel run beside the owner's app, not instead of it** (§61.2): the
+  release-signed build there cannot be replaced by a debug build, and uninstalling it deletes the
+  owner's remembered speakers. `./gradlew --init-script app/scripts/side_by_side.init.gradle
+  connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=…` gives the debug
+  build its own application id for that run. Pipeline test classes only; set `ANDROID_SERIAL`, or
+  Gradle also runs them on whatever emulator is up.
 - The instrumented suite tests *debug*; any R8/ProGuard change needs the release build driven on
   a device: `./gradlew assembleRelease && app/scripts/drive_release.sh [--abi arm64-v8a]` (§51)
   walks every screen, both orientations, both session modes, screenshots each step, reads logcat
@@ -188,6 +194,14 @@ card, reviewing the German copy, Play Console).
   in `app/build.gradle.kts` and `ManifestPermissionsTest`; `LaberampelApp.attachBaseContext` sets
   `ORT_DISABLE_TELEMETRY=1`, held by a test that reads it back. A new ContentProvider from any
   dependency fails the build until the allowlist is changed deliberately, like a permission.
+- **sherpa-onnx is at 2.0.1** (§61, 2026-11-16; 1.13.7 before, and in the published 0.1.4): the
+  prebuilt `libsherpa-onnx-jni.so` is one binary for every sherpa feature, and up to 1.13.x that
+  linked in GPL code (espeak-ng) this app never called. A bump touches the archive checksum **and
+  the three per-ABI checksums** in `app/scripts/fetch_vendored_deps.sh` (a library that fails its
+  checksum is refetched; before §61 an existing one was kept silently), `research/requirements.txt`
+  and the provenance files. Before one: `strings` for licence surprises, `readelf` alignment, the
+  upstream Kotlin and JNI sources against the vendored ones, and embeddings compared before and
+  after **on the Pixel** (§61.2 has the recipe; 2.0.1's were bit-identical to 1.13.7's there).
 - **`proguard-rules.pro` keeps `com.k2fsa.sherpa.onnx.**`, `ai.onnxruntime.**` and
   `com.konovalov.vad.**` whole**: JNI resolves them by name.
 - **Never change `applicationId`** (`de.konradvoelkel.laberampel`); `namespace` stays
