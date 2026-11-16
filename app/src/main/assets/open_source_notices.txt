@@ -29,6 +29,15 @@ Source: https://github.com/snakers4/silero-vad
 ONNX Runtime
 Copyright (c) Microsoft Corporation
 Source: https://github.com/microsoft/onnxruntime
+Since its version 1.29, ONNX Runtime's Android library includes Microsoft's
+telemetry component and the two libraries that component uses; they are listed
+separately below. In this app the component is switched off and never started,
+and the app has no permission to use the internet (see the privacy policy,
+"A switched-off component inside the app").
+
+JSON for Modern C++ (nlohmann/json; inside ONNX Runtime's Android library)
+Copyright (c) 2013-2025 Niels Lohmann
+Source: https://github.com/nlohmann/json
 
 
 ===============================================================================
@@ -46,6 +55,12 @@ Copyright (c) Alibaba Group / ModelScope 3D-Speaker
 Source: https://github.com/modelscope/3D-Speaker
 Trained on VoxCeleb2; ONNX conversion distributed by k2-fsa/sherpa-onnx.
 
+Microsoft 1DS C/C++ telemetry SDK (cpp_client_telemetry; inside ONNX Runtime's
+Android library since ONNX Runtime 1.29 -- present in this app's files, switched
+off, never started)
+Copyright (c) Microsoft Corporation
+Source: https://github.com/microsoft/cpp_client_telemetry
+
 AndroidX / Jetpack libraries (core-ktx, activity and activity-compose, lifecycle,
 Jetpack Compose -- runtime, ui, foundation, material3 -- and their test
 counterparts)
@@ -59,6 +74,16 @@ Source: https://github.com/JetBrains/kotlin, https://github.com/Kotlin/kotlinx.c
 (The Dhaval2404 ColorPicker library, Apache 2.0, provided the per-speaker
 colour dialog up to 2026-09-20. It was replaced by an in-house picker of twelve
 fixed swatches and is no longer part of this app.)
+
+
+===============================================================================
+COMPONENTS IN THE PUBLIC DOMAIN
+===============================================================================
+
+SQLite (inside ONNX Runtime's Android library, used only by the switched-off
+telemetry component above)
+Source: https://www.sqlite.org/
+The authors of SQLite have dedicated its code to the public domain.
 
 
 ===============================================================================

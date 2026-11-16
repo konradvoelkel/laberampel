@@ -74,7 +74,33 @@ before.</li>
 see</h2>
 <p>Nothing. There is no server, no analytics, no crash reporting, and no
 account. We have no visibility into how you use the app, what it
-detects, or who you (or it) remember.</p>
+detects, or who you (or it) remember. One library inside the app
+contains a statistics component from its maker that is switched off; the
+next section says what it is and why it cannot run.</p>
+<h2 id="a-switched-off-component-inside-the-app">A switched-off
+component inside the app</h2>
+<p>Laberampel runs its speech models with ONNX Runtime, a library from
+Microsoft. Since its version 1.29 the Android edition of that library
+includes a Microsoft component for sending usage statistics
+("telemetry") to Microsoft. From Laberampel 0.1.5 on, that component's
+code is part of the app's files. It does not run, and it could not send
+anything if it did:</p>
+<ul>
+<li><strong>The app has no permission to use the internet.</strong> That
+applies to every part of it, this component included.</li>
+<li><strong>The piece that would start the component is removed</strong>
+from the app when it is built, along with the two network permissions
+the library asks for.</li>
+<li><strong>The library's own off switch for telemetry is set</strong>
+before any of the library's code runs.</li>
+</ul>
+<p>Automated tests check that the starting piece is absent from the
+installed app, that the switch is set, and that after a session the
+app's storage holds no file from the component. If you unpack the app
+you will still find the component's code and the address of a Microsoft
+server in it: that is the unused code described here. The browser app
+uses the web edition of ONNX Runtime, which does not contain the
+component.</p>
 <h2 id="permissions-this-app-requests-and-why">Permissions this app
 requests, and why</h2>
 <ul>

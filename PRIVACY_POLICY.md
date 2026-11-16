@@ -11,7 +11,8 @@ behavior as of this commit; keep
 this in sync with `CLAUDE.md`'s privacy guarantee and `DEVELOPMENT_PLAN.md` §5/§11.2 as the app
 changes, don't let it drift into an inaccurate claim in either direction — over- or under-stating
 what the app does is equally a problem for something making a privacy claim to strangers via an
-app store._
+app store. **The section "A switched-off component inside the app" and the sentence pointing to it
+were added on 2026-11-16 (`DEVELOPMENT_PLAN.md` §61.5) and approved by the owner the same day.**_
 
 ## What Laberampel does
 
@@ -54,7 +55,28 @@ that same voice automatically in a future session without you re-entering their 
 ## What we (the developer) can see
 
 Nothing. There is no server, no analytics, no crash reporting, and no account. We have no visibility
-into how you use the app, what it detects, or who you (or it) remember.
+into how you use the app, what it detects, or who you (or it) remember. One library inside the
+app contains a statistics component from its maker that is switched off; the next section says
+what it is and why it cannot run.
+
+## A switched-off component inside the app
+
+Laberampel runs its speech models with ONNX Runtime, a library from Microsoft. Since its version
+1.29 the Android edition of that library includes a Microsoft component for sending usage
+statistics ("telemetry") to Microsoft. From Laberampel 0.1.5 on, that component's code is part
+of the app's files. It does not run, and it could not send anything if it did:
+
+- **The app has no permission to use the internet.** That applies to every part of it, this
+  component included.
+- **The piece that would start the component is removed** from the app when it is built, along
+  with the two network permissions the library asks for.
+- **The library's own off switch for telemetry is set** before any of the library's code runs.
+
+Automated tests check that the starting piece is absent from the installed app, that the switch
+is set, and that after a session the app's storage holds no file from the component. If you
+unpack the app you will still find the component's code and the address of a Microsoft server in
+it: that is the unused code described here. The browser app uses the web edition of ONNX
+Runtime, which does not contain the component.
 
 ## Permissions this app requests, and why
 

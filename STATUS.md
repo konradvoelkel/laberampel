@@ -1,6 +1,8 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-16 (§61.4: **0.1.5 published** -- `/download/` serves the signed APKs,
+_Last reviewed: 2026-11-16 (§61.5: the privacy policy now says that the APK contains
+onnxruntime's telemetry SDK, switched off, and why it cannot run -- approved by the owner and
+live on `/privacy`; the matching licence notices wait for 0.1.6. §61.4: **0.1.5 published** -- `/download/` serves the signed APKs,
 tagged `v0.1.5`, the arm64 file driven on the Pixel and the x86_64 one on the emulator before the
 deploy, checksums verified live, tree moved to versionCode 8 / 0.1.6. §61: **sherpa-onnx 1.13.7 -> 2.0.1**, which takes the GPL-licensed
 espeak-ng out of the vendored library; on the Pixel, arm64, 28 of 28 embeddings and both accuracy
@@ -237,6 +239,10 @@ both apps ship (§35.1).
   directory (`run-as` needs a debuggable build), and Play's view of an APK that contains a
   disabled SDK. Published with 0.1.5 on 2026-11-16 (§61.4), whose arm64 release slice was driven
   on the Pixel first.
+- **The licence notices in a released build** (§61.5): the disclosure of the switched-off
+  telemetry SDK is approved by the owner and **live on `/privacy` since 2026-11-16**; the three
+  new entries in `open_source_notices.txt` are in the tree only and reach users with 0.1.6.
+  There is no German version of the policy.
 - **sherpa-onnx 2.0.1 and onnxruntime 1.32.0 in real use** (§61): published as 0.1.5 on
   2026-11-16. Before the deploy the arm64 release slice was driven on the Pixel (fourteen
   screens, a Voices and a Level-only session, no crash) and a debug build had shown 28 of 28

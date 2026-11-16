@@ -3905,3 +3905,37 @@ tests and goldens unchanged. A pages-only deploy between releases now needs
   `open_source_notices.txt` says so. Someone who unpacks the APK will find the strings.
 - A session with real voices on 0.1.5; armeabi-v7a, which ships inside the universal APK and
   has never run anywhere.
+
+### 61.5 A disclosure of the switched-off SDK (2026-11-16)
+
+§61.4's first open point, drafted at the owner's request, **approved by the owner and deployed
+the same day** (below). Three files:
+
+- **`PRIVACY_POLICY.md`**: a new section, "A switched-off component inside the app", after "What
+  we (the developer) can see", and one sentence in that section pointing to it. It says what the
+  component is (Microsoft's telemetry inside ONNX Runtime's Android library since 1.29, in the
+  app's files from 0.1.5), the three reasons it cannot run or send (no internet permission; the
+  starting provider and the two network permissions removed at build time; the off switch set
+  before the library's code runs), what the tests check, that someone unpacking the APK will
+  find the code and a Microsoft server address, and that the browser app's web build does not
+  contain it (no such string in the vendored wasm or its two modules). The file's preamble,
+  which is not rendered, records the approval. `web/privacy.html` is regenerated from it.
+- **`app/src/main/assets/open_source_notices.txt`**: a note under ONNX Runtime, and three
+  entries for what its Android library links in since 1.29 -- Microsoft's 1DS C/C++ telemetry
+  SDK (`cpp_client_telemetry`, Apache-2.0), nlohmann/json (MIT) and SQLite (public domain, a
+  new heading). Licences and copyright lines were looked up, not remembered: the SDK's and
+  nlohmann's from their repositories, the set from onnxruntime 1.32.0's `ThirdPartyNotices.txt`
+  and from the strings in `libonnxruntime.so`.
+
+**The policy is live.** A pages-only deploy (`DOWNLOAD_VERSION=0.1.5 KEEP_DOWNLOAD=1
+APK_BUILD_DATE=2026-11-16`) moved 20 files: `/privacy` and the browser app's `/app/privacy.html`
+with their compressed copies, `app/sw.js` with the new cache hash `laberampel-web-9bee2f5769de`,
+the two landing pages by timestamp only. Verified after: both pages 200 and carrying the section,
+the repo-only preamble on neither, `SHA256SUMS` byte for byte as before, both APKs 200 at their
+published sizes, the landing page still "Version 0.1.5, built 2026-11-16".
+
+**The notices are not live**: they are an app asset, so they reach users with the next release
+(0.1.6), not before. Until then 0.1.5's in-app licence list does not name the SDK. Checked: lint,
+unit tests and goldens pass with the changed asset, the browser suite passes, the rendered
+section reads as written. Not done: a German version (there is none of the policy at all), and
+the landing pages, whose sentence "nothing can leave the phone" stays true and was left alone.
