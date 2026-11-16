@@ -29,7 +29,7 @@ pre-swap results.
 ## `app/src/main/jniLibs/{arm64-v8a,armeabi-v7a,x86_64}/libsherpa-onnx-jni.so`
 
 Prebuilt native library from k2-fsa/sherpa-onnx **v2.0.1**'s Android release (since 2026-11-16,
-`DEVELOPMENT_PLAN.md` §61; v1.13.7 before, and in the published 0.1.4) — see
+`DEVELOPMENT_PLAN.md` §61; published with 0.1.5; v1.13.7 before, up to the published 0.1.4) — see
 `DEVELOPMENT_PLAN.md` §4 Phase 2 for why sherpa-onnx's own feature-extraction code is used here
 instead of a hand-rolled Kotlin mel-filterbank (candidate B's c0 bug in `research/` is the
 concrete example of how that goes wrong silently). No NDK build performed by this project; this

@@ -1,10 +1,12 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-16 (§61: **sherpa-onnx 1.13.7 -> 2.0.1**, which takes the GPL-licensed
+_Last reviewed: 2026-11-16 (§61.4: **0.1.5 published** -- `/download/` serves the signed APKs,
+tagged `v0.1.5`, the arm64 file driven on the Pixel and the x86_64 one on the emulator before the
+deploy, checksums verified live, tree moved to versionCode 8 / 0.1.6. §61: **sherpa-onnx 1.13.7 -> 2.0.1**, which takes the GPL-licensed
 espeak-ng out of the vendored library; on the Pixel, arm64, 28 of 28 embeddings and both accuracy
 tests' numbers are identical between the two versions, the emulator and the research and browser
 suites are green, the fetch script now checksums each library so a bump cannot silently keep the
-old one; not published, and the arm64 *release* slice has not been on the phone. §60: a look at sherpa-onnx 2.0.1 -- the sources this app binds to are
+old one. §60: a look at sherpa-onnx 2.0.1 -- the sources this app binds to are
 byte-identical to 1.13.7's, 16 of 16 embeddings byte-identical in Python, 46 instrumented green on
 the emulator with the libraries swapped in, and **a reason to do it: 1.13.7's library contains
 GPL-licensed espeak-ng, which upstream removed in 2.0.0**; nothing changed for it yet. §59:
@@ -86,9 +88,9 @@ enrolment ("say your name"), a table ring view, loudness, a level-only Lärmampe
 adults-vs-children mode (§34, §35). Verified on the emulator, in Chrome, and (Android, earlier
 work) on the owner's Pixel 10 Pro; signed release build; measured accuracy across four public
 corpora. Not yet in anyone else's hands: repo private, no Play track; **`laberampel.de` is live** since 2026-09-20 (§37): landing page,
-`/privacy`, the browser app at `/app/`, the 0.1.4 APKs at `/download/` (§52.2, driven on the emulator and the Pixel;
+`/privacy`, the browser app at `/app/`, the 0.1.5 APKs at `/download/` (§61.4, driven on the emulator and the Pixel; 0.1.4 until 2026-11-16, §52.2;
 since §45 (deployed 2026-10-07) every page also carries an Open Graph card;
-the Pixel carries the unpublished 0.1.4 since 2026-10-08, §52). Of everything
+the Pixel carries the published 0.1.5 bytes since 2026-11-16, §61.4). Of everything
 built on 2026-09-20, enrolment, turns and the ring met a real microphone once, in the owner's own
 session on 2026-10-08 (§52); the rest has not.
 
@@ -165,7 +167,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
 Build: AGP 9.5.1 / Kotlin 2.4.21 (+ its Compose compiler plugin) / Gradle 9.8.2 (§48, §54, §57), Compose BOM
 2026.09.00 (ui 1.12.1, material3 1.4.0), compileSdk 37, targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
-`applicationId de.konradvoelkel.laberampel`, published at `versionCode 6` / `0.1.4` (§52.2), tree at 7 / 0.1.5; R8 on release
+`applicationId de.konradvoelkel.laberampel`, published at `versionCode 7` / `0.1.5` (§61.4), tree at 8 / 0.1.6; R8 on release
 (verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
@@ -233,17 +235,13 @@ both apps ship (§35.1).
   the arm64 library loads and computes the same VAD decisions. Not looked at: the privacy audit
   and the two lock tests on arm64 or a phone, the release build there, the release build's data
   directory (`run-as` needs a debuggable build), and Play's view of an APK that contains a
-  disabled SDK. The published 0.1.4 still has 1.28.0.
-- **sherpa-onnx 2.0.1 as a release build on a phone** (§61): done in the tree and verified on
-  2026-11-16 -- on the Pixel as a debug build beside the installed 0.1.4 (28 of 28 embeddings
-  bit-identical to 1.13.7's, the accuracy fixtures' numbers identical), on the x86_64 emulator
-  with lint, 46 instrumented and the release drive. The arm64 release slice of `bf663d8`
-  (0.1.5, versionCode 7, untagged, unpublished) is **installed on the Pixel since 2026-11-16**,
-  at the owner's request, as an update over 0.1.4; it cold-starts without a crash. Not done: a
-  session on that build on the phone, with real voices or at all (the embedding library loads
-  only when one starts), and armeabi-v7a anywhere.
-  **The published 0.1.4 still contains 1.13.7**, so the licence reason for the bump is only
-  served by the next release; whether 0.1.4 should stay up until then is the owner's call.
+  disabled SDK. Published with 0.1.5 on 2026-11-16 (§61.4), whose arm64 release slice was driven
+  on the Pixel first.
+- **sherpa-onnx 2.0.1 and onnxruntime 1.32.0 in real use** (§61): published as 0.1.5 on
+  2026-11-16. Before the deploy the arm64 release slice was driven on the Pixel (fourteen
+  screens, a Voices and a Level-only session, no crash) and a debug build had shown 28 of 28
+  embeddings bit-identical to 1.13.7's there. Not done: a session with real voices on 0.1.5,
+  armeabi-v7a anywhere, the privacy audit and the lock tests on arm64.
 - **The Compose UI on a physical device** (§46.7, §52): every screen of release 0.1.4 was driven
   on the Pixel 10 Pro on 2026-10-08 by script -- settings to its end, licences, For the room, the
   rationale, a Voices and a Level-only session in both orientations, the ring, the frozen summary,
@@ -294,8 +292,8 @@ both apps ship (§35.1).
 - **The magenta brand on a real screen** (§38): verified in Chrome, in the re-recorded Paparazzi
   goldens, on the emulator (every release build since 0.1.1) and, since 2026-10-08, on the Pixel's
   OLED in the dark theme (§52's screenshots); the light theme has not been on the Pixel.
-  `laberampel.de` carries it since 2026-09-24, and `/download/` serves the signed **0.1.4** since
-  2026-10-08 (tagged `v0.1.4`; `assembleRelease` now refuses until versionCode passes 6). The store screenshots were retaken at 0.1.1 (§38.6)
+  `laberampel.de` carries it since 2026-09-24, and `/download/` serves the signed **0.1.5** since
+  2026-11-16 (tagged `v0.1.5`; `assembleRelease` now refuses until versionCode passes 7). The store screenshots were retaken at 0.1.1 (§38.6)
   — `02_main_listening_light` still shows a session with no bars, because the emulator has no
   microphone; a real-conversation screenshot needs the Pixel.
 - **How a shared `laberampel.de` link actually renders** (§45): deployed and verified live on
@@ -313,11 +311,11 @@ both apps ship (§35.1).
    been on the Pixel (§52); step 4 of §47.5 -- adaptive layout and a baseline profile -- waits for
    a tablet or a slow phone to measure on. The §50 storage dialog could not be observed on this
    phone: it had no pre-§50 store. Settings says "0 von 8 belegt".
-0. **Owner, ten minutes with the Pixel** (0.1.4 is installed and left in place): TalkBack on, walk
+0. **Owner, ten minutes with the Pixel** (0.1.5 is installed and left in place since 2026-11-16): TalkBack on, walk
    the setup screen, the settings dialog and a session; open the rename, colour, remember and
    forget dialogs on a real card; and run two sessions in a row with the same name typed into a
-   different tile, which is what would confirm §52.4 on hardware (the fix needs a build newer
-   than the installed 0.1.4).
+   different tile, which is what would confirm §52.4 on hardware (the fix needed a build newer
+   than 0.1.4; the installed 0.1.5 is one).
 1. **Owner, 15 minutes in a room**: the replay recordings (§29.4 W0.3) and, while set up, the
    three-way capture-source comparison (W1.4) with the debug build. Produces the first
    phone-microphone numbers this project has.

@@ -3763,8 +3763,8 @@ identical embeddings on the machine that produced them there is no reason they w
 
 The owner's decision after §60. The native library the app vendors, the research pin and the
 comments of the browser port move from 1.13.7 to 2.0.1; the reason is §60's (the GPL code linked
-into 1.13.7's all-features library). **Nothing is published**: `/download/` still serves 0.1.4,
-which contains 1.13.7, so the reason is only served by the next release.
+into 1.13.7's all-features library). The bump itself published nothing; the release that
+carries it is §61.4, the next morning.
 
 ### 61.1 What changed
 
@@ -3857,3 +3857,51 @@ browser suite's first run since 2026-10-08.
   its first run is also the first run of that script on a clean checkout.
 - **The licence question itself** is not answered by this file: the bump removes the GPL code
   from the tree and from the next build, not from the 0.1.4 that is published.
+
+### 61.4 Published as 0.1.5 (2026-11-16)
+
+On the owner's word the next morning. **versionCode 7, versionName 0.1.5**, tagged `v0.1.5`
+(annotated, like `v0.1.4`) at `c584bea`, the commit the APKs were built from; `apksigner` reports
+`442aefdb…654a` on both published files, unchanged since 0.1.0. Against 0.1.4 it carries
+everything since §52.2 -- among it §52.4's fix, Kotlin 2.4.21 (§57), onnxruntime-android 1.32.0
+with its telemetry switched off twice (§58, §59) and sherpa-onnx 2.0.1 (§61).
+
+**The published bytes were driven before the deploy, on both architectures**, which §52.2 could
+not say. Release packaging is not byte-reproducible here (the arm64 slice installed the night
+before was `b17514cc…`, the morning's rebuild of the same sources `47da8803…`), so the morning's
+files are the ones that were tested and shipped, compared by `cmp` at each step:
+
+- x86_64 on the Pixel_9_Pro_XL AVD through `app/scripts/drive_release.sh`: fourteen screens, no
+  crash.
+- **arm64 on the Pixel 10 Pro**, German, `--keep`, installed over the previous night's build:
+  fourteen screens, a Voices session ("Hört zu", learning voices) in both orientations, a
+  Level-only session, no crash, process alive. This is the first session the R8 build of this
+  tree ran on arm64, i.e. the first time 2.0.1's library loaded there outside a debug build.
+  The first attempt had three steps "MISSING": the phone was dozing behind its lock screen and
+  the script's wake-then-swipe came too early to dismiss it, so the settings dialog was looked
+  for on the keyguard; the screenshots show exactly that. The second run started from an
+  unlocked screen and is the one counted. The script's `awake()` wants a pause between the two.
+
+**Deployed**, 42 files by rsync's count: both 0.1.5 APKs in, `SHA256SUMS` rewritten, both 0.1.4
+APKs removed by `--delete`, the three pages and their compressed copies, and under `/app/` the
+changed `fbank.js` (comments only, §61.1) and `THIRD_PARTY_PROVENANCE.md`, hence a new app cache
+hash `laberampel-web-d54882db5927`; the vendored files went up again by timestamp only, because
+`web/vendor/` was refetched (§61.2). Verified after: the live `SHA256SUMS` equals the local build
+byte for byte and both downloaded APKs pass `sha256sum -c` (`47da8803…` arm64, 89 738 030 B;
+`c6b275b6…` universal, 248 106 258 B), both paths 200, the 0.1.4 names 404, `/`, `/de`,
+`/privacy`, `/app/`, `/docs/rationale/` 200, `www.` still 301, Brotli still served (2 346 B on
+the wire for the landing page), both landing pages read "Version 0.1.5", built 2026-11-16.
+
+**The tree moved to versionCode 8 / 0.1.6** (§38.5); `verifyVersionCodeBumped` passes, lint, unit
+tests and goldens unchanged. A pages-only deploy between releases now needs
+`DOWNLOAD_VERSION=0.1.5 KEEP_DOWNLOAD=1`.
+
+**Not looked at, and the owner's to weigh:**
+
+- The privacy policy says there is "no analytics" and the landing page that nothing can leave
+  the phone. Both remain true of what the app does -- no network permission, the SDK's start
+  removed and its switch set, each proven in §58 -- but since 0.1.5 the APK *contains*
+  Microsoft's telemetry SDK inside onnxruntime, and neither page nor
+  `open_source_notices.txt` says so. Someone who unpacks the APK will find the strings.
+- A session with real voices on 0.1.5; armeabi-v7a, which ships inside the universal APK and
+  has never run anywhere.

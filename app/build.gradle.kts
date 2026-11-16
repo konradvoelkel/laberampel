@@ -50,11 +50,13 @@ android {
         // is not above the last v* tag's -- so after tagging v0.1.1 a release build needs 4.
         // 4 = the 0.1.2 APKs on laberampel.de/download/ since 2026-09-27, tagged v0.1.2: the
         // §41 rotation and settings-dialog fixes. 5 = the 0.1.3 APKs since 2026-09-29, tagged
-        // v0.1.3: §43, the link to the site. 6 since then, by the same rule each of those was set
-        // under: the working version, nothing published at it, and the versionName moves with it
-        // because 0.1.3 now names bytes people can checksum (§38.5, §43.4).
-        versionCode = 7
-        versionName = "0.1.5"
+        // v0.1.3: §43, the link to the site. 6 = the 0.1.4 APKs since 2026-10-08, tagged v0.1.4:
+        // the Compose UI (§52.2). 7 = the 0.1.5 APKs since 2026-11-16, tagged v0.1.5: onnxruntime
+        // 1.32.0 with its telemetry off, sherpa-onnx 2.0.1 (§61.4). 8 since then, by the same rule
+        // each of those was set under: the working version, nothing published at it, and the
+        // versionName moves with it because 0.1.5 now names bytes people can checksum (§38.5).
+        versionCode = 8
+        versionName = "0.1.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
