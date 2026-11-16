@@ -3844,6 +3844,12 @@ browser suite's first run since 2026-10-08.
   the two together -- the arm64 release slice on the Pixel -- were not, because installing it
   would replace the owner's 0.1.4 with an unpublished build that cannot be rolled back without
   losing the app's data. The ProGuard rules and the bound classes are unchanged.
+  *(Later the same night, after CI run 43777623452 passed on both jobs, the owner asked for it:
+  the arm64 release slice of commit `bf663d8` -- 0.1.5, versionCode 7, sha256 `b17514cc…` -- was
+  installed over 0.1.4 as an update, so the app's data stayed. A cold start took 544 ms with no
+  crash line in the log, and the installed package requests no network permission. That is a
+  start, not a session: the embedding library loads when a session begins, and nobody has
+  started one on this build on the phone. The build is untagged and unpublished.)*
 - **armeabi-v7a** has never run anywhere, before or after.
 - **A session with real voices**, and the corpus measurements of §29-§30 (not re-run; with
   bit-identical embeddings on both architectures there is nothing for them to measure).

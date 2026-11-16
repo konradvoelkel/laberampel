@@ -49,9 +49,11 @@ bystanders, German strings awaiting the owner's review, count chips, a live rota
 per-speaker colours, blended-row detection, R8-minified per-ABI release builds signed with the
 owner's keystore, Play-ready listing assets, and a research harness with four public corpora and
 a measured accuracy picture. It is in nobody else's hands yet: repo private, no Play track, `laberampel.de` live since 2026-09-20 (§37). The
-Compose build (0.1.4, versionCode 6) has been on the Pixel since 2026-10-08 (§52) and is the
-published build at `/download/` since the same afternoon (§52.2, tagged `v0.1.4`; the tree is at
-7 / 0.1.5). What
+Compose build (0.1.4, versionCode 6) is the published build at `/download/` since 2026-10-08
+(§52.2, tagged `v0.1.4`) and was on the Pixel from that day until 2026-11-16, when the owner had
+the tree's 7 / 0.1.5 installed over it (§61.3: commit `bf663d8`, with onnxruntime 1.32.0 and
+sherpa-onnx 2.0.1; untagged, unpublished, so 7 is taken on that phone and the next published
+build still has to be above what `/download/` and the tags say). What
 remains needs the owner physically (a TalkBack pass, a 45-minute field run, phone-mic replay
 recordings, a second device, a keystore backup, a licence check on the model checkpoint's model
 card, reviewing the German copy, Play Console).

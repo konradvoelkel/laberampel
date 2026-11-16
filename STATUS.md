@@ -237,8 +237,11 @@ both apps ship (§35.1).
 - **sherpa-onnx 2.0.1 as a release build on a phone** (§61): done in the tree and verified on
   2026-11-16 -- on the Pixel as a debug build beside the installed 0.1.4 (28 of 28 embeddings
   bit-identical to 1.13.7's, the accuracy fixtures' numbers identical), on the x86_64 emulator
-  with lint, 46 instrumented and the release drive. Not done: the arm64 release slice on the
-  Pixel (it would replace the owner's 0.1.4), armeabi-v7a anywhere, a session with real voices.
+  with lint, 46 instrumented and the release drive. The arm64 release slice of `bf663d8`
+  (0.1.5, versionCode 7, untagged, unpublished) is **installed on the Pixel since 2026-11-16**,
+  at the owner's request, as an update over 0.1.4; it cold-starts without a crash. Not done: a
+  session on that build on the phone, with real voices or at all (the embedding library loads
+  only when one starts), and armeabi-v7a anywhere.
   **The published 0.1.4 still contains 1.13.7**, so the licence reason for the bump is only
   served by the next release; whether 0.1.4 should stay up until then is the owner's call.
 - **The Compose UI on a physical device** (§46.7, §52): every screen of release 0.1.4 was driven
