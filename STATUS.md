@@ -239,6 +239,13 @@ both apps ship (§35.1).
   directory (`run-as` needs a debuggable build), and Play's view of an APK that contains a
   disabled SDK. Published with 0.1.5 on 2026-11-16 (§61.4), whose arm64 release slice was driven
   on the Pixel first.
+- **Google Search Console** (§62): the Domain property `sc-domain:laberampel.de` was added to
+  the owner's account on 2026-11-17 and is **not verified yet**. It verifies by a DNS TXT record
+  that only the infrastructure repo may set (§62 has the record and the line for
+  `dns/zones/laberampel.de.yml`); after that, "Verify" in the Console. **No sitemap is
+  submitted, because the site has none** (`/sitemap.xml` is 404); the site itself is indexable
+  (robots.txt allows everything, no `noindex` anywhere, canonicals on every page), so a sitemap
+  from `site/build.sh` and its submission are the open step after verification.
 - **The licence notices in a released build** (§61.5): the disclosure of the switched-off
   telemetry SDK is approved by the owner and **live on `/privacy` since 2026-11-16**; the three
   new entries in `open_source_notices.txt` are in the tree only and reach users with 0.1.6.

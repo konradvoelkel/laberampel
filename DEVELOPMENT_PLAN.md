@@ -3939,3 +3939,32 @@ published sizes, the landing page still "Version 0.1.5, built 2026-11-16".
 unit tests and goldens pass with the changed asset, the browser suite passes, the rendered
 section reads as written. Not done: a German version (there is none of the policy at all), and
 the landing pages, whose sentence "nothing can leave the phone" stays true and was left alone.
+
+## 62. Google Search Console: a Domain property, waiting for its DNS record (2026-11-17)
+
+Asked for by the owner with a brief written for all his sites. That brief knows two cases -- a
+subdomain of `konradvoelkel.com`, which verifies itself, and a foreign host, which takes an HTML
+file -- and `laberampel.de` is neither: it is its own domain. Asked, the owner chose the Domain
+property over a URL-prefix one, the way `klimawendehammer.de` is done.
+
+- **Before:** the account's property list had no entry for this site.
+- **Added:** `sc-domain:laberampel.de`, through "Add a website" → Domain, then "Verify later". It
+  is in the list, unverified.
+- **What verifies it** is this TXT record at the apex, which Google showed for this account and
+  domain:
+
+      google-site-verification=peifkVH2-doYzEH2ySwj4fJz2EXAw5kL6j6e31eZROE
+
+  DNS belongs to `~/files/work/server` alone, so nothing was changed there from here. In the
+  form of the neighbouring zone file, the line for `dns/zones/laberampel.de.yml` is
+
+      - {name: "@",  type: TXT,  content: google-site-verification=peifkVH2-doYzEH2ySwj4fJz2EXAw5kL6j6e31eZROE, ttl: 600}
+
+  next to the SPF record, which stays (two TXT records at one name are fine). Once it resolves
+  (`dig +short TXT laberampel.de`), open the property in the Console and press Verify.
+- **Indexable: yes.** `robots.txt` is `Allow: /`; `/`, `/de`, `/privacy`, `/impressum`,
+  `/docs/rationale/` and `/app/` carry no robots meta tag and no `X-Robots-Tag` header, and each
+  has a canonical link.
+- **Sitemap: not submitted, there is none.** `/sitemap.xml` answers 404 and `site/build.sh`
+  builds no such file. It would be six URLs; writing it there, deploying it and submitting it
+  in the Console is the step after verification, and a deploy needs the owner's word.
