@@ -3940,7 +3940,7 @@ unit tests and goldens pass with the changed asset, the browser suite passes, th
 section reads as written. Not done: a German version (there is none of the policy at all), and
 the landing pages, whose sentence "nothing can leave the phone" stays true and was left alone.
 
-## 62. Google Search Console: a Domain property, waiting for its DNS record (2026-11-17)
+## 62. Google Search Console: a Domain property, verified by DNS (2026-11-17/18)
 
 Asked for by the owner with a brief written for all his sites. That brief knows two cases -- a
 subdomain of `konradvoelkel.com`, which verifies itself, and a foreign host, which takes an HTML
@@ -3968,3 +3968,18 @@ property over a URL-prefix one, the way `klimawendehammer.de` is done.
 - **Sitemap: not submitted, there is none.** `/sitemap.xml` answers 404 and `site/build.sh`
   builds no such file. It would be six URLs; writing it there, deploying it and submitting it
   in the Console is the step after verification, and a deploy needs the owner's word.
+
+**Verified on 2026-11-18.** It took three rounds, and the first two are worth a line. Twice the
+owner reported the record as live when it was not: all three INWX name servers returned only
+the SPF record and the zone's serial stood at `2026092409`, unchanged since September, and
+Google's own check said the same ("We couldn't find your verification token ... We found these
+DNS TXT records instead: v=spf1 ..."). A serial that has not moved is the quickest proof that
+nothing was saved in a zone. The owner then had the session that owns the infrastructure repo
+redo the INWX call; it added the line to `dns/zones/laberampel.de.yml` and applied it without
+`--prune`. After that the three name servers returned both TXT records at serial `2026111800`,
+and the Console answered "Ownership auto verified", method "Domain name provider"; the
+ownership page reads "You are a verified owner". Two public resolvers (8.8.8.8, 9.9.9.9) were
+still serving the old answer at that moment, and Google verified regardless.
+
+The record has to stay in that zone file: the DNS tool there deletes what the file does not
+name when run with `--prune`, and Google re-checks ownership. Still open: the sitemap.
