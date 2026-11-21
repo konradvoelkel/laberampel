@@ -315,6 +315,11 @@ both apps ship (§35.1).
   a human: whether Signal, WhatsApp, Mastodon, Slack or LinkedIn actually render the card as
   intended. Paste the link into one of them and look. Links shared before today keep their old
   blank preview until each platform re-crawls.
+- **The site and the browser app against Google's "Modern Web Guidance"** (§63, 2026-11-21, guides
+  at commit `64a6d70`): checked by reading the source, computing contrast and running the app in
+  Chrome 156 in replay mode. 41 points met, 12 deliberately different, **24 deviations, none
+  fixed yet** (§63.2 lists each with its fix). Not covered by that check: a screen reader, a
+  forced-colours browser, Firefox, Safari, Lighthouse or axe.
 - **A friend/family session** beyond the owner's own; needs the repo public or collaborators added.
 - **Play Console**: not created. Owner-side steps in §14.2; policy URL `https://laberampel.de/privacy`.
 
@@ -343,6 +348,17 @@ both apps ship (§35.1).
    large groups once a runtime signal exists (§30.9).
 5. **Then**: create the Play closed-testing track (policy URL `https://laberampel.de/privacy`), upload the AAB, invite
    twelve testers for fourteen days (§14.2).
+5a. **The browser app's keyboard and screen-reader faults from §63.2**, in this order: Enter in the
+   rename dialog cancels instead of confirming (item 1); the chips are fake radios that drop
+   keyboard focus on every click (2); focus is lost on Start, Stop, New session and in three
+   rebuilt lists (3); the speaker list is a live region that changes every second (4); the focus
+   ring is invisible in the top bar (5); no heading during a session (6); no skip link (7);
+   forced-colours mode (8). Then items 10 to 24. **Owner decisions in it**: the contrast of the
+   `--outline` and `--danger` brand tokens (9, a cross-project matter); a browser-support policy
+   (§63.6 proposes Baseline Widely available); whether the installed app matters enough to fix
+   the indigo manifest and icons and stamp an `id` (16); `<meta name="text-scale">` after the
+   move to `rem` (10); whether the pulsing dot may stay without a pause control (§63.3, 8).
+   The server-side wishes are in §63.5 and were sent to the infrastructure session.
 6. ~~Nothing in the app names `laberampel.de`~~ done and published 2026-09-29 (§43, §43.4): the
    settings block, which also names the browser version, and the last line of "For the room".
 7. Deferred by the owner: cutesy default speaker names. Not designed.

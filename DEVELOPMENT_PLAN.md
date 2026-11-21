@@ -3983,3 +3983,240 @@ still serving the old answer at that moment, and Google verified regardless.
 
 The record has to stay in that zone file: the DNS tool there deletes what the file does not
 name when run with `--prune`, and Google re-checks ownership. Still open: the sitemap.
+
+## 63. The site and the browser app against Google's "Modern Web Guidance" (2026-11-21)
+
+The owner wants every web project checked against
+`https://github.com/GoogleChrome/modern-web-guidance`. This is that check for `site/`,
+`docs/rationale/` and `web/`; the Android app is outside the guides. **Nothing was changed in the
+code**: this section is the finding list, `STATUS.md` carries what is open.
+
+### 63.1 What was checked, and how
+
+Source: commit `64a6d708f5a43f2cd3fde5d4d7db3905ba1bdf65` (2026-11-16, Apache-2.0), the Markdown
+under `skills/modern-web-guidance/guides/`, read through `gh api`. The package's own tool
+(`npx modern-web-guidance`) was **not run**: the session that asked for the audit had been refused
+it, and the guides name it as `@latest`, which the playbook's pinning rule would not allow anyway.
+
+Guides read (24; their prose and rules, the code samples mostly skipped, and `forms/forms`,
+`forms/slider`, `ui-components/dialog`, `ui-components/progress` and `ui-atoms/responsive-table`
+by their rule lines only): `html/html`, `css/css`, `css/responsive-design`,
+`accessibility/accessibility`, `accessibility/accessible-generated-content`,
+`accessibility/respect-os-text-scale`, `performance/performance`,
+`performance/efficient-background-processing`, `performance/break-up-long-tasks`,
+`security/security`, `privacy/privacy`, `js/js`, `forms/forms`, `forms/slider`,
+`wasm/cpp-on-the-web`, `ui-behaviors/motion`, `ui-components/dialog`, `ui-components/progress`,
+`ui-atoms/responsive-table`, `visual-design/color`, `visual-design/typography`,
+`visual-design/dark-mode`, `visual-design/browser-ui-theming`, `pwa/install-web-app`. Fetched
+but **not read**, because the pattern is absent or another guide covers it: `css/css-layout`,
+`ui-components/progress-ring`, `ui-components/dark-mode-toggle`, `ui-atoms/icons`. Left to the
+infrastructure repo, which owns the headers: `security/restrict-outbound-connections`,
+`security/trusted-types`, `security/secure-external-subresources`. The other roughly 180 guides
+describe patterns these pages do not have (carousels, passkeys, view transitions, built-in AI,
+web components, payment and address forms, scroll effects).
+
+Method: every own source file under `site/`, `docs/rationale/` and `web/` read (not `web/vendor/`,
+not the built tree); contrast ratios computed from the hex values; the response headers of the
+live site read with `curl -I`; the browser app run from the `web` launch config in replay mode
+(Chrome 156) for the claims marked *verified*. **Not done**: no screen reader, no forced-colours
+browser, no Firefox or Safari, no Lighthouse or axe run. Findings about those are from reading
+the code.
+
+### 63.2 Deviations (24), each with its fix
+
+Bugs and keyboard use in the browser app, worth doing first:
+
+1. **Enter in the rename dialog cancels the rename.** The form's first submit button is Cancel,
+   so implicit submission picks it. *Verified*: typed a name, pressed Enter, `returnValue` was
+   `cancel` and the name was not applied. Fix: Cancel becomes `type="button"` that closes with
+   `cancel`, leaving OK the only submit button. (`html` §4, `forms` §1, `dialog`)
+2. **The chips are `<button role="radio">` without the radio behaviour.** No arrow keys, seven tab
+   stops in one group, and every click rebuilds the group, so keyboard focus drops to `<body>`
+   (*verified*). Fix: native `<input type="radio">` inside `<label>`, styled with
+   `label:has(:checked)`, updated in place. (`html` §1, `accessibility` §2, `browser-ui-theming`)
+3. **Focus is lost wherever a view changes or a list is rebuilt**: Start, Stop and New session
+   hide the button that had focus; the enrolment tiles are rebuilt on every microphone or clear
+   click; the colour grid on every pick; the ring's legend buttons every 250 ms, which makes
+   renaming from the table view unreachable by keyboard. Fix: move focus to the new view's
+   heading or main control, and update these lists in place as the rows already are.
+   (`html` §6, `accessibility` §5)
+4. **`#listView` is an `aria-live="polite"` region whose figures change every second.** A screen
+   reader would be read the whole list continuously. Fix: no live attribute on the list; one
+   polite region for the rare events (a new voice, "hasn't had a turn", the blended hint, a
+   microphone problem). The Android app has no live region at all, so this brings the two closer.
+   (`accessibility` §8)
+5. **The focus ring is invisible in the top bar**: `#0072B2` on `#984979` is 1.14:1 where 3:1 is
+   required; on the dark `--surface-2` it is 2.85:1. Fix: a white ring inside `.topbar`, a lighter
+   `--focus` in the dark scheme. (`accessibility` §5, `color`)
+6. **No visible `<h1>` during a session**, nor on the setup screen in the two modes that hide the
+   head-count question; `document.title` never changes between setup, session and summary.
+   (`html` §1, `accessibility` §1 and §4)
+7. **No skip link** in front of the app's toolbar of seven controls; the site header has none
+   either, with three links. (`accessibility` §1)
+8. **Forced-colours mode would empty the display**: share bars, swatches, the level fill and the
+   colour grid are background colours, which that mode replaces; `.btn` has `border: 0` and loses
+   its outline there. Fix: `forced-color-adjust: none` where colour is the information, a
+   transparent border on buttons. From reading the CSS, not observed. (`color`)
+
+Colour, type and motion:
+
+9. **Control borders are below 3:1**: `--outline` against its backgrounds is 1.8 to 2.2:1 in both
+   schemes (inputs, chips, selects, tiles); `--danger` as text on the dark background is 2.91:1
+   where 4.5:1 is required. These are brand tokens (§38), so the fix is a decision for the
+   cross-project system, not a nudge here. (`color`, `forms` §6)
+10. **Font sizes are set in `px` on `body`** (17 px in the app, 18 px on the site and the
+    rationale pages), which overrides the reader's browser font size. Fix: `rem` or percent. It is
+    also the precondition for `<meta name="text-scale">`. (`typography`, `respect-os-text-scale`)
+11. **No `<meta name="color-scheme" content="light dark">`** on any page, which the guide calls
+    mandatory; the CSS property is there. `renderRing` reads
+    `matchMedia('(prefers-color-scheme: dark)')` without a `change` listener, so a summary ring
+    keeps the old scheme's track. (`dark-mode`)
+12. **Reduced motion covers one of two pulses**: `.tile .mic.recording` still animates; the share
+    bars and the level fill animate `width`, a layout property, where a transform would do.
+    (`motion`)
+
+Forms and semantics:
+
+13. **Settings dialog**: the third fieldset's legend is `hidden`, so the group has no name (and
+    its key, `web_summary_speech_total`, says something else); hints are not tied to their
+    controls with `aria-describedby`; several controls are named through hidden spans and
+    `aria-labelledby` where a `<label for>` would do; `#langSelect` and the `<nav>` carry English
+    `aria-label`s ("Language", "Toolbar") that override the translated label. (`forms` §1 and §2,
+    `accessibility` §3)
+14. **`for-the-room.html` navigates when the language select changes**, a change of context on
+    input. Fix: translate in place, as the main page does. (`forms` §1, `accessibility` §7)
+15. **The share bars are `role="progressbar"`**; they are measures, not progress (`<meter>`).
+    `#listeningDot` is `role="img"` with an empty name while idle. (`html` §1, `progress`)
+
+Installing and caching:
+
+16. **The manifest is half rebranded and has no `id`**: `theme_color` and `background_color` are
+    the old indigo `#332B5C`, and so are `icon-192.png` and `icon-512.png`, while `icon.svg` and
+    the `theme-color` metas are magenta; `web/scripts/gen_icons.py` would write indigo again.
+    Whoever installs the app gets an indigo icon and title bar. An `id` has to be stamped by
+    `site/build.sh`, since it resolves against the origin and `web/` is meant to work from any
+    folder. (`pwa/install-web-app`)
+17. **The service worker's install swallows the failure of every precache entry**, not only of
+    the optional classifier: a model download that fails still ends in "Ready for offline use",
+    and that file then comes from the network on every load. Fix: only the classifier is
+    optional. Seen on the way: the unstamped `laberampel-web-v1` of a local checkout served a
+    stale `index.html` against a current `app.js`, and the page did not boot. That cannot happen
+    on the site, where `build.sh` stamps a content hash, but it is what a developer meets first.
+    (`performance`, service workers)
+
+The site and the rationale pages:
+
+18. **The landing page scrolls sideways at 320 CSS px**: the header's `<nav>` does not wrap
+    (*measured* on the live page, 381 px wide). Fix: `flex-wrap`. The cards grid should use
+    `minmax(min(100%, 14rem), 1fr)` for the same reason once type is in `rem`. (`typography`,
+    `respect-os-text-scale` §4)
+19. **The rationale pages have no `<main>`**, their language link has no `lang`/`hreflang`, and
+    their inline `<style>` is the reason the server sends `style-src 'unsafe-inline'` for the
+    whole static site. Fix: `<main>`, and a stylesheet file that both copy scripts carry along
+    (it also has to load from the Android assets). (`html` §1, `security`)
+20. **The download table** has `<th>` without `scope` and no `<caption>`. (`accessibility` §1)
+
+Small things:
+
+21. **CSS hygiene**: `* { box-sizing }` is a global reset; literal colours outside the tokens
+    (`#F0E442`, `#B5A6AE`, `#E48EBF`, the band colours), and the ring's track in `app.js` is still
+    the old indigo as `rgba(51,43,92,0.12)`; physical properties where logical ones fit;
+    `min-height: 100vh` where `100dvh` is meant; `.visually-hidden` uses the deprecated `clip`;
+    the brand `<img>` in the app has no `width`/`height`; no `accent-color`, so native radios,
+    checkboxes and the slider show the system's blue. (`css`, `browser-ui-theming`)
+22. **The 250 ms render timer runs while the page is hidden**, and the `resize` handler is not
+    debounced. (`performance`, `efficient-background-processing`)
+23. **`returnValue` is read but never reset** on the rename dialog. Chrome 156 clears it on Esc
+    (*verified*); the guide says browsers differ. No `autofocus` on either dialog. (`dialog`)
+24. **Tap targets**: the tile buttons are 40 px and the toolbar buttons about 36 px high. That
+    meets the 24 px of `accessibility` §5 and misses the 48 px of `forms` §5.
+
+### 63.3 Deliberately different (12), with the reason
+
+1. No inlined critical CSS: the CSP is `style-src 'self'` and the stylesheet is 14 KB.
+2. No bundling, minification or tree-shaking: static ES modules with no build step, so what is
+   served is what is in the repository; the server compresses with Brotli.
+3. The service worker is cache-first for HTML too, where the guide wants network-first: the app
+   promises to work without a network after the first load, and the content-hashed
+   `CACHE_VERSION` renews the shell.
+4. Single-threaded WebAssembly, no cross-origin isolation (`web/js/pipeline/ort.js`): the folder
+   has to run from any host, and one thread is enough.
+5. `script-src 'self' 'wasm-unsafe-eval'` rather than nonces or hashes with `'strict-dynamic'`: a
+   static origin with no third-party script, no JSONP and no redirect endpoint; hashes for
+   external module scripts are not interoperable.
+6. `autocomplete="off"` on the rename field: the names of the people in the room must not enter
+   the browser's form history.
+7. The big-screen view sizes its type in `vh` alone: it is a projector mode, sized to the screen;
+   the normal view scales with zoom.
+8. The pulsing listening dot has no pause control: it is the state, not decoration, it is static
+   under reduced motion, and the Android app shows the same. The owner should confirm this one.
+9. No `@layer`, `@scope` or nesting: one stylesheet of 210 lines.
+10. No install button in the page: the Web Install API is in no browser yet and
+    `beforeinstallprompt` is Chromium only; browsers offer their own install entry.
+11. `scheduler.yield()`, `<permission>`, `closedby`, `command`/`commandfor`, `light-dark()`,
+    `text-wrap: balance`, `content-visibility`: not Baseline Widely available; nothing here needs
+    them.
+12. `#loadNotice` announces "Loading…" as a status although the guide discourages interstitial
+    announcements: the model load takes seconds and Start is disabled until it ends.
+
+### 63.4 Fulfilled (41)
+
+Document: (1) doctype, (2) `lang` on every page, set by script in the app, (3) viewport without
+zoom lock, (4) one `<main>`, header, nav and footer on the app, landing, privacy and Impressum
+pages, (5) heading order without skips, (6) unique titles on the site, (7) `alt=""` on decorative
+images, (8) no inline event handlers or inline styles in the app, enforced by its CSP, (9) state
+passed to CSS through custom properties.
+Dialogs and forms: (10) native `<dialog>` with `showModal()`, (11) `<form method="dialog">` and
+`returnValue`, (12) `::backdrop`, (13) `aria-labelledby` on both, (14) one heading level for
+dialog titles, (15) no hand-made focus trap, (16) native range with `<output>` and
+`aria-valuetext`, (17) `type="button"` on helper buttons, (18) `font: inherit` on controls,
+(19) fieldset and legend on the first two groups.
+Accessibility: (20) `:focus-visible` outline with offset, never `outline: none`, (21) the ring is
+a `role="img"` canvas with a text alternative and a legend that carries the same data, (22) text
+contrast passes for body, muted text, links and buttons in both schemes (computed), (23) the level
+band is colour plus a word, (24) the app reflows at 320 CSS px (*measured*), (25) no positive
+`tabindex`, no `aria-hidden` on focusable elements.
+CSS: (26) tokens on `:root`, (27) `color-scheme: light dark` on `:root` with a
+`prefers-color-scheme` block, (28) unitless line heights, (29) system fonts, no web font,
+(30) reduced motion handled for the listening dot.
+Performance: (31) module scripts, no `@import`, nothing from a third party, (32) the pipeline
+runs in a module worker with transferred buffers, per frame and per segment rather than per
+sample, (33) the embedder model loads only for the modes that use it, (34) cache-first for
+content-hashed static files, a fixed precache list.
+Security and privacy: (35) no HTML sink in own code (`innerHTML`, `document.write`, `eval`:
+none; `textContent` and `createElement` throughout), (36) no cookies, no cross-window
+`postMessage`, (37) `localStorage` holds settings only and every access is guarded, (38) feature
+detection, no user-agent sniffing, device enumeration only for the microphone picker,
+(39) the microphone is requested on a click, with the note beside it, (40) `no-referrer`, and
+`web/test/no_network.test.mjs` holds the no-request promise.
+JavaScript: (41) `URLSearchParams`, `replaceChildren()`, no legacy clone, sort-copy or
+`createEvent` patterns.
+
+### 63.5 What the live server sends, and what would have to change there
+
+Read on 2026-11-21: HSTS (`max-age=31536000`, no `includeSubDomains`), `nosniff`,
+`frame-ancestors 'none'` with `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`,
+`Referrer-Policy: no-referrer`, Brotli, `.wasm` as `application/wasm`. Not sent:
+`Permissions-Policy`, `Cross-Origin-Resource-Policy`. These belong to the infrastructure repo;
+from this side:
+
+- **`/app/manifest.webmanifest` comes without any `Content-Type`**, under `nosniff`. It should be
+  `application/manifest+json`.
+- A `Permissions-Policy` has to keep `microphone=(self)` and `fullscreen=(self)` for `/app/`.
+- `web/index.html` and `for-the-room.html` carry the CSP as a `<meta>` too. A change to the
+  header for `/app/` has to be mirrored there, or the browser applies the stricter of the two.
+- `style-src 'unsafe-inline'` on the static pages can go once item 19 has moved the rationale's
+  CSS into a file; the repository has to go first.
+- Trusted Types: own code has no HTML sink but two script-URL sinks (`new Worker(url)`,
+  `serviceWorker.register(url)`), and the vendored onnxruntime-web was not read for sinks.
+  Enforcing `require-trusted-types-for 'script'` therefore needs a policy in `app.js` and a
+  report-only period first.
+
+### 63.6 Browser support: a proposal, not a decision
+
+The repository has no stated policy; the landing page says "Chrome, Firefox or Edge on a laptop"
+and does not name Safari. The newest features the code relies on are `color-mix()`, `oklch()`
+(both with hex fallbacks) and module workers, which puts the real floor at browsers of mid-2023.
+Proposal: **Baseline Widely available** as the floor, newer features only as progressive
+enhancement and never through an unpinned polyfill, and a sentence on whether
+Safari is supported or merely not tested.
