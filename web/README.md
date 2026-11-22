@@ -22,8 +22,12 @@ service workers on `file://`, and the microphone needs a secure context (`https:
 works offline and can be installed as a PWA.
 
 Language follows the browser (`navigator.language`, German or English); `?lang=de` / `?lang=en`
-or the selector in the header overrides it. Keyboard: everything is a button, chip (radio) or
-form control; `F` toggles the big-screen view during a session, `Esc` leaves it.
+or the selector in the header overrides it. Keyboard: everything is a button, a native radio (the
+chips; arrow keys move within a group) or a form control. The first Tab stop is a skip link; when
+the view changes (Start, Stop, New session) focus goes to the view's heading; Enter in the rename
+dialog confirms. `F` toggles the big-screen view during a session, `Esc` leaves it. Lists that
+update while you watch (rows, the ring's legend, the tiles) are updated in place and never
+rebuilt, so a focused button keeps its focus -- keep it that way (DEVELOPMENT_PLAN.md §65).
 
 ## Test it
 

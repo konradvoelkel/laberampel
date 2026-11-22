@@ -48,6 +48,10 @@ const state = {
   bigscreen: false,
   dimTimer: null,
   rows: new Map(), // slot -> row element
+  legend: new Map(), // slot -> legend button of the table view
+  tileEls: [], // tile -> { el, swatch, input, mic, clear, status }
+  // What has already been said through the announcer this session, so each event is said once.
+  announced: { slots: new Set(), quiet: new Set(), blended: new Set(), noSound: false },
   renameSlot: null,
   renameColour: null,
 };
@@ -75,7 +79,6 @@ function initLanguage() {
 
 function retranslate() {
   applyTranslations(document);
-  document.title = t('app_name');
   renderSetup();
   renderStatus();
   renderSession();
@@ -83,44 +86,117 @@ function retranslate() {
   $('btnBigScreen').textContent = t('web_big_screen');
 }
 
+// ------------------------------------------------------------------------------ announcements, headings
+// One polite region for what should be heard without focus moving: a new voice, a hint on a row,
+// a microphone problem (§63.2, 4). The list of speakers itself is no live region -- its figures
+// change every second. Messages of one moment are collected and written together.
+const pendingAnnouncements = [];
+let announceTimer = null;
+
+function announce(text) {
+  if (!text) return;
+  pendingAnnouncements.push(text);
+  if (announceTimer === null) announceTimer = setTimeout(flushAnnouncements, 300);
+}
+
+function flushAnnouncements() {
+  announceTimer = null;
+  if (pendingAnnouncements.length === 0) return;
+  // An open modal dialog makes the rest of the page inert; what is written then is never read.
+  if (document.querySelector('dialog[open]')) {
+    announceTimer = setTimeout(flushAnnouncements, 1000);
+    return;
+  }
+  const region = $('announcer');
+  const lines = pendingAnnouncements.splice(0).map((text) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  });
+  // Emptied first, filled a moment later: the same sentence twice in a row is otherwise silent.
+  region.replaceChildren();
+  setTimeout(() => region.replaceChildren(...lines), 50);
+}
+
+// Every view has one <h1>, and it is where focus goes when the view changes (§63.2, 3 and 6).
+// On the setup screen the head-count question is the heading in the Voices mode; the other two
+// modes have no head count, so there the mode question takes its place.
+function renderHeadings() {
+  const voices = state.mode === SessionMode.VOICES;
+  $('setupHeadline').textContent = voices ? t('setup_headline') : t('setup_mode_label');
+  const title = state.phase === 'running' ? t('web_session_running_title') : state.phase === 'summary' ? t('speaker_summary_label') : '';
+  $('sessionTitle').textContent = title;
+  document.title = title ? `${title} – ${t('app_name')}` : t('app_name');
+}
+
+/** Removes what is not in `ordered` and inserts what is missing, without touching a node that is
+ * already in place -- so a button that has keyboard focus keeps it. */
+function syncChildren(parent, ordered) {
+  const keep = new Set(ordered);
+  for (const child of [...parent.children]) if (!keep.has(child)) child.remove();
+  ordered.forEach((node, i) => {
+    if (parent.children[i] !== node) parent.insertBefore(node, parent.children[i] ?? null);
+  });
+}
+
 // ------------------------------------------------------------------------------ setup screen
-function chip(label, checked, onSelect, { disabled = false, describedBy = null, role = 'radio' } = {}) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'chip';
-  b.setAttribute('role', role);
-  b.setAttribute('aria-checked', String(checked));
-  b.textContent = label;
-  b.disabled = disabled;
-  if (describedBy) b.setAttribute('aria-label', describedBy);
-  b.addEventListener('click', onSelect);
-  return b;
+/**
+ * A group of chips: native radio buttons, each in a <label> with a <span> that is the visible
+ * chip (css/app.css). Built once per set of values and updated in place afterwards, so the radio
+ * that was just chosen keeps focus and the arrow keys keep working (§63.2, 2).
+ * @param options [{ value, label, ariaLabel?, disabled? }]
+ */
+function renderChoices(container, name, options, selected, onSelect) {
+  const existing = [...container.querySelectorAll('input')];
+  const same = existing.length === options.length && existing.every((input, i) => input.value === String(options[i].value));
+  if (!same) {
+    container.replaceChildren(...options.map((option) => {
+      const label = document.createElement('label');
+      label.className = 'chip';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = name;
+      input.value = String(option.value);
+      input.addEventListener('change', () => { if (input.checked) onSelect(option.value); });
+      label.append(input, document.createElement('span'));
+      return label;
+    }));
+  }
+  [...container.querySelectorAll('input')].forEach((input, i) => {
+    const option = options[i];
+    input.checked = option.value === selected;
+    input.disabled = !!option.disabled;
+    if (option.ariaLabel) input.setAttribute('aria-label', option.ariaLabel);
+    else input.removeAttribute('aria-label');
+    input.nextElementSibling.textContent = option.label;
+  });
 }
 
 function renderSetup() {
-  // count chips 2-8
+  const voices = state.mode === SessionMode.VOICES;
+
+  // count chips 2-8; the head count is asked in the Voices mode only
   const counts = $('countChips');
-  counts.replaceChildren();
+  const countOptions = [];
   for (let n = MIN_SPEAKER_COUNT; n <= MAX_SPEAKER_COUNT; n++) {
-    counts.append(chip(String(n), n === state.expectedSpeakers, () => { state.expectedSpeakers = n; renderSetup(); }, { describedBy: t('speaker_count_chip_description', n) }));
+    countOptions.push({ value: n, label: String(n), ariaLabel: t('speaker_count_chip_description', n) });
   }
-  counts.hidden = state.mode !== SessionMode.VOICES;
-  $('countLabel').hidden = counts.hidden;
-  // The headline asks for a head count, which only the Voices mode uses.
-  $('setupHeadline').hidden = counts.hidden;
-  $('setupHint').hidden = counts.hidden;
+  renderChoices(counts, 'speakerCount', countOptions, state.expectedSpeakers, (n) => { state.expectedSpeakers = n; renderSetup(); });
+  counts.hidden = !voices;
+  $('countLabel').hidden = !voices;
+  $('setupHint').hidden = !voices;
 
   // modes
   const modes = $('modeChips');
-  modes.replaceChildren();
   const modeDefs = [
     [SessionMode.VOICES, 'mode_voices', 'mode_voices_description', false],
     [SessionMode.ADULTS_VS_CHILDREN, 'mode_adults_vs_children', 'mode_adults_vs_children_description', !state.classifierAvailable],
     [SessionMode.LEVEL_ONLY, 'mode_level_only', 'mode_level_only_description', false],
   ];
-  for (const [mode, key, , disabled] of modeDefs) {
-    modes.append(chip(t(key), mode === state.mode, () => { setMode(mode); }, { disabled }));
-  }
+  renderChoices(modes, 'sessionMode', modeDefs.map(([mode, key, , disabled]) => ({ value: mode, label: t(key), disabled })), state.mode, setMode);
+  // Outside the Voices mode the mode question is the page heading (renderHeadings).
+  $('modeLabel').hidden = !voices;
+  modes.setAttribute('aria-labelledby', voices ? 'modeLabel' : 'setupHeadline');
   const def = modeDefs.find(([m]) => m === state.mode);
   $('modeDescription').textContent = t(def[2]) + (state.mode === SessionMode.ADULTS_VS_CHILDREN && !state.classifierAvailable ? ' ' + t('mode_adults_vs_children_unavailable') : '');
   if (!state.classifierAvailable && state.workerReady) {
@@ -131,20 +207,18 @@ function renderSetup() {
   }
 
   // presets
-  const presets = $('presetChips');
-  presets.replaceChildren();
-  for (const [preset, key] of [[GroupPreset.ADULTS, 'preset_adults'], [GroupPreset.MIXED, 'preset_mixed'], [GroupPreset.CHILDREN, 'preset_children'], [GroupPreset.CUSTOM, 'preset_custom']]) {
-    presets.append(chip(t(key), preset === state.preset, () => { setPreset(preset); }));
-  }
+  const presetDefs = [[GroupPreset.ADULTS, 'preset_adults'], [GroupPreset.MIXED, 'preset_mixed'], [GroupPreset.CHILDREN, 'preset_children'], [GroupPreset.CUSTOM, 'preset_custom']];
+  renderChoices($('presetChips'), 'groupPreset', presetDefs.map(([preset, key]) => ({ value: preset, label: t(key) })), state.preset, setPreset);
   $('presetHint').hidden = state.preset !== GroupPreset.CUSTOM;
-  $('presetBlock').hidden = state.mode !== SessionMode.VOICES;
+  $('presetBlock').hidden = !voices;
 
   // enrolment tiles
-  $('enrolBlock').hidden = state.mode !== SessionMode.VOICES;
+  $('enrolBlock').hidden = !voices;
   renderTiles();
 
   $('levelSetupHint').hidden = state.mode !== SessionMode.LEVEL_ONLY;
   $('btnStart').disabled = !state.workerReady || (usesEmbedder(state.mode) && !state.embedderLoaded);
+  renderHeadings();
 }
 
 function setMode(mode) {
@@ -176,47 +250,59 @@ function tileName(tile) {
   return state.names.get(tile) || t('speaker_row_format', tile + 1);
 }
 
+function buildTile(tile) {
+  const el = document.createElement('div');
+  el.className = 'tile';
+  const swatch = document.createElement('span');
+  swatch.className = 'swatch';
+  swatch.setAttribute('role', 'img');
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 40;
+  input.addEventListener('input', () => { state.names.set(tile, input.value.trim()); });
+  const mic = document.createElement('button');
+  mic.type = 'button';
+  mic.className = 'mic';
+  mic.addEventListener('click', () => enrol(tile));
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'clear';
+  clear.textContent = '×';
+  clear.addEventListener('click', () => { state.seeds.delete(tile); state.names.delete(tile); renderTiles(); });
+  const status = document.createElement('div');
+  status.className = 'tile-status';
+  status.dataset.tile = String(tile);
+  el.append(swatch, input, mic, clear, status);
+  return { el, swatch, input, mic, clear, status };
+}
+
+// The tiles are kept and updated in place: rebuilding them on every microphone or clear click
+// took keyboard focus away from the button that had just been pressed (§63.2, 3).
 function renderTiles() {
-  const tiles = $('enrolTiles');
-  tiles.replaceChildren();
-  for (let tile = 0; tile < state.expectedSpeakers; tile++) {
-    const el = document.createElement('div');
-    el.className = 'tile';
+  const container = $('enrolTiles');
+  while (state.tileEls.length > state.expectedSpeakers) state.tileEls.pop().el.remove();
+  while (state.tileEls.length < state.expectedSpeakers) {
+    const built = buildTile(state.tileEls.length);
+    state.tileEls.push(built);
+    container.append(built.el);
+  }
+  state.tileEls.forEach(({ el, swatch, input, mic, clear, status }, tile) => {
     el.style.setProperty('--c', tileColour(tile));
-    const swatch = document.createElement('span');
-    swatch.className = 'swatch';
-    swatch.setAttribute('role', 'img');
     swatch.setAttribute('aria-label', t('speaker_color_names')[PALETTE.indexOf(tileColour(tile))] ?? '');
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.maxLength = 40;
     input.placeholder = t('enrolment_name_hint');
     input.setAttribute('aria-label', `${t('enrolment_name_hint')} ${tile + 1}`);
-    input.value = state.names.get(tile) ?? '';
-    input.addEventListener('input', () => { state.names.set(tile, input.value.trim()); });
-    const mic = document.createElement('button');
-    mic.type = 'button';
-    mic.className = 'mic';
+    // Not while it is being typed into: the stored name is the trimmed text.
+    const name = state.names.get(tile) ?? '';
+    if (document.activeElement !== input && input.value.trim() !== name) input.value = name;
     const has = state.seeds.has(tile);
     const recording = state.enrolling === tile;
     mic.classList.toggle('done', has && !recording);
     mic.classList.toggle('recording', recording);
     mic.textContent = recording ? '●' : has ? '✓' : '🎤';
     mic.setAttribute('aria-label', has ? t('enrolment_redo_description', tileName(tile)) : t('enrolment_record_description', tileName(tile)));
-    mic.addEventListener('click', () => enrol(tile));
-    const clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'clear';
-    clear.textContent = '×';
     clear.setAttribute('aria-label', t('enrolment_clear_description', tileName(tile)));
-    clear.addEventListener('click', () => { state.seeds.delete(tile); state.names.delete(tile); renderTiles(); });
-    const status = document.createElement('div');
-    status.className = 'tile-status';
-    status.dataset.tile = String(tile);
     status.textContent = recording ? t('enrolment_recording') : has ? t('enrolment_done') : '';
-    el.append(swatch, input, mic, clear, status);
-    tiles.append(el);
-  }
+  });
 }
 
 function tileStatus(tile, text) {
@@ -230,6 +316,7 @@ async function enrol(tile) {
     await ensureCapture();
   } catch (e) {
     tileStatus(tile, micErrorText(e));
+    announce(micErrorText(e));
     return;
   }
   state.enrolling = tile;
@@ -288,6 +375,7 @@ async function startSession() {
     await ensureCapture();
   } catch (e) {
     $('micStatus').textContent = micErrorText(e);
+    announce(micErrorText(e));
     return;
   }
   // Slots 0..k-1 are the enrolled tiles in tile order (§34.4), the remaining tiles follow, so a
@@ -298,7 +386,10 @@ async function startSession() {
   state.slotToTile = state.mode === SessionMode.VOICES ? [...seeded, ...unseeded] : [];
   const seeds = seeded.map((i) => state.seeds.get(i));
   state.rows.clear();
+  state.legend.clear();
+  state.announced = { slots: new Set(), quiet: new Set(), blended: new Set(), noSound: false };
   $('listView').replaceChildren();
+  $('ringLegend').replaceChildren();
   $('sessionNotice').hidden = true;
   $('levelNote').textContent = '';
   worker.postMessage({
@@ -315,6 +406,8 @@ async function startSession() {
   state.last = null;
   state.everHeardSpeech = false;
   showView();
+  // Start is hidden now; the view's heading is where reading and tabbing go on (§63.2, 3).
+  $('sessionTitle').focus();
   armDimming();
 }
 
@@ -324,6 +417,7 @@ async function stopSession() {
   state.phase = 'summary';
   disarmDimming();
   showView();
+  $('sessionTitle').focus();
 }
 
 function newSession() {
@@ -331,6 +425,7 @@ function newSession() {
   state.last = null;
   showView();
   renderSetup();
+  $('setupHeadline').focus();
   refreshMicrophones();
 }
 
@@ -341,7 +436,8 @@ function showView() {
   $('viewSession').hidden = !inSession;
   $('btnStop').hidden = !running;
   $('btnNewSession').hidden = state.phase !== 'summary';
-  $('summaryLabel').hidden = state.phase !== 'summary';
+  document.body.dataset.phase = state.phase;
+  renderHeadings();
   $('btnTableView').hidden = !inSession || state.mode === SessionMode.LEVEL_ONLY;
   $('btnBigScreen').hidden = !inSession;
   $('listView').hidden = !inSession || state.mode === SessionMode.LEVEL_ONLY || state.tableView;
@@ -399,6 +495,7 @@ function renderSession() {
   }
   $('sessionNotice').hidden = !s?.overloaded;
   if (s?.overloaded) $('sessionNotice').textContent = t('web_overloaded');
+  announceChanges(visible, s);
 
   if (state.mode === SessionMode.LEVEL_ONLY) {
     renderLevel(s);
@@ -420,6 +517,32 @@ function renderSession() {
   }
 }
 
+// What the announcer says about a running session: a voice that is new, and a hint that has just
+// appeared on a row. Each once; a hint that went away and comes back is said again.
+function announceChanges(visible, s) {
+  if (state.phase !== 'running' || state.mode === SessionMode.LEVEL_ONLY) return;
+  const a = state.announced;
+  const shown = new Set(visible.map(([slot]) => slot));
+  if (state.mode === SessionMode.VOICES) {
+    for (const slot of shown) {
+      if (a.slots.has(slot)) continue;
+      a.slots.add(slot);
+      announce(t('web_announce_new_voice', slotName(slot)));
+    }
+  }
+  const hints = [[a.quiet, s?.quiet ?? [], 'speaker_row_quiet_hint']];
+  if (state.mode === SessionMode.VOICES) hints.push([a.blended, s?.blended ?? [], 'speaker_row_might_be_two_people']);
+  for (const [said, current, key] of hints) {
+    const now = new Set(current.filter((slot) => shown.has(slot)));
+    for (const slot of [...said]) if (!now.has(slot)) said.delete(slot);
+    for (const slot of now) {
+      if (said.has(slot)) continue;
+      said.add(slot);
+      announce(`${slotName(slot)}: ${t(key)}`);
+    }
+  }
+}
+
 // How long to wait, with zero speech detected at all, before swapping the live "listening" dot
 // for an explicit "check your microphone" hint -- avoids both a false alarm in the first few
 // seconds and a silent multi-minute wait with no diagnosis (see improvements-001.adoc finding 2).
@@ -431,6 +554,10 @@ function warmupHint(elapsedMs) {
   if (!state.everHeardSpeech && elapsedMs > NO_SOUND_HINT_AFTER_MS) {
     p.classList.add('warn');
     p.textContent = t('web_no_sound_yet');
+    if (!state.announced.noSound) {
+      state.announced.noSound = true;
+      announce(t('web_no_sound_yet'));
+    }
     return p;
   }
   const dot = document.createElement('span');
@@ -529,8 +656,9 @@ function renderRows(visible, total, s, elapsedMs) {
     if (!quiet.hidden) quiet.textContent = t('speaker_row_quiet_hint');
     ordered.push(row);
   }
-  // Stable slot order, rows updated in place (no flicker), like the Android list.
-  if (list.children.length !== ordered.length || ordered.some((r, i) => list.children[i] !== r)) list.replaceChildren(...ordered);
+  // Stable slot order, rows updated in place (no flicker), like the Android list. A new row is
+  // inserted without re-inserting the others, so a focused name button keeps its focus.
+  syncChildren(list, ordered);
 }
 
 function renderRing(visible, total, s, elapsedMs) {
@@ -539,34 +667,43 @@ function renderRing(visible, total, s, elapsedMs) {
   const items = visible.map(([slot, ms]) => ({ slot, fraction: ms / total, colour: slotColour(slot), turns: s?.turns?.[slot]?.turns ?? 0, current: state.phase === 'running' && s?.currentSlot === slot }));
   drawRing(canvas, items, { tickColour: dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.55)', trackColour: dark ? 'rgba(255,255,255,0.14)' : 'rgba(51,43,92,0.12)' });
   const legend = $('ringLegend');
-  legend.replaceChildren();
   if (visible.length === 0) {
+    state.legend.clear();
     const p = document.createElement('p');
     p.className = 'placeholder';
     p.textContent = state.phase === 'running' ? t('speaker_warming_up') : t('ring_description_empty');
-    legend.append(p);
+    legend.replaceChildren(p);
     if (state.phase === 'running') legend.append(warmupHint(elapsedMs));
     canvas.setAttribute('aria-label', t('ring_description_empty'));
     return;
   }
+  // The legend's buttons are kept and updated in place. Rebuilding them on every render, four
+  // times a second, made renaming from this view impossible by keyboard (§63.2, 3).
+  const keep = new Set(items.map((item) => item.slot));
+  for (const slot of [...state.legend.keys()]) if (!keep.has(slot)) state.legend.delete(slot);
   const descriptions = [];
+  const ordered = [];
   for (const item of items) {
-    const el = document.createElement('button');
-    el.type = 'button';
+    let el = state.legend.get(item.slot);
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button';
+      const swatch = document.createElement('span');
+      swatch.className = 'swatch';
+      el.append(swatch, document.createElement('span'));
+      el.addEventListener('click', () => openRename(item.slot));
+      state.legend.set(item.slot, el);
+    }
     el.className = 'item' + (item.current ? ' current' : '');
     el.style.setProperty('--c', item.colour);
     el.disabled = state.mode === SessionMode.ADULTS_VS_CHILDREN;
-    const swatch = document.createElement('span');
-    swatch.className = 'swatch';
-    const text = document.createElement('span');
     const pct = Math.round(item.fraction * 100);
     const ms = visible.find(([slot]) => slot === item.slot)[1];
-    text.textContent = `${slotName(item.slot)} · ${formatDuration(ms)} · ${pct} % · ${item.turns} ${t('web_turns_short')}`;
-    el.append(swatch, text);
-    el.addEventListener('click', () => openRename(item.slot));
-    legend.append(el);
+    el.lastElementChild.textContent = `${slotName(item.slot)} · ${formatDuration(ms)} · ${pct} % · ${item.turns} ${t('web_turns_short')}`;
+    ordered.push(el);
     descriptions.push(t('ring_description_item', slotName(item.slot), pct, item.turns));
   }
+  syncChildren(legend, ordered);
   canvas.setAttribute('aria-label', descriptions.join('; '));
 }
 
@@ -600,20 +737,26 @@ function openRename(slot) {
   $('dlgRename').showModal();
 }
 
+// Built once, then updated in place: the button that was just pressed keeps focus (§63.2, 3).
 function renderColourGrid() {
   const grid = $('colourGrid');
-  grid.replaceChildren();
+  if (grid.children.length !== PALETTE.length) {
+    grid.replaceChildren(...PALETTE.map((hex) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.setProperty('--c', hex);
+      b.addEventListener('click', () => { state.renameColour = hex; renderColourGrid(); });
+      return b;
+    }));
+  }
   const names = t('speaker_color_names');
   PALETTE.forEach((hex, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.style.setProperty('--c', hex);
+    const b = grid.children[i];
     b.setAttribute('aria-label', names[i] ?? hex);
     const selected = hex.toUpperCase() === (state.renameColour ?? '').toUpperCase();
     b.setAttribute('aria-pressed', String(selected));
-    if (selected) { b.textContent = '✓'; b.style.color = contrastingInk(hex); }
-    b.addEventListener('click', () => { state.renameColour = hex; renderColourGrid(); });
-    grid.append(b);
+    b.textContent = selected ? '✓' : '';
+    b.style.color = selected ? contrastingInk(hex) : '';
   });
 }
 
@@ -679,7 +822,15 @@ function wireSettings() {
     renderSession();
   });
   $('btnSettings').addEventListener('click', openSettings);
-  $('dlgRename').addEventListener('close', () => closeRename($('dlgRename').returnValue));
+  // Cancel is a plain button, so OK is the form's only submit button and Enter in the name field
+  // confirms; before, Cancel came first in the form and Enter discarded the name (§63.2, 1).
+  $('btnRenameCancel').addEventListener('click', () => $('dlgRename').close('cancel'));
+  $('dlgRename').addEventListener('close', () => {
+    // Read once and reset: Esc sets no value, and browsers differ on whether they clear an old one.
+    const result = $('dlgRename').returnValue;
+    $('dlgRename').returnValue = '';
+    closeRename(result);
+  });
   $('btnRenameClear').addEventListener('click', () => { $('renameInput').value = ''; });
 }
 
@@ -744,12 +895,14 @@ worker.onmessage = (e) => {
       state.seeds.set(m.tile, m.seed);
       state.enrolling = null;
       renderTiles();
+      announce(`${tileName(m.tile)}: ${t('enrolment_done')}`);
       if (state.phase !== 'running') capture.stop();
       break;
     case 'enrolFailed':
       state.enrolling = null;
       renderTiles();
       tileStatus(m.tile, t('enrolment_failed'));
+      announce(`${tileName(m.tile)}: ${t('enrolment_failed')}`);
       if (state.phase !== 'running') capture.stop();
       break;
     case 'chime':
@@ -771,6 +924,11 @@ worker.onerror = (e) => showLoadNotice(t('web_loading_failed') + ` (${e.message 
 
 // ------------------------------------------------------------------------------ boot
 function wireControls() {
+  // The skip link goes to the heading of the view that is showing (§63.2, 7).
+  $('skipLink').addEventListener('click', (e) => {
+    e.preventDefault();
+    (state.phase === 'setup' ? $('setupHeadline') : $('sessionTitle')).focus();
+  });
   $('btnStart').addEventListener('click', startSession);
   $('btnStop').addEventListener('click', stopSession);
   $('btnNewSession').addEventListener('click', newSession);

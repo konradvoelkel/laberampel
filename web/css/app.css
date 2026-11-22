@@ -40,6 +40,9 @@
     --muted: #B5A6AE;          --muted: oklch(0.74 0.02 345);
     --outline: #5A4751;        --outline: oklch(0.42 0.03 345);
     --track: rgba(228, 142, 191, 0.18);
+    /* The light scheme's focus blue is 2.85:1 on --surface-2 here. Okabe-Ito's sky blue, the same
+       family and like it outside the brand (§38), is 6.4:1 or better on every dark surface. */
+    --focus: #56B4E9;
   }
 }
 
@@ -57,7 +60,10 @@ a { color: var(--primary); }
 button, select, input { font: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 [hidden] { display: none !important; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Skip link (§63.2, 7): the first tab stop, visible only while it has focus. */
+.skip-link { position: absolute; left: 8px; top: 8px; z-index: 10; padding: 8px 14px; border-radius: 10px; background: var(--surface); color: var(--on-surface); font-weight: 700; }
+.skip-link:not(:focus):not(:active) { width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- top bar ---------- */
 .topbar {
@@ -79,6 +85,8 @@ button, select, input { font: inherit; }
 }
 .toolbar button[aria-pressed="true"] { background: rgba(255,255,255,0.32); }
 .toolbar select option { color: #000; }
+/* --focus on the bar's magenta is 1.14:1; white is 5.89:1 (§63.2, 5). */
+.topbar :focus-visible { outline-color: #fff; }
 
 main { max-width: 980px; margin: 0 auto; padding: 18px 16px 40px; }
 footer { max-width: 980px; margin: 0 auto; padding: 0 16px 24px; color: var(--muted); font-size: 0.95rem; }
@@ -92,12 +100,19 @@ h2 { font-size: 1.15rem; margin: 22px 0 6px; }
 
 /* ---------- chips ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
-.chip {
+/* A chip is a <label> around a native radio and a <span> (§63.2, 2). The radio is hidden but
+   stays focusable, so arrow keys, one tab stop per group and the checked state come from the
+   browser; the span is what is seen. Sibling selectors rather than :has(), so the checked state
+   does not depend on a 2023 selector. */
+.chip { position: relative; display: inline-flex; cursor: pointer; }
+.chip input { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.chip span {
   border: 2px solid var(--outline); background: var(--surface); color: var(--on-surface);
-  border-radius: 999px; padding: 9px 16px; cursor: pointer; font-size: 1.05rem; min-width: 52px;
+  border-radius: 999px; padding: 9px 16px; font-size: 1.05rem; min-width: 52px; text-align: center;
 }
-.chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--primary-container); border-color: var(--primary); color: var(--on-primary-container); font-weight: 700; }
-.chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.chip input:checked + span { background: var(--primary-container); border-color: var(--primary); color: var(--on-primary-container); font-weight: 700; }
+.chip input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.chip input:disabled + span { opacity: 0.5; cursor: not-allowed; }
 
 /* ---------- enrolment tiles ---------- */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 8px; }
@@ -121,6 +136,9 @@ h2 { font-size: 1.15rem; margin: 22px 0 6px; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ---------- session ---------- */
+#sessionTitle { margin-bottom: 10px; }
+/* The view headings take focus when the view changes; the ring should hug the words. */
+#setupHeadline, #sessionTitle { width: fit-content; }
 .elapsed { font-variant-numeric: tabular-nums; font-size: 3.2rem; font-weight: 700; line-height: 1; margin: 6px 0 0; letter-spacing: 0.02em; }
 .elapsed-caption { color: var(--muted); margin: 2px 0 14px; }
 .rows { display: flex; flex-direction: column; gap: 10px; }
@@ -184,7 +202,10 @@ input[type="text"], input[type="number"] { border: 1px solid var(--outline); bor
 body.dimmed main, body.dimmed .topbar, body.dimmed footer { opacity: 0.45; transition: opacity 800ms; }
 
 /* ---------- big screen (§34.7) ---------- */
-body.bigscreen { background: #000; color: #fff; }
+body.bigscreen { background: #000; color: #fff; --focus: #56B4E9; }
+body.bigscreen .skip-link { display: none; }
+/* The projector view keeps its bare look while a session runs; the heading stays for screen readers. */
+body.bigscreen[data-phase="running"] #sessionTitle { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body.bigscreen .topbar, body.bigscreen footer, body.bigscreen .actions, body.bigscreen .setup-only { display: none !important; }
 body.bigscreen main { max-width: none; padding: 3vh 4vw; }
 body.bigscreen .elapsed { font-size: 9vh; }
@@ -207,3 +228,20 @@ body.bigscreen .bigscreen-hint { display: block; }
 .room { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; font-size: 1.35rem; }
 .room h1 { font-size: 2.2rem; }
 .room p { margin: 0 0 1.1em; }
+
+/* ---------- forced colours (Windows contrast themes; §63.2, 8) ----------
+   That mode replaces author backgrounds with system colours. Where the colour is the information
+   -- a speaker's swatch and bar, the level fill, the colour picker, the listening dot -- it is
+   kept; where a background only drew a boundary or a state, a system-coloured border does it.
+   Written from the specification; no forced-colours browser has rendered this yet. */
+@media (forced-colors: active) {
+  .swatch, .row .bar > div, .meter .fill, .colour-grid button, .dot { forced-color-adjust: none; }
+  .btn, .toolbar button, .toolbar a.button { border: 2px solid ButtonBorder; }
+  dialog { border: 2px solid CanvasText; }
+  .row { border-color: Canvas; }
+  .row.current { border-color: Highlight; }
+  .row .bar, .meter { border: 1px solid CanvasText; }
+  .meter .line, .meter .line-6 { background: CanvasText; }
+  .chip input:checked + span { background: Highlight; color: HighlightText; border-color: Highlight; }
+  .tile .mic.done, .tile .mic.recording { border: 2px solid Highlight; }
+}

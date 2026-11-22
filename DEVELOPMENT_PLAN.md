@@ -4024,6 +4024,8 @@ the code.
 
 ### 63.2 Deviations (24), each with its fix
 
+**Items 1 to 8 were fixed on 2026-11-22 (§65).** The list below is the finding as it was made.
+
 Bugs and keyboard use in the browser app, worth doing first:
 
 1. **Enter in the rename dialog cancels the rename.** The form's first submit button is Cancel,
@@ -4289,3 +4291,85 @@ Pixel.
   Neither ships. The local copies were left as they are and the file says so.
 - A mirror of the model under the owner's control would remove the dependency on that release.
   Not done, and not proposed without a reason beyond this one event.
+
+## 65. The browser app's keyboard and screen-reader faults, fixed (2026-11-22)
+
+Items 1 to 8 of §63.2, on the owner's word. `web/index.html`, `web/css/app.css`,
+`web/js/ui/app.js` and three strings in `web/js/i18n.js`; nothing in the pipeline, nothing in the
+Android app. Not deployed with this commit: `laberampel.de/app/` still serves the earlier files.
+
+### 65.1 What changed
+
+1. **Enter in the rename dialog confirms.** Cancel is a `type="button"` that closes the dialog
+   with `cancel`, so OK is the form's only submit button. The close handler reads `returnValue`
+   once and resets it, which also settles item 23's stale value.
+2. **The chips are native radio buttons**: `<label class="chip"><input type="radio"><span>`, the
+   span being the visible chip. Arrow keys, one tab stop per group and the checked state come
+   from the browser. Styled with sibling selectors (`input:checked + span`), not `:has()`, so the
+   checked look does not depend on a 2023 selector. `renderChoices` builds a group once and
+   updates it in place.
+3. **Focus survives.** Start, Stop and New session move focus to the heading of the view that
+   appears. The enrolment tiles, the colour grid and the ring's legend are built once and updated
+   in place; `syncChildren` inserts a new row without re-inserting the others (the old code
+   re-inserted every row whenever a new voice appeared, and a re-inserted button loses focus).
+   Focus goes to the heading, not
+   to Stop: a held Enter on Start would otherwise stop the session it had just started.
+4. **The list is no live region.** One `role="status"` region, `#announcer`, says what should be
+   heard without focus moving, each event once: a new voice (Voices mode), the "hasn't had a turn"
+   and "might be two people" hints when they appear on a row, the no-sound warning, a microphone
+   error, and the outcome of an enrolment. Messages of one moment are written together, and held
+   back while a modal dialog is open, because the page behind it is inert.
+5. **The focus ring is visible everywhere**: white inside the magenta top bar (5.89:1), and
+   `--focus` is Okabe-Ito's sky blue `#56B4E9` in the dark scheme and in the big-screen view (6.4:1
+   or better on every dark surface). Both blues are outside the brand (§38), like the speaker
+   colours they come from.
+6. **Every view has one `<h1>`.** Setup: the head-count question in the Voices mode; in the other
+   two modes, which have no head count, the mode question takes its place and its `<h2>` is
+   hidden. Session: "Session in progress", then "Session summary", which replaces the small grey
+   label. `document.title` follows: "Session in progress – Laberampel". In the big-screen view the
+   running heading is kept for screen readers and hidden from the projector.
+7. **A skip link** is the first tab stop and goes to the current view's heading.
+8. **Forced colours**: a `@media (forced-colors: active)` block keeps the colours that are the
+   information (swatches, share bars, level fill, colour picker, listening dot) and draws
+   boundaries and states with system colours (buttons, dialog, the current row, bar and meter
+   tracks, the checked chip).
+
+### 65.2 What a user sees that was not there before
+
+- In "Adults vs children" and "Level only" the setup screen begins with "What should it measure?"
+  as the page heading, where it was a smaller heading before.
+- A heading above the timer: "Session in progress" / "Session summary".
+- The tab title changes with the phase.
+- The skip link appears when Tab is pressed first.
+
+Three new strings, German included and like the rest awaiting the owner's review:
+`web_skip_to_content`, `web_session_running_title`, `web_announce_new_voice`.
+
+### 65.3 Verified, and not
+
+Run from the `web` launch config in replay mode, Chrome 156, with real key presses: arrow keys
+move the head count and the mode and focus stays on the radio; Enter on Start puts focus on the
+heading and sets the title; the announcer received "New voice: Speaker 2" and the others, and
+"Speaker 2: Got it" after an enrolment; Enter in the rename dialog applied the name and focus
+returned to the row's button; a colour picked and Esc pressed changed nothing; a legend button
+kept identity and focus across 1.5 s of renders; Stop and New session put focus on the headings;
+clear and microphone buttons on a tile kept focus; the first Tab showed the skip link and Enter
+went to the heading; a toolbar link's ring computed white; `--focus` computed `#56B4E9` in the dark
+scheme; no horizontal overflow at 320 px; the console stayed empty; German loaded. 86 web tests
+pass; none of them exercises the UI.
+
+**Not verified**: a screen reader (whether the announcements are heard as intended, and not too
+often, is the point of item 4 and has only been observed as DOM changes); a forced-colours
+browser (item 8 is written from the specification); Firefox and Safari; the big-screen view; a
+real microphone.
+
+### 65.4 A trap met while testing
+
+The first test run showed the old page. `python3 -m http.server` sends `Last-Modified` and no
+`Cache-Control`, so the browser keeps a file for a tenth of its age; a file last edited a week ago
+is "fresh" for most of a day. The service worker's install then fills its cache from that HTTP
+cache, and from there on serves it. Unregistering the worker and deleting its cache is not
+enough, and `fetch(url, { cache: 'no-store' })` from the page goes through the worker and returns
+the same old file. What worked: unregister, delete the cache, refetch every own file with
+`{ cache: 'reload' }`, then navigate. `127.0.0.1` and `localhost` are separate origins with
+separate stale copies. This is §63.2's item 17 from the developer's side, and still open.

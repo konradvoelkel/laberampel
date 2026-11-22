@@ -42,6 +42,7 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<a id="skipLink" class="skip-link" href="#main" data-i18n="web_skip_to_content">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="."><img src="icons/icon.svg" alt=""><span data-i18n="app_name">Laberampel</span></a>
   <div class="status" aria-live="polite">
@@ -63,12 +64,15 @@
   </nav>
 </header>
 
-<main>
+<main id="main">
+  <!-- The one region for announcements that are not tied to focus (§63.2, 4): a new voice, a
+       row hint, a microphone problem. Written by announce() in app.js, never styled. -->
+  <div id="announcer" class="visually-hidden" role="status"></div>
   <div id="loadNotice" class="notice" role="status"></div>
   <div id="replayNotice" class="notice warn" role="status" data-i18n="web_replay_notice" hidden></div>
 
   <section id="viewSetup" class="setup-only">
-    <h1 id="setupHeadline" data-i18n="setup_headline"></h1>
+    <h1 id="setupHeadline" tabindex="-1"></h1>
     <p id="setupHint" class="hint" data-i18n="setup_hint"></p>
     <div id="countChips" class="chips" role="radiogroup" aria-labelledby="countLabel"></div>
     <span id="countLabel" class="visually-hidden" data-i18n="setup_headline"></span>
@@ -105,12 +109,12 @@
   </section>
 
   <section id="viewSession" hidden>
-    <p id="summaryLabel" class="subtle" hidden data-i18n="speaker_summary_label"></p>
+    <h1 id="sessionTitle" tabindex="-1"></h1>
     <div class="elapsed" id="elapsed" aria-live="off">0:00</div>
     <p class="elapsed-caption" id="elapsedCaption"></p>
     <div id="sessionNotice" class="notice" hidden role="status"></div>
 
-    <div id="listView" class="rows" aria-live="polite"></div>
+    <div id="listView" class="rows"></div>
 
     <div id="ringView" class="ring-wrap" hidden>
       <canvas id="ring" role="img" aria-label=""></canvas>
@@ -187,7 +191,7 @@
     <span id="colourTitle" class="visually-hidden" data-i18n="speaker_color_action"></span>
     <div class="dialog-actions">
       <button type="button" id="btnRenameClear" class="btn" data-i18n="speaker_rename_clear"></button>
-      <button type="submit" value="cancel" class="btn" data-i18n="settings_cancel"></button>
+      <button type="button" id="btnRenameCancel" class="btn" data-i18n="settings_cancel"></button>
       <button type="submit" value="ok" class="btn primary" data-i18n="ok"></button>
     </div>
   </form>
