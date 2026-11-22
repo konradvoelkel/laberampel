@@ -47,7 +47,9 @@ SILERO_ONNX_SHA256="a35ebf52fd3ce5f1469b2a36158dba761bc47b973ea3382b3186ca15b1f5
 # model card is still unread, see STATUS.md). Same file and checksum as the Android app vendors.
 # ---------------------------------------------------------------------------------------------
 EMBEDDING_ONNX="$VENDOR/models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
-EMBEDDING_SHA256="c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
+# Repinned 2026-11-22 with the Android app (DEVELOPMENT_PLAN.md §64): upstream re-uploaded the
+# file on 2026-11-19; only the producer_version string in its header changed.
+EMBEDDING_SHA256="c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee"
 EMBEDDING_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
 
 check() {  # check <file> <sha256>
@@ -88,11 +90,18 @@ fi
 check "$SILERO_ONNX" "$SILERO_ONNX_SHA256"
 
 # --- ERes2Net ---
-if [[ -f "$EMBEDDING_ONNX" ]]; then
+if [[ -f "$EMBEDDING_ONNX" ]] &&
+  [[ "$(sha256sum "$EMBEDDING_ONNX" | cut -d' ' -f1)" == "$EMBEDDING_SHA256" ]]; then
   echo "skip (exists): $EMBEDDING_ONNX"
 else
+  # A copy that fails the pin is refetched (§64): after a repin every existing checkout holds the
+  # previous file. Downloaded beside the target and moved only once the checksum holds, so the old
+  # copy survives a failed transfer.
+  [[ -f "$EMBEDDING_ONNX" ]] && echo "checksum differs from the pin, refetching: $EMBEDDING_ONNX"
   echo "fetching ERes2Net speaker-embedding ONNX model..."
-  curl -fsSL -o "$EMBEDDING_ONNX" "$EMBEDDING_URL"
+  curl -fsSL -o "$tmp_dir/embedding.onnx" "$EMBEDDING_URL"
+  check "$tmp_dir/embedding.onnx" "$EMBEDDING_SHA256"
+  mv "$tmp_dir/embedding.onnx" "$EMBEDDING_ONNX"
 fi
 check "$EMBEDDING_ONNX" "$EMBEDDING_SHA256"
 

@@ -1,6 +1,9 @@
 # Laberampel — Project Status
 
-_Last reviewed: 2026-11-16 (§61.5: the privacy policy now says that the APK contains
+_Last reviewed: 2026-11-22 (§64: **the speaker model was repinned** -- upstream re-uploaded it under the
+same name on 2026-11-19, which turned CI red; the two files differ in one header string, the
+weights are byte-identical and the embeddings bit-identical. §63: the site and the browser app
+checked against Google's Modern Web Guidance, 24 deviations listed, none fixed. §61.5: the privacy policy now says that the APK contains
 onnxruntime's telemetry SDK, switched off, and why it cannot run -- approved by the owner and
 live on `/privacy`; the matching licence notices wait for 0.1.6. §61.4: **0.1.5 published** -- `/download/` serves the signed APKs,
 tagged `v0.1.5`, the arm64 file driven on the Pixel and the x86_64 one on the emulator before the
@@ -315,6 +318,10 @@ both apps ship (§35.1).
   a human: whether Signal, WhatsApp, Mastodon, Slack or LinkedIn actually render the card as
   intended. Paste the link into one of them and look. Links shared before today keep their old
   blank preview until each platform re-crawls.
+- **The repinned speaker model (§64) on Android**: verified by byte comparison, by the regenerated
+  web parity fixture (embeddings bit-identical), 86 web, 65 research and 157 Android unit tests
+  and a debug build. The instrumented suite and the Pixel have not run with the new file; 0.1.6
+  will be the first published build that contains it.
 - **The site and the browser app against Google's "Modern Web Guidance"** (§63, 2026-11-21, guides
   at commit `64a6d70`): checked by reading the source, computing contrast and running the app in
   Chrome 156 in replay mode. 41 points met, 12 deliberately different, **24 deviations, none

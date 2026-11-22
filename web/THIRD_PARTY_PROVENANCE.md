@@ -52,7 +52,9 @@ Identical to the file the Android app and the research harness use
 
 | artefact | SHA-256 |
 |---|---|
-| `https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx` (26,485,263 bytes) | `c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5` |
+| `https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx` (26,485,264 bytes) | `c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee` |
+
+Repinned 2026-11-22 together with the Android app: upstream re-uploaded the file under the same name on 2026-11-19; until then it was `c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5`, 26,485,263 bytes, which is what every build up to 0.1.5 contains. The two differ only in the `producer_version` string of the ONNX header ("2.4.1" became "2.14.1"); graph and weights are byte-identical and the embeddings bit-identical (`DEVELOPMENT_PLAN.md` §64).
 
 Licence: Apache-2.0 repository licence; **the checkpoint's own model card on ModelScope has not
 been read** (STATUS.md), which gates any distribution of this app as much as the Android one.

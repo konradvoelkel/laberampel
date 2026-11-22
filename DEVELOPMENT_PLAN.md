@@ -4220,3 +4220,71 @@ and does not name Safari. The newest features the code relies on are `color-mix(
 Proposal: **Baseline Widely available** as the floor, newer features only as progressive
 enhancement and never through an unpinned polyfill, and a sentence on whether
 Safari is supported or merely not tested.
+
+## 64. The speaker model changed upstream under its name; repinned (2026-11-22)
+
+### 64.1 What happened
+
+The push of §63, a commit of two Markdown files, failed both CI jobs (run 44951683004,
+2026-11-21) in the fetch step: `CHECKSUM MISMATCH for the downloaded embedding model`. On
+2026-11-19 the sherpa-onnx maintainer had re-uploaded a batch of files in the
+`speaker-recongition-models` release, among them
+`3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx`. The name and the URL stayed; the bytes did
+not. GitHub's release API shows it without downloading anything: the asset's `updated_at` and its
+`digest`.
+
+| | pinned since 2026-09-09, in every build up to 0.1.5 | upstream since 2026-11-19 |
+|---|---|---|
+| SHA-256 | `c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5` | `c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee` |
+| size | 26,485,263 bytes | 26,485,264 bytes |
+
+Nothing that already existed was affected: the published 0.1.5, the Pixel, and any checkout that
+had the file. What broke was every fresh fetch, so every CI run and every new clone, for the
+Android app and for the browser app, which pins the same file.
+
+### 64.2 What differs
+
+Compared byte by byte: the first 12 bytes and the last 26,485,248 bytes are the same. In between
+the old file has `2.4.1` and the new one `2.14.1`, with the length byte in front going from 5 to 6.
+That is field 3 of the ONNX `ModelProto`, `producer_version`, next to the producer name
+`pytorch`. The graph, the weights, the opset and the metadata at the end are byte-identical.
+
+Checked by running it, not only by reading bytes: `web/test/fixtures/gen_embedding_fixture.py`
+regenerates the browser app's parity fixture through the research harness (sherpa-onnx 2.0.1).
+With the new file its output differs from the committed one in the `model_sha256` line and
+nowhere else, so the five embeddings are bit-identical and the five clips unchanged. Because the
+weights are the same, `SpeakerEmbedder.MODEL_ID` stays, remembered speakers stay valid, and the
+measurements of §29 and §30 carry over.
+
+### 64.3 What was changed
+
+- Both fetch scripts pin the new digest. **Both now refetch a copy that fails the pin**, as §61
+  did for the sherpa libraries: until now an existing model was only checked, so after this repin
+  every checkout would have stopped at `CHECKSUM MISMATCH` until someone deleted the file by hand.
+  The download goes beside the target and replaces it only once its checksum holds; the browser
+  app's script used to download straight onto the target.
+- The three provenance files name the new digest and size and keep the old one, because it is
+  what 0.1.5 and everything before it contains.
+- The parity fixture and its generator carry the new digest.
+- The model was refetched for `app/`, `web/vendor/` and `research/models/`.
+
+Verified on this machine: both scripts on the refetch path and again on the skip path; 86 web
+tests, which run the new file through onnxruntime-web against the fixture; 65 research tests; 157
+Android unit tests; a debug build whose APK contains the new digest. **Not run with the new
+file**: the instrumented tests and anything on the Pixel. CI's emulator job is the first to do
+that.
+
+### 64.4 What it means
+
+- **0.1.6 will ship a model file that differs from 0.1.5's by one header string.** Nobody can
+  fetch the earlier bytes from upstream any more; they exist in the published APKs.
+- A release asset is not immutable, and a name is not a version. The pin did what it is for: it
+  turned a silent substitution into a red build. The rule of §36 holds here too -- a checksum
+  that moves under an unchanged name is looked at before it is touched -- and "looked at" meant
+  the byte comparison and the regenerated fixture, in that order.
+- Of the two other candidates in `research/models/PROVENANCE_embedding_candidates.md`,
+  `wespeaker_en_voxceleb_CAM++_LM.onnx` changed upstream too, and by more than a header
+  (29,292,687 -> 29,281,639 bytes); the ResNet34 file was re-uploaded with the same digest.
+  Neither ships. The local copies were left as they are and the file says so.
+- A mirror of the model under the owner's control would remove the dependency on that release.
+  Not done, and not proposed without a reason beyond this one event.

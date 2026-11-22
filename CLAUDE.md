@@ -203,6 +203,13 @@ card, reviewing the German copy, Play Console).
   and the provenance files. Before one: `strings` for licence surprises, `readelf` alignment, the
   upstream Kotlin and JNI sources against the vendored ones, and embeddings compared before and
   after **on the Pixel** (§61.2 has the recipe; 2.0.1's were bit-identical to 1.13.7's there).
+- **The speaker model's pin moved on 2026-11-22** (§64): upstream re-uploaded the file under the
+  same name and URL; only the `producer_version` string in its header differs, the weights are
+  byte-identical. A release asset is not immutable. When a fetch fails its checksum: read the
+  asset's `updated_at` and `digest` from GitHub's release API, compare the bytes, regenerate
+  `web/test/fixtures/` through the research harness and diff it, and only then repin -- in both
+  fetch scripts, the three provenance files and the fixture generator. Both scripts refetch a
+  copy that fails the pin.
 - **`proguard-rules.pro` keeps `com.k2fsa.sherpa.onnx.**`, `ai.onnxruntime.**` and
   `com.konovalov.vad.**` whole**: JNI resolves them by name.
 - **Never change `applicationId`** (`de.konradvoelkel.laberampel`); `namespace` stays

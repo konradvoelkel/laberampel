@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 FIXTURE = REPO / "app" / "src" / "androidTest" / "assets" / "vad_parity_fixture.wav"
 REFERENCE = REPO / "research" / "results" / "vad_parity_reference.json"
-MODEL_SHA256 = "c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
+MODEL_SHA256 = "c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee"
 
 
 def main() -> None:

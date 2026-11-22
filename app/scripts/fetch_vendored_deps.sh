@@ -24,7 +24,12 @@ CURL=(curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors)
 # checkouts will still have the TitaNet file sitting in assets/ -- delete it, or the APK carries a
 # 40MB model nothing loads.
 EMBEDDING_ONNX="src/main/assets/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
-EMBEDDING_SHA256="c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
+# Repinned 2026-11-22 (DEVELOPMENT_PLAN.md §64): upstream re-uploaded this file under the same name
+# on 2026-11-19. Compared byte by byte with the copy pinned until then
+# (c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5, 26,485,263 bytes): only the
+# producer_version string in the header differs ("2.4.1" -> "2.14.1", one byte longer); graph and
+# weights are identical. A mismatch here is an incident to look at, never a line to regenerate.
+EMBEDDING_SHA256="c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee"
 EMBEDDING_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
 
 # The static-link-onnxruntime variant, NOT the plain "android" one: the plain variant ships its
@@ -56,9 +61,17 @@ declare -A SHERPA_LIB_SHA256=(
 )
 
 mkdir -p src/main/assets
-if [[ -f "$EMBEDDING_ONNX" ]]; then
+embedding_ok() {  # present and the pinned bytes
+  [[ -f "$EMBEDDING_ONNX" ]] &&
+    [[ "$(sha256sum "$EMBEDDING_ONNX" | cut -d' ' -f1)" == "$EMBEDDING_SHA256" ]]
+}
+if embedding_ok; then
   echo "skip (exists): $EMBEDDING_ONNX"
 else
+  # A copy that fails the pin is refetched, like the sherpa libraries below (§61): after a repin
+  # every existing checkout holds the previous file, and "exists" must not mean "is the pinned one".
+  # The old copy stays in place until the download has passed its checksum.
+  [[ -f "$EMBEDDING_ONNX" ]] && echo "checksum differs from the pin, refetching: $EMBEDDING_ONNX"
   echo "fetching ERes2Net speaker-embedding ONNX model..."
   # Beside the target and moved into place only once the checksum holds -- the same discipline the
   # tarball below has always had, and this path lacked. A transfer that dies mid-stream would
