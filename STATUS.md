@@ -1,8 +1,8 @@
 # Laberampel — Project Status
 
 _Last reviewed: 2026-11-22 (§65: **the browser app's eight keyboard and screen-reader faults are
-fixed** in the tree, verified in Chrome with key presses, not with a screen reader, and **not
-deployed**. §64: **the speaker model was repinned** -- upstream re-uploaded it under the
+fixed** and live on `laberampel.de/app/` since 13:26 UTC, verified in Chrome with key presses, not
+with a screen reader. §64: **the speaker model was repinned** -- upstream re-uploaded it under the
 same name on 2026-11-19, which turned CI red; the two files differ in one header string, the
 weights are byte-identical and the embeddings bit-identical. §63: the site and the browser app
 checked against Google's Modern Web Guidance, 24 deviations listed, none fixed. §61.5: the privacy policy now says that the APK contains
@@ -328,7 +328,7 @@ both apps ship (§35.1).
 - **The site and the browser app against Google's "Modern Web Guidance"** (§63, 2026-11-21, guides
   at commit `64a6d70`): checked by reading the source, computing contrast and running the app in
   Chrome 156 in replay mode. 41 points met, 12 deliberately different, 24 deviations (§63.2 lists
-  each with its fix). **Items 1 to 8 are fixed in the tree (§65) and not deployed**; 9 to 24 are
+  each with its fix). **Items 1 to 8 are fixed and live since 2026-11-22 (§65)**; 9 to 24 are
   open. Not covered by the check or by the fix: a screen reader, a forced-colours browser,
   Firefox, Safari, Lighthouse or axe -- so whether the new announcements read well, and whether the
   forced-colours styles do what the specification says, is unobserved.
@@ -360,9 +360,9 @@ both apps ship (§35.1).
    large groups once a runtime signal exists (§30.9).
 5. **Then**: create the Play closed-testing track (policy URL `https://laberampel.de/privacy`), upload the AAB, invite
    twelve testers for fourteen days (§14.2).
-5a. **§63.2, what is left.** Items 1 to 8 are fixed (§65) and wait for a deploy of `/app/`, which
-   is the owner's word; a deploy also carries the new headers of 2026-11-22 to returning visitors,
-   whose cached page predates them. **Owner, with a screen reader**: start a session and listen
+5a. **§63.2, what is left.** Items 1 to 8 are fixed and deployed (§65.5); a returning visitor gets
+   them on the second load, together with the response headers of 2026-11-22. **Owner, with a
+   screen reader**: start a session and listen
    to what the announcer says and how often (§65.3). Then items 10 to 24, of which 17 (the service
    worker swallows every failed precache entry, and serves stale files in development, §65.4) and
    18 (the landing page scrolls sideways at 320 px) are the ones a visitor meets. **Owner

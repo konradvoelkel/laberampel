@@ -4296,7 +4296,7 @@ Pixel.
 
 Items 1 to 8 of §63.2, on the owner's word. `web/index.html`, `web/css/app.css`,
 `web/js/ui/app.js` and three strings in `web/js/i18n.js`; nothing in the pipeline, nothing in the
-Android app. Not deployed with this commit: `laberampel.de/app/` still serves the earlier files.
+Android app. Deployed the same afternoon, on the owner's word (§65.5).
 
 ### 65.1 What changed
 
@@ -4373,3 +4373,20 @@ enough, and `fetch(url, { cache: 'no-store' })` from the page goes through the w
 the same old file. What worked: unregister, delete the cache, refetch every own file with
 `{ cache: 'reload' }`, then navigate. `127.0.0.1` and `localhost` are separate origins with
 separate stale copies. This is §63.2's item 17 from the developer's side, and still open.
+
+### 65.5 Deployed
+
+2026-11-22, 13:26 UTC, pages only: `DOWNLOAD_VERSION=0.1.5 KEEP_DOWNLOAD=1
+APK_BUILD_DATE=2026-11-16 site/deploy.sh`, after the same command with `DRY_RUN=1` had listed
+38 files and no deletion. Verified live: `app.js`, `app.css`, `i18n.js` and `index.html` hash the
+same as the repository's; the app cache is `laberampel-web-b88d8f86648e` (it was `…9bee2f5769de`);
+`/download/SHA256SUMS` is unchanged and the landing page still says 0.1.5, built 2026-11-16; nine
+paths answer 200. The speaker model under `/app/vendor/` is now the repinned file of §64.
+
+In Chrome 156, in a profile that had the previous version cached: **the first load after the
+deploy still showed the old page**, served from the old cache while the new worker installed; the
+second load showed the new one, with all 39 files in the new cache, the models loaded, the arrow
+keys working on the chips and an empty console. That is what a returning visitor gets: the fix on
+the visit after next, and with it the response headers of 2026-11-22, which their cached page
+did not carry. Still not done on the live app: a session with a real microphone, and a screen
+reader.
