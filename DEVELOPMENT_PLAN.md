@@ -4270,9 +4270,10 @@ measurements of §29 and §30 carry over.
 
 Verified on this machine: both scripts on the refetch path and again on the skip path; 86 web
 tests, which run the new file through onnxruntime-web against the fixture; 65 research tests; 157
-Android unit tests; a debug build whose APK contains the new digest. **Not run with the new
-file**: the instrumented tests and anything on the Pixel. CI's emulator job is the first to do
-that.
+Android unit tests; a debug build whose APK contains the new digest. The instrumented tests
+first met the new file in CI: run 45020346082, on the commit of this section, fetched it on both
+runners ("checksum OK") and passed both jobs. **Not run with the new file**: anything on the
+Pixel.
 
 ### 64.4 What it means
 

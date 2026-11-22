@@ -320,8 +320,9 @@ both apps ship (§35.1).
   blank preview until each platform re-crawls.
 - **The repinned speaker model (§64) on Android**: verified by byte comparison, by the regenerated
   web parity fixture (embeddings bit-identical), 86 web, 65 research and 157 Android unit tests
-  and a debug build. The instrumented suite and the Pixel have not run with the new file; 0.1.6
-  will be the first published build that contains it.
+  and a debug build; CI run 45020346082 (2026-11-22) fetched the new file on both runners and
+  passed, the instrumented suite on the API 34 emulator included. The Pixel has not run with the
+  new file; 0.1.6 will be the first published build that contains it.
 - **The site and the browser app against Google's "Modern Web Guidance"** (§63, 2026-11-21, guides
   at commit `64a6d70`): checked by reading the source, computing contrast and running the app in
   Chrome 156 in replay mode. 41 points met, 12 deliberately different, **24 deviations, none
