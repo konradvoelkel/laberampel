@@ -4462,5 +4462,11 @@ a crawler that they are translations of one another.
   (`laberampel-web-4f949d2ddac6` in a trial build), and returning visitors refetch the app once.
 
 Verified: 86 web tests, 157 Android unit tests, a site build with three links on each of the
-four pages and an unchanged seven-URL sitemap. **Not done**: a deploy. Whether Google honours
-the links shows in the Search Console only after it has recrawled both pages of a pair.
+four pages and an unchanged seven-URL sitemap.
+
+**Deployed the same evening**, on the owner's word: pages only, 18:42 UTC, after a dry run that
+listed the six pages, `sw.js` and their compressed copies and no deletion. Live, each of the
+four pages answers 200 and carries its three links; both rationale pages hash the same as the
+repository's; the app cache is `laberampel-web-4f949d2ddac6`; the sitemap still has seven URLs
+and `/download/SHA256SUMS` is unchanged. Whether Google honours the links shows in the Search
+Console only after it has recrawled both pages of a pair.
