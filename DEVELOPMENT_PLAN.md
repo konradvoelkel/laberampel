@@ -4416,5 +4416,15 @@ reader.
   `site/robots.txt` that already has one.
 
 Verified: the file is well-formed, the app's cache hash is unchanged by the step
-(`laberampel-web-b88d8f86648e`), no built page has a robots meta tag. **Not done**: the deploy,
-the `Content-Type` the live server gives the file, and the submission in the Search Console.
+(`laberampel-web-b88d8f86648e`), no built page has a robots meta tag.
+
+**Deployed and submitted the same evening**, on the owner's word. Pages-only deploy at 18:18 UTC
+(24 files in the dry run: the sitemap and `robots.txt` with their compressed copies, the rest
+timestamps); live, `/sitemap.xml` answers 200 as `text/xml; charset=utf-8`, also to a Googlebot
+user agent, over HTTP/1.1 and uncompressed, and `robots.txt` ends with the `Sitemap:` line; the
+app cache name and `/download/SHA256SUMS` are unchanged. In the Search Console, property
+`sc-domain:laberampel.de`, `https://laberampel.de/sitemap.xml` was submitted: "Sitemap submitted
+successfully". The row first read "Couldn't fetch", which is what the Console shows before it
+has fetched anything; a reload a few seconds later read **Type Sitemap, Last read 26 Nov 2026,
+Status Success, Discovered pages 7**. Whether and when Google indexes the seven pages is a
+separate matter that the Console's Pages report will show in the following days.
