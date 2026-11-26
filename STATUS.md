@@ -244,13 +244,13 @@ both apps ship (§35.1).
   directory (`run-as` needs a debuggable build), and Play's view of an APK that contains a
   disabled SDK. Published with 0.1.5 on 2026-11-16 (§61.4), whose arm64 release slice was driven
   on the Pixel first.
-- **A sitemap for Google Search Console** (§62): the Domain property `sc-domain:laberampel.de`
-  is in the owner's account and **verified since 2026-11-18** through a DNS TXT record
-  ("Domain name provider"); the record lives in the infrastructure repo's zone file and must
-  stay, or the verification lapses. **No sitemap is submitted, because the site has none**
-  (`/sitemap.xml` is 404). The site is indexable (robots.txt allows everything, no `noindex`,
-  canonicals on every page), so the open step is a sitemap from `site/build.sh`, a deploy, and
-  its submission in the Console.
+- **A sitemap for Google Search Console** (§62, §66): the Domain property `sc-domain:laberampel.de`
+  is verified since 2026-11-18 through a DNS TXT record that has to stay in the zone file of the
+  infrastructure repo, or the verification lapses. Since 2026-11-26 `site/build.sh` generates
+  `sitemap.xml` from the canonical URLs of the built pages (seven) and adds the `Sitemap:` line
+  to `robots.txt`. **Built and validated, not deployed and not submitted**: both need the owner's
+  word, and after the deploy the file's `Content-Type` on the live server has to be looked at
+  once.
 - **The licence notices in a released build** (§61.5): the disclosure of the switched-off
   telemetry SDK is approved by the owner and **live on `/privacy` since 2026-11-16**; the three
   new entries in `open_source_notices.txt` are in the tree only and reach users with 0.1.6.
@@ -368,7 +368,14 @@ both apps ship (§35.1).
    18 (the landing page scrolls sideways at 320 px) are the ones a visitor meets. **Owner
    decisions**: the contrast of the `--outline` and `--danger` brand tokens (9, a cross-project
    matter); a browser-support policy (§63.6 proposes Baseline Widely available); whether the
-   installed app matters enough to fix the indigo manifest and icons and stamp an `id` (16);
+   installed app matters enough to fix the indigo manifest and icons and stamp an `id` (16) --
+   and when the manifest is touched: since 2026-11-22 the server redirects every `index.html`
+   outside `/app/` to its directory (308), and left `/app/` out because the manifest's
+   `start_url`, the worker's precache list and the app's rationale link all name `index.html`;
+   with `./`, `'./'` and `rationale/` instead, `/app/` could join, and the infrastructure session
+   wants to be told. `docs/rationale/de.html` keeps its `index.html` link although it now costs
+   one redirect on the site: the same file is loaded from the Android assets, where a directory
+   link does not resolve;
    `<meta name="text-scale">` after the move to `rem` (10); whether the pulsing dot may stay
    without a pause control (§63.3, 8); the three new German strings (§65.2).
 6. ~~Nothing in the app names `laberampel.de`~~ done and published 2026-09-29 (§43, §43.4): the

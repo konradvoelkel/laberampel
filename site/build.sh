@@ -2,6 +2,7 @@
 # Assembles the static tree for laberampel.de (DEVELOPMENT_PLAN.md §37) into OUT (default
 # site/dist, gitignored):
 #   /                 site/index.html, de.html, impressum.html, site.css, robots.txt, icons/
+#                     and sitemap.xml, generated from the pages' canonical URLs (robots.txt names it)
 #   /social/          the Open Graph cards every page points at (tools/render_social_card.py)
 #   /privacy          privacy.html rendered by pandoc from PRIVACY_POLICY.md (minus its
 #                     maintainers' preamble) -- so the hosted policy cannot drift from the file
@@ -193,9 +194,49 @@ for b in bad:
 sys.exit(1 if bad else 0)
 OGCHECK
 
+# --- sitemap (DEVELOPMENT_PLAN.md §66) -----------------------------------------------------------
+# One <url> per canonical URL the built pages declare, so the sitemap cannot name a page that does
+# not exist or miss one that does: the check above has just held every canonical against
+# SITE_DOMAIN and against a file in this tree. A copy of a page (app/rationale/, app/privacy.html)
+# either points its canonical at the original or has none, and so does not appear twice. No
+# <lastmod>: a build knows when it ran, not when a page's content last changed, and a date that is
+# wrong is worse than none. robots.txt gets its Sitemap line here, not in site/robots.txt, because
+# the line carries the domain and site.env is the one place that names it.
+python3 - "$out" "$SITE_DOMAIN" <<'SITEMAP' || exit 1
+import re, sys
+from pathlib import Path
+from xml.sax.saxutils import escape
+out, domain = Path(sys.argv[1]), sys.argv[2]
+CANONICAL = re.compile(r'<link rel="canonical" href="([^"]+)"')
+urls, missing = set(), []
+for f in sorted(out.rglob('*.html')):
+    found = CANONICAL.findall(f.read_text(encoding='utf-8'))
+    urls.update(found)
+    if not found and str(f.relative_to(out)) in (
+            'index.html', 'de.html', 'impressum.html', 'privacy.html',
+            'docs/rationale/index.html', 'docs/rationale/de.html', 'app/index.html'):
+        missing.append(str(f.relative_to(out)))
+for page in missing:
+    print(f'build.sh: {page} has no canonical URL, so the sitemap would miss it', file=sys.stderr)
+if missing or not urls:
+    sys.exit(1)
+lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+lines += [f'  <url><loc>{escape(u)}</loc></url>' for u in sorted(urls)]
+lines.append('</urlset>')
+(out / 'sitemap.xml').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+robots = out / 'robots.txt'
+text = robots.read_text(encoding='utf-8')
+if 'Sitemap:' in text:
+    print('build.sh: site/robots.txt already has a Sitemap line; this step writes it', file=sys.stderr)
+    sys.exit(1)
+robots.write_text(text.rstrip('\n') + f'\n\nSitemap: https://{domain}/sitemap.xml\n', encoding='utf-8')
+SITEMAP
+
 # --- precompress (Caddy: file_server precompressed br zstd gzip) ---------------------------------
 find "$out" -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.mjs' -o -name '*.json' \
-  -o -name '*.svg' -o -name '*.txt' -o -name '*.md' -o -name '*.webmanifest' -o -name '*.wasm' \) -print0 |
+  -o -name '*.svg' -o -name '*.txt' -o -name '*.md' -o -name '*.webmanifest' -o -name '*.wasm' \
+  -o -name '*.xml' \) -print0 |
   xargs -0 -r -P "$(nproc)" -I{} sh -c '
     brotli -kf "$1"
     zstd -q -kf -19 "$1"
