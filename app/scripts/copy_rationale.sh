@@ -12,7 +12,7 @@ cp "$src/index.html" "$dst/index.html"
 # The page must stay static: no scripts, no external resources (the WebView blocks them anyway).
 # <meta property="og:..."> and <link rel="canonical"> name absolute URLs by definition (§45);
 # no renderer ever fetches them, so they are not external *resources*. Everything else is.
-if grep -vhiE '<(meta property="og:|link rel="canonical")' "$dst"/*.html | grep -qiE '<script|https?://'; then
+if grep -vhiE '<(meta property="og:|link rel="(canonical|alternate)")' "$dst"/*.html | grep -qiE '<script|https?://'; then
   echo "warning: the rationale page references scripts or external URLs; the WebView will block them" >&2
 fi
 echo "copied to $dst"

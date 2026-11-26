@@ -4428,3 +4428,39 @@ successfully". The row first read "Couldn't fetch", which is what the Console sh
 has fetched anything; a reload a few seconds later read **Type Sitemap, Last read 26 Nov 2026,
 Status Success, Discovered pages 7**. Whether and when Google indexes the seven pages is a
 separate matter that the Console's Pages report will show in the following days.
+
+## 67. Language links between the English and German pages (2026-11-26)
+
+§66 left it open: the English and German pages linked to each other for readers, and nothing told
+a crawler that they are translations of one another.
+
+- **Two pairs**: `/` with `/de.html`, and `/docs/rationale/` with `/docs/rationale/de.html`. Each
+  of the four pages carries the same three `<link rel="alternate" hreflang="…">` elements in its
+  head: `en`, `de`, and `x-default` pointing at the English page. `/privacy` exists in English
+  only and `/impressum` in German only, so they have none. The browser app is one address that
+  switches language by script and gets none either.
+- The visible language links gained `lang` and `hreflang` where they lacked them (both footers
+  of the landing pages, the one link on each rationale page). That settles the part of §63.2's
+  item 19 that concerns the language link; the missing `<main>` and the inline style are open.
+- **The site build holds them.** The absolute URLs go through §45's check like the canonical
+  ones (own domain, a file in the tree), and a new check requires what crawlers require: a page
+  that declares language links names its own canonical among them, has an `x-default`, and every
+  page it names declares the identical set. A one-sided link is worth nothing to a crawler and
+  would otherwise fail silently. Tried: with the `x-default` line removed from `de.html` the
+  build stopped with three messages naming both pages.
+- **A privacy test was widened, deliberately.** `web/test/no_network.test.mjs` allows absolute
+  URLs in `web/` only inside Open Graph and canonical tags. The rationale pages are copied into
+  `web/rationale/` and into the Android assets, so the test now also cuts out
+  `<link rel="alternate" hreflang>`; the URLs it cuts out are held to the site's own origin as
+  before. Tried: a foreign address in such a link fails the test. The two copy scripts' warning
+  about external URLs skips these links for the same reason. No renderer fetches a language
+  link, and the Android app has no network permission in any case.
+- The copies were refreshed with both copy scripts and are byte-identical to the source. The
+  copies under `/app/rationale/` carry the links too; their canonical points at the original, so
+  crawlers disregard them.
+- Because `web/rationale/` changed, the browser app's cache name changes with the next deploy
+  (`laberampel-web-4f949d2ddac6` in a trial build), and returning visitors refetch the app once.
+
+Verified: 86 web tests, 157 Android unit tests, a site build with three links on each of the
+four pages and an unchanged seven-URL sitemap. **Not done**: a deploy. Whether Google honours
+the links shows in the Search Console only after it has recrawled both pages of a pair.

@@ -168,20 +168,48 @@ for page in ('index.html', 'de.html', 'impressum.html', 'privacy.html',
     text = (out / page).read_text(encoding='utf-8')
     bad += [f'{page}: no {tag}' for tag in
             ('og:title', 'og:url', 'og:image', 'og:description', 'twitter:card') if tag not in text]
-URL = re.compile(r'<(?:meta property="og:(?:url|image)" content|link rel="canonical" href)="([^"]+)"')
+URL = re.compile(r'<(?:meta property="og:(?:url|image)" content|link rel="canonical" href'
+                 r'|link rel="alternate" hreflang="[^"]+" href)="([^"]+)"')
+def built_file(url):
+    """The file in this tree that the server answers `url` with, or None."""
+    path = url[len(f'https://{domain}/'):]
+    if path == '' or path.endswith('/'):
+        path += 'index.html'
+    elif '.' not in path.rsplit('/', 1)[-1]:
+        path += '.html'                     # Caddy serves /privacy from privacy.html
+    return path if (out / path).is_file() else None
 for f in sorted(out.rglob('*.html')):
     for url in URL.findall(f.read_text(encoding='utf-8')):
         rel = f.relative_to(out)
         if not url.startswith(f'https://{domain}/'):
             bad.append(f'{rel}: {url} is not on https://{domain} (site/site.env)')
-            continue
-        path = url[len(f'https://{domain}/'):]
-        if path == '' or path.endswith('/'):
-            path += 'index.html'
-        elif '.' not in path.rsplit('/', 1)[-1]:
-            path += '.html'                     # Caddy serves /privacy from privacy.html
-        if not (out / path).is_file():
-            bad.append(f'{rel}: {url} has nothing at {path}')
+        elif built_file(url) is None:
+            bad.append(f'{rel}: {url} resolves to no file in this build')
+# hreflang (DEVELOPMENT_PLAN.md §67). Crawlers ignore a set of language links unless every page
+# in it carries the same set, itself included -- a one-sided link is silently worth nothing. So:
+# a page that declares alternates must name its own canonical among them, and every page it names
+# must declare the identical set.
+ALT = re.compile(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"')
+CANON = re.compile(r'<link rel="canonical" href="([^"]+)"')
+alternates = {}
+for f in sorted(out.rglob('*.html')):
+    text = f.read_text(encoding='utf-8')
+    found = ALT.findall(text)
+    if found:
+        alternates[str(f.relative_to(out))] = (dict(found), CANON.findall(text))
+for rel, (alts, canon) in alternates.items():
+    if 'x-default' not in alts:
+        bad.append(f'{rel}: hreflang set has no x-default')
+    if not canon or canon[0] not in alts.values():
+        bad.append(f'{rel}: its canonical URL is not among its own hreflang links')
+    for lang, url in alts.items():
+        target = built_file(url) if url.startswith(f'https://{domain}/') else None
+        if target is None:
+            continue                            # already reported above
+        if target not in alternates:
+            bad.append(f'{rel}: hreflang {lang} names {url}, which declares no hreflang links')
+        elif alternates[target][0] != alts:
+            bad.append(f'{rel}: hreflang {lang} names {url}, whose own set of links differs')
 # og:image:width/height are typed in each head; a card rendered at another size would be scaled
 # or cropped by the crawler with nothing to say so. Read the real size out of the PNG's IHDR.
 for card in sorted((out / 'social').glob('*.png')):

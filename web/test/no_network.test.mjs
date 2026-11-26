@@ -40,8 +40,11 @@ const STORAGE_ALLOWED = new Set(['js/settings.js']);
 // them, so nothing here widens the CSP. The hole is kept narrow on purpose: these tags are cut
 // out before the per-file scan below, and the test right after it re-reads every URL that was
 // cut out and insists it points at the site's own origin and nowhere else.
+// Since §67 the same holds for <link rel="alternate" hreflang="..."> on the two rationale pages:
+// the language links crawlers need are absolute by definition, no renderer fetches them, and they
+// go through the same own-origin check as the card tags.
 const SITE_ORIGIN = 'https://laberampel.de';
-const SOCIAL_TAG = /<meta property="og:[a-z_:]+" content="[^"]*"|<link rel="canonical" href="[^"]*"/g;
+const SOCIAL_TAG = /<meta property="og:[a-z_:]+" content="[^"]*"|<link rel="canonical" href="[^"]*"|<link rel="alternate" hreflang="[a-zA-Z-]+" href="[^"]*"/g;
 const socialUrls = (html) => (html.match(SOCIAL_TAG) ?? []).flatMap((t) => t.match(/https?:\/\/[^\s'"`<>)]+/g) ?? []);
 
 describe('no network, no storage (static scan of web/)', () => {
@@ -96,7 +99,8 @@ describe('no network, no storage (static scan of web/)', () => {
     for (const file of files.filter((f) => f.endsWith('.html'))) {
       const html = readFileSync(file, 'utf8');
       for (const m of html.matchAll(/<(?:script|link)[^>]*(?:src|href)="([^"]+)"/g)) {
-        if (m[0].startsWith('<link rel="canonical"')) continue; // metadata, not a loaded resource
+        // metadata, not a loaded resource; their URLs are held to the site's origin below
+        if (m[0].startsWith('<link rel="canonical"') || m[0].startsWith('<link rel="alternate" hreflang=')) continue;
         assert.ok(!/^(https?:)?\/\//.test(m[1]), `${relative(WEB, file)} references ${m[1]}`);
       }
     }

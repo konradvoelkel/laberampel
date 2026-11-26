@@ -250,7 +250,8 @@ both apps ship (§35.1).
   day (Status Success, 7 pages discovered). Unobserved: whether Google indexes the seven pages --
   the Console's Pages report shows that after some days. The property's DNS TXT record has to
   stay in the zone file of the infrastructure repo, or the verification lapses. The English and
-  German pages do not declare each other as translations (`hreflang`).
+  German pages declare each other as translations since §67 (`hreflang`, held by the site
+  build); **that is in the tree and not deployed**.
 - **The licence notices in a released build** (§61.5): the disclosure of the switched-off
   telemetry SDK is approved by the owner and **live on `/privacy` since 2026-11-16**; the three
   new entries in `open_source_notices.txt` are in the tree only and reach users with 0.1.6.
