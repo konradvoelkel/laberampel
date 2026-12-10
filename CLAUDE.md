@@ -150,7 +150,7 @@ card, reviewing the German copy, Play Console).
 - Research corpora live on `/media/konrad/xtraspace` (autofs; `ls` it to mount), symlinked into
   `research/data/<corpus>/`.
 - Browser app: `web/vendor/` (41 MB, gitignored) comes from `web/scripts/fetch_vendored_deps.sh`;
-  onnxruntime-web is pinned to 1.29.0 there (1.28.0 has no npm release, §35.3). The
+  onnxruntime-web is pinned to 1.31.1 there (§70; the newest on npm, 1.32.0 exists only for Android and PyPI). The
   `.claude/launch.json` config `web` serves it on port 8765 for the Browser tool.
 - The adult/child classifier weights are produced by the harness
   (`research/scripts/train_adult_child_classifier.py`) and copied to

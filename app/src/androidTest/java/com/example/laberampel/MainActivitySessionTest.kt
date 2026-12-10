@@ -127,7 +127,7 @@ class MainActivitySessionTest {
         composeRule.onNodeWithText(string(R.string.settings_vad_normal)).assertIsNotEnabled()
         composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB).assertIsEnabled()
 
-        composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB).performSemanticsAction(SemanticsActions.SetProgress) { it(75f) }
+        composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB).performSemanticsAction(SemanticsActions.SetProgress) { check(it(75f)) { "SetProgress refused 75" } }
         composeRule.onNodeWithText(string(R.string.settings_cancel)).performClick()
 
         val context = InstrumentationRegistry.getInstrumentation().targetContext

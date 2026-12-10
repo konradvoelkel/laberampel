@@ -173,7 +173,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   **`SpeakerColorPicker`** (palette, ink rule, grid and dialog), **`LaberampelTheme`**,
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
-Build: AGP 9.5.1 / Kotlin 2.4.21 (+ its Compose compiler plugin) / Gradle 9.9.3 (§48, §54, §57, §68, §69), Compose BOM
+Build: AGP 9.5.1 / Kotlin 2.5.0 (+ its Compose compiler plugin) / Gradle 9.9.3 (§48, §54, §57, §68, §69, §71), Compose BOM
 2026.12.00 (ui 1.13.1, material3 1.5.0), compileSdk 37.1 (§69), targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
 `applicationId de.konradvoelkel.laberampel`, published at `versionCode 7` / `0.1.5` (§61.4), tree at 8 / 0.1.6; R8 on release
@@ -213,7 +213,7 @@ emulator (x86_64 slice, English) on 2026-11-15 (§59) and on the Pixel 10 Pro (a
 green; arm64 slice 77.7 MB.
 
 Browser app (`web/`, §35.3): static ES modules, no build step, no npm dependencies; onnxruntime-web
-1.29.0 running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
+1.31.1 (§70) running the app's exact `silero_vad.onnx` and ERes2Net `.onnx` with a JS fbank port; VAD
 parity 0/625 mismatches and embedding parity cosine 1.000000 against the harness, in node and
 Chrome; strict CSP; PWA manifest and service worker; vendored binaries fetched by
 `web/scripts/fetch_vendored_deps.sh` into gitignored `web/vendor/`. Remembered speakers are not

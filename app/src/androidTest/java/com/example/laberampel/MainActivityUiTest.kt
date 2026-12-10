@@ -250,7 +250,7 @@ class MainActivityUiTest {
             .assert(hasProgressBarRangeInfo(ProgressBarRangeInfo(stored * 100f, 0f..100f)))
             .assertContentDescriptionEquals(string(R.string.rotary_knob_value_description, (stored * 100).toInt()))
 
-        composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB).performSemanticsAction(SemanticsActions.SetProgress) { it(55f) }
+        composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB).performSemanticsAction(SemanticsActions.SetProgress) { check(it(55f)) { "SetProgress refused 55" } }
 
         composeRule.onNodeWithTag(TestTags.SETTINGS_KNOB)
             .assert(hasProgressBarRangeInfo(ProgressBarRangeInfo(55f, 0f..100f)))

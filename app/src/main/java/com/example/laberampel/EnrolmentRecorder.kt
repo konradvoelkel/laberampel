@@ -88,7 +88,11 @@ class EnrolmentRecorder(private val context: Context) : EnrolmentRecording {
             Log.w(TAG, "microphone permission missing during enrolment", e)
             return@withContext null
         } finally {
-            runCatching { record.stop() }
+            // A stop that throws changes nothing: release follows.
+            try {
+                record.stop()
+            } catch (_: Exception) {
+            }
             record.release()
             vad.close()
             embedder.release()

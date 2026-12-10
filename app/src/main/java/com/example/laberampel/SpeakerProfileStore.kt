@@ -179,10 +179,15 @@ class SpeakerProfileStore(context: Context) : ProfileStore {
         val legacy = File(appContext.noBackupFilesDir, LEGACY_FILE_NAME)
         val existed = legacy.exists()
         legacy.delete()
-        runCatching { appContext.deleteSharedPreferences(LEGACY_KEYSET_PREFS) }
-        runCatching {
+        // Best effort, both: a legacy leftover that cannot be removed must not stop the purge.
+        try {
+            appContext.deleteSharedPreferences(LEGACY_KEYSET_PREFS)
+        } catch (_: Exception) {
+        }
+        try {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
             if (keyStore.containsAlias(LEGACY_MASTER_KEY_ALIAS)) keyStore.deleteEntry(LEGACY_MASTER_KEY_ALIAS)
+        } catch (_: Exception) {
         }
         return existed
     }

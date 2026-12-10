@@ -4514,3 +4514,46 @@ green. Not run: `connectedDebugAndroidTest`, anything on a device or the emulato
 see (the goldens render `PreviewMainModel`, not the dialogs on a device), and the release R8 build
 on a device (`drive_release.sh`). The `instrumented` CI job is the first run of the instrumented
 suite on Compose 1.13.
+
+## 70. onnxruntime-web 1.29.0 -> 1.31.1 (2026-12-10)
+
+The browser app's runtime was three minors behind the npm newest (1.32.0 exists for Android and
+PyPI only). Pin moved in `web/scripts/fetch_vendored_deps.sh`, `web/THIRD_PARTY_PROVENANCE.md` and
+`web/README.md`: tarball sha256 `bdccdb9f...` (sha1 equals the registry's `shasum`, published
+2026-10-26, so six weeks old), and the three vendored files have new checksums under unchanged
+names (`ort.wasm.min.mjs`, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.wasm`). **The
+fetch script now refetches a vendored onnxruntime file that fails its pin** instead of failing on
+the old copy (§64's rule, which §64 applied to the Android script and the model only).
+
+Checked: none of `events.data.microsoft`, `aria.microsoft`, `mat-debug`, `cpp_client_telemetry`,
+`OneDsTelemetry` in the three files, so §61.5's sentence that the web build does not contain the
+telemetry component still holds. `ort.wasm.min.mjs` carries one documentation link
+(`https://web.dev/cross-origin-isolation-guide/`) in a warning string, nothing it fetches.
+`cd web && npm test`: 86 of 86, VAD parity 0 mismatches over 625 frames, embedding parity
+unchanged. In Chrome (Browser tool, `?replay=1`): a session ran through setup, running and summary
+with a detected speaker and no new console error. Not done: Firefox, Safari, a real microphone.
+The deployed site still serves 1.29.0 until the next pages deploy (service-worker cache version
+changes with it).
+
+**A trap met again (§65.4):** the first page load on `localhost:8765` served the old HTML with
+new scripts (`Cannot set properties of null (setting 'hidden')`), because a service worker and the
+HTTP cache from the earlier session were still there; unregister, delete the `laberampel-web*`
+caches, refetch with `cache: 'reload'`, navigate.
+
+## 71. Kotlin 2.4.21 -> 2.5.0 (2026-12-10)
+
+`kotlin = "2.5.0"` in the version catalog; the Compose compiler plugin follows it. Checksums
+(§36's ritual from an empty Gradle home): 491 -> 492 components, **0 changed for an unchanged
+version**; the Kotlin plugin/compiler family replaced one for one, plus
+`typescript-export-standalone-embeddable` 2.5.0, `kotlin-stdlib` 2.4.20 and 2.2.21 swapped for
+2.5.0. Strict second pass green: `assembleDebug`, `assembleRelease`, `assembleDebugAndroidTest`,
+`testDebugUnitTest` (goldens unchanged), `lintDebug`.
+
+**Kotlin 2.5 warns about an unused return value of `runCatching`** (and of any call whose result
+is a `Result`/marked type), which broke the tree's zero-warnings rule in three places in `main`
+and two in the androidTest sources. Fixed by `try`/`catch (_: Exception)` around the three
+best-effort calls (`EnrolmentRecorder` stop, the two legacy-storage deletions in
+`SpeakerProfileStore.purgeLegacyStorage`) and by `check(it(75f))` on the two
+`SemanticsActions.SetProgress` calls of the knob tests -- which asserts, now, that the action was
+accepted. `getOrNull()` and `; Unit` do not silence the warning. Not run: `connectedDebugAndroidTest`
+(CI does), anything on a device.
