@@ -4470,3 +4470,26 @@ four pages answers 200 and carries its three links; both rationale pages hash th
 repository's; the app cache is `laberampel-web-4f949d2ddac6`; the sitemap still has seven URLs
 and `/download/SHA256SUMS` is unchanged. Whether Google honours the links shows in the Search
 Console only after it has recrawled both pages of a pair.
+
+## 68. Gradle 9.9.3; Compose 1.13 waits for compileSdk 37.1 (2026-12-10)
+
+**Done on branch `deps-gradle-9.9.3-bom-2026.12`, not pushed.** Gradle 9.8.2 -> 9.9.3: wrapper URL,
+`distributionSha256Sum` (from `services.gradle.org`), the wrapper jar (its SHA-256 equals the
+published `gradle-9.9.3-wrapper.jar.sha256`), and the CI image
+`gradle:9.9.3-jdk25-noble@sha256:4de4eebd...` (the registry-API method was run first on
+`9.8.2-jdk25-noble` and returned the digest already pinned). §36's ritual from an empty Gradle home:
+479 -> 478 components, **0 checksums changed for an unchanged version**, one replaced
+(`kotlin-reflect` 2.4.10 + `kotlin-stdlib` 2.4.10 out, `kotlin-reflect` 2.4.21 in: Gradle 9.9.3's own
+classpath). The strict second pass from a fresh empty home with `--rerun-tasks`, without
+`--write-...`: `assembleDebug`, `assembleRelease`, `assembleDebugAndroidTest`, `testDebugUnitTest`
+(goldens included), `lintDebug` green; the only warnings are the test JVM's (`sun.misc.Unsafe` in
+bytebuddy, a native-access note from layoutlib). Not run: `connectedDebugAndroidTest`, the web and
+research suites, anything on a device.
+
+**Compose BOM not bumped.** 2026.12.00 (Compose 1.13.1) and 2026.11.01 (1.13.0) both fail
+`checkDebugAarMetadata`: six Compose artifacts require compiling against Android API 37.1, the tree
+is at `compileSdk = 37` and only `android-37.0` is installed. Moving needs the 37.1 platform here
+and on both CI jobs, then `compileSdk` as `release(37) { minorApiLevel = 1 }` or its AGP 9.5
+spelling -- an owner decision, with its own checksum ritual. Others looked at on 2026-12-10 and
+left: sherpa-onnx 2.0.4 (nothing needed), Kotlin 2.5.0, AGP 9.6.0 (alpha only), onnxruntime-web
+1.31.1 (parity tests first).

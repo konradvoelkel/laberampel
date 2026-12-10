@@ -55,7 +55,7 @@ jobs:
     # carries besides the JDK -- git and unzip, which temurin's own image lacks. Its Gradle is not
     # used: ./gradlew still downloads the distribution the wrapper pins by checksum.
     container:
-      image: gradle:9.8.2-jdk25-noble@sha256:a586c97fc3ebf46f7d75fc3c3c928c378b627d87f24287068ffac791688dab6a
+      image: gradle:9.9.3-jdk25-noble@sha256:4de4eebdeeaa58e2205e7705caa5260132b246b08ec70f3b154040e0c9a5a59e
     env:
       # In a container job $HOME is a directory mounted from the runner, and the job is root. A
       # Gradle home or an SDK under $HOME would stay behind on the host as root-owned trees the

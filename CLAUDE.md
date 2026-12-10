@@ -105,7 +105,7 @@ card, reviewing the German copy, Play Console).
   `tools:ignore` / `lint.disable` entry, never a baseline.
 - **The `build` job runs on the owner's self-hosted runner `ci-eu`** since 2026-11-06 (§53; the
   runner is built by `~/files/work/ci-server`, whose README is its manual), inside a
-  `gradle:9.8.2-jdk25-noble` container pinned by digest. A Gradle bump therefore touches three
+  `gradle:9.9.3-jdk25-noble` container pinned by digest. A Gradle bump therefore touches three
   places: the wrapper, its checksum, and the image line in the workflow. `instrumented` stays on
   `ubuntu-latest`: that machine has no KVM, so no emulator. **The runner takes private repos
   only** -- a fork's pull request would run foreign code as root there. Before this repo goes

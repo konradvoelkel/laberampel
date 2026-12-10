@@ -173,7 +173,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   **`SpeakerColorPicker`** (palette, ink rule, grid and dialog), **`LaberampelTheme`**,
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
-Build: AGP 9.5.1 / Kotlin 2.4.21 (+ its Compose compiler plugin) / Gradle 9.8.2 (§48, §54, §57), Compose BOM
+Build: AGP 9.5.1 / Kotlin 2.4.21 (+ its Compose compiler plugin) / Gradle 9.9.3 (§48, §54, §57, §68), Compose BOM
 2026.09.00 (ui 1.12.1, material3 1.4.0), compileSdk 37, targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
 `applicationId de.konradvoelkel.laberampel`, published at `versionCode 7` / `0.1.5` (§61.4), tree at 8 / 0.1.6; R8 on release
@@ -182,7 +182,7 @@ ABI splits, signed with the owner's keystore; a permission allowlist and a versi
 as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
 unit tests and the debug build, and the instrumented suite on an API 34 emulator job, actions
 pinned by SHA, on push to `main`. Since 2026-11-06 (§53) the first of the two jobs runs on the
-owner's self-hosted runner `ci-eu`, in a `gradle:9.8.2-jdk25-noble` container pinned by digest,
+owner's self-hosted runner `ci-eu`, in a `gradle:9.9.3-jdk25-noble` container pinned by digest,
 with an empty Gradle home on every run; the emulator job stays on GitHub's runner (no KVM on
 `ci-eu`). First run there green in both jobs (42128696650): `build` 3 min 19 s against 7 min 0 s
 on GitHub's runner, `instrumented` 11 min 17 s as before. The 9.8.2 image's first run
