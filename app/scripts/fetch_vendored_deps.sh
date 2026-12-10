@@ -38,15 +38,15 @@ EMBEDDING_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-r
 # picks one at merge time, which breaks whichever consumer didn't get its expected version/ABI.
 # The static variant bakes onnxruntime into libsherpa-onnx-jni.so itself, avoiding the collision
 # entirely. See app/THIRD_PARTY_PROVENANCE.md for the full explanation.
-# v2.0.1 since 2026-11-16 (DEVELOPMENT_PLAN.md §61; v1.13.7 before). The reason was the licence:
+# v2.0.4 since 2026-12-10 (DEVELOPMENT_PLAN.md §72; v2.0.1 from 2026-11-16, §61; v1.13.7 before). The reason was the licence:
 # v2.0.0 removed espeak-ng and piper-phonemize, GPL code that the one-library-for-every-feature
 # prebuilt of 1.13.7 contained although this app never called it.
-SHERPA_VERSION="2.0.1"
-SHERPA_TARBALL_SHA256="fe1c9ceffd86770218a1d4bba6b410d6f726b2b8dda6a5488499b05250b53aea"
+SHERPA_VERSION="2.0.4"
+SHERPA_TARBALL_SHA256="f2959b88ede92654116c19da10b0acc25022bbe399c289c257e080be3b15d77b"
 SHERPA_TARBALL_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-v${SHERPA_VERSION}-android-static-link-onnxruntime.tar.bz2"
 SHERPA_LIB=libsherpa-onnx-jni.so
 # x86 excluded: this release's x86 build under the static-link tarball is NOT actually statically
-# linked (ships a separate libonnxruntime.so, unlike the other 3 ABIs; still so in v2.0.1) -- the
+# linked (ships a separate libonnxruntime.so, unlike the other 3 ABIs; still so in v2.0.4) -- the
 # same collision this variant exists to avoid. x86 (32-bit) has no real modern devices; embedding
 # extraction simply isn't available if the app ever runs there (VAD and everything else still
 # works).
@@ -55,9 +55,9 @@ SHERPA_LIB=libsherpa-onnx-jni.so
 # whether the files existed, so a checkout that already had libraries would have kept the old
 # version through a bump of the URL above, built an APK around it and said "skip (exists)".
 declare -A SHERPA_LIB_SHA256=(
-  [arm64-v8a]="491b1b6e287fdfe5e0e1ffa918f5e5556299cb14bea7b7b8a0c19468f4156193"
-  [armeabi-v7a]="fd2ab3cac78d88c89e8240900ac00c0548a538d225b44de4d083c13c8b1c792d"
-  [x86_64]="9cd971c6a7fc3ec3ea5c22c516ca346c7e395d665cde794e2319e596ec25719b"
+  [arm64-v8a]="98d8000a40d5593fe0d1d9f513d6ef383c10a912a000a2158fd0869058d981bd"
+  [armeabi-v7a]="b0a7362fcb2b2f79a039ec2a772d15de560ba164012d9a550352864b3e1cea5f"
+  [x86_64]="65f8f33f2631888a35a740fed1fb7f1ef561eca5e40288d0fcc799f77be91a61"
 )
 
 mkdir -p src/main/assets

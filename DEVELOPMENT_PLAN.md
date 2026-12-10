@@ -4557,3 +4557,40 @@ best-effort calls (`EnrolmentRecorder` stop, the two legacy-storage deletions in
 `SemanticsActions.SetProgress` calls of the knob tests -- which asserts, now, that the action was
 accepted. `getOrNull()` and `; Unit` do not silence the warning. Not run: `connectedDebugAndroidTest`
 (CI does), anything on a device.
+
+## 72. sherpa-onnx 2.0.1 -> 2.0.4 (2026-12-10)
+
+Released 2026-12-09; the previous patch releases (2.0.2 on 11-19, 2.0.3 on 11-22) were skipped.
+`app/scripts/fetch_vendored_deps.sh` (version, archive checksum `f2959b88...`, the three per-ABI
+checksums), `app/THIRD_PARTY_PROVENANCE.md`, `research/requirements.txt` and the header of the
+vendored `Speaker.kt` moved; the archive's sha256 equals the digest GitHub publishes (updated
+2026-12-09), and the same query for the 2.0.1 asset returned the digest already pinned, which is
+the control. The three ABIs are 16 KB-aligned (`0x4000`), each about 2.3 MB larger (arm64
+26,528,000 bytes; the signed arm64 slice is 92,181,692 bytes now), no telemetry strings, the
+statically linked onnxruntime is still 1.28.2, and the only `espeak-ng` text left is a warning
+that it "is no longer used" (my first `grep -i espeak` also matched `OfflineSpeaker...`: the
+letters run together there).
+
+**Upstream between the tags** (208 commits, read from a blobless clone): the Kotlin API files
+`Speaker.kt`, `SpeakerEmbeddingExtractorConfig.kt` and `OnlineStream.kt` are byte-identical to
+2.0.1's. What moved in the native code this app calls: `jni/speaker-embedding-extractor.cc` now
+validates the model path (also through the `AssetManager`) before loading and turns a failed
+construction into a Java `RuntimeException` instead of returning a null pointer (the vendored
+`require(ptr != 0L)` is then dead code, and neither call site catches either exception, so the
+behaviour for the app is "throws" before and after); `session.cc` gained provider options and
+`GetProbeSessionOptions()` (one thread, same as before) and `CapNumThreads`, none of which a
+one-thread CPU session reaches; **kaldi-native-fbank moved 1.22.4 -> 1.23.3** and `features.cc`
+gained a NeMo buffered mode. That jump touches the files `web/js/pipeline/fbank.js` is a port of
+(mel-computations, feature-window, rfft, online-feature) and **was not read line by line**.
+
+**Checked by output instead:** 96 embeddings (1 s and 2 s windows over the two accuracy fixtures)
+through the 2.0.1 and 2.0.4 Python wheels, Linux x86_64: **byte-identical**; the web parity
+fixture regenerated under 2.0.4 is byte-for-byte the committed file; harness 65 of 65 and web
+86 of 86; on the emulator (API 36, x86_64) with the new libraries, Compose 1.13 and Kotlin 2.5.0
+together: **46 of 46 instrumented tests**, the accuracy and share-error ones among them, and
+`assembleRelease` plus `drive_release.sh --abi x86_64`: fourteen screenshots, no crash.
+
+**Not verified:** the Pixel (arm64, where NEON paths differ from the x86_64 ones all of the above
+ran on), armeabi-v7a, a session with real voices. Per §61.2's recipe the five pipeline tests of a
+debug build beside the owner's app (`side_by_side.init.gradle`) are the check that counts; it
+needs the owner's wireless debugging. This tree is unpublished: 0.1.5 carries 2.0.1.

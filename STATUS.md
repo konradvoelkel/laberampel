@@ -257,6 +257,7 @@ both apps ship (§35.1).
   telemetry SDK is approved by the owner and **live on `/privacy` since 2026-11-16**; the three
   new entries in `open_source_notices.txt` are in the tree only and reach users with 0.1.6.
   There is no German version of the policy.
+- **sherpa-onnx 2.0.4 (§72, in the tree, unpublished) on arm64 and a phone**: 96 of 96 embeddings byte-identical to 2.0.1's in Python, all 46 instrumented tests and the x86_64 release drive green on the emulator. Not done: the five pipeline tests and the arm64 release slice on the Pixel (needs the owner's wireless debugging), where a different CPU path could round differently; armeabi-v7a anywhere. The next published build (0.1.6) is the first with it.
 - **sherpa-onnx 2.0.1 and onnxruntime 1.32.0 in real use** (§61): published as 0.1.5 on
   2026-11-16. Before the deploy the arm64 release slice was driven on the Pixel (fourteen
   screens, a Voices and a Level-only session, no crash) and a debug build had shown 28 of 28

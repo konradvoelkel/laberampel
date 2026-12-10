@@ -5,7 +5,14 @@
 // builds against kaldi-native-fbank v1.22.4. Compared for that bump: sherpa's features.{h,cc}
 // and speaker-embedding-extractor-general-impl.h are byte-identical between the two versions, and
 // v1.22.4's only change in the ported files makes the log floor configurable (use_log_floor,
-// eps) with defaults that are this file's Math.max(energy, FLT_EPSILON). So nothing here moved:
+// eps) with defaults that are this file's Math.max(energy, FLT_EPSILON). So nothing here moved.
+// The app runs v2.0.4 since 2026-12-10 (§72), which builds against v1.23.3. That jump touches the
+// ported files (mel-computations, feature-window, rfft, online-feature) and was NOT read line by
+// line; it was checked by output instead: 96 embeddings of the repo's fixtures through the
+// v2.0.1 and v2.0.4 Python wheels are byte-identical, and the fixture regenerated under 2.0.4
+// equals the committed one (`test/embedding_parity.test.mjs` is the standing check).
+//
+// The options this port reproduces:
 //
 //   FeatureExtractorConfig (sherpa-onnx/csrc/features.h defaults, nothing overridden except
 //   sampling_rate and normalize_samples from the model's metadata):

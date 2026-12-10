@@ -28,14 +28,14 @@ pre-swap results.
 
 ## `app/src/main/jniLibs/{arm64-v8a,armeabi-v7a,x86_64}/libsherpa-onnx-jni.so`
 
-Prebuilt native library from k2-fsa/sherpa-onnx **v2.0.1**'s Android release (since 2026-11-16,
-`DEVELOPMENT_PLAN.md` §61; published with 0.1.5; v1.13.7 before, up to the published 0.1.4) — see
+Prebuilt native library from k2-fsa/sherpa-onnx **v2.0.4**'s Android release (since 2026-12-10,
+`DEVELOPMENT_PLAN.md` §72; v2.0.1 from 2026-11-16, §61, published with 0.1.5; v1.13.7 before, up to the published 0.1.4) — see
 `DEVELOPMENT_PLAN.md` §4 Phase 2 for why sherpa-onnx's own feature-extraction code is used here
 instead of a hand-rolled Kotlin mel-filterbank (candidate B's c0 bug in `research/` is the
 concrete example of how that goes wrong silently). No NDK build performed by this project; this
 is k2-fsa's own prebuilt binary, used as-is.
 
-- Source: `https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.1/sherpa-onnx-v2.0.1-android-static-link-onnxruntime.tar.bz2`
+- Source: `https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-android-static-link-onnxruntime.tar.bz2`
   — **the static-link-onnxruntime variant, deliberately not the plain "android" one.** The plain
   variant ships its own separate `libonnxruntime.so` per ABI, which has the exact same filename
   as the `libonnxruntime.so` already pulled in by `com.microsoft.onnxruntime:onnxruntime-android`
@@ -46,31 +46,32 @@ is k2-fsa's own prebuilt binary, used as-is.
   different ABI/version than what's bundled in the Java `onnxruntime-android` AAR). The
   static-link variant bakes ONNX Runtime into `libsherpa-onnx-jni.so` itself instead of shipping
   it as a separate file, so there's nothing to collide.
-- Tarball SHA-256: `fe1c9ceffd86770218a1d4bba6b410d6f726b2b8dda6a5488499b05250b53aea` (equal to
-  the digest GitHub publishes for the release asset). v1.13.7's was
+- Tarball SHA-256: `f2959b88ede92654116c19da10b0acc25022bbe399c289c257e080be3b15d77b` (equal to
+  the digest GitHub publishes for the release asset, updated 2026-12-09). v2.0.1's was
+  `fe1c9ceffd86770218a1d4bba6b410d6f726b2b8dda6a5488499b05250b53aea`, v1.13.7's
   `3250cc5cea341c9a3b85b2612a7c231dbae839b4a2973216efeca100770362e9`.
 - The three libraries inside it, which `app/scripts/fetch_vendored_deps.sh` checks one by one, on
   the skip path too (before §61 it only asked whether the files existed):
 
   | ABI | bytes | SHA-256 |
   |---|---|---|
-  | `arm64-v8a` | 24,177,488 | `491b1b6e287fdfe5e0e1ffa918f5e5556299cb14bea7b7b8a0c19468f4156193` |
-  | `armeabi-v7a` | 16,498,184 | `fd2ab3cac78d88c89e8240900ac00c0548a538d225b44de4d083c13c8b1c792d` |
-  | `x86_64` | 27,371,968 | `9cd971c6a7fc3ec3ea5c22c516ca346c7e395d665cde794e2319e596ec25719b` |
+  | `arm64-v8a` | 26,528,000 | `98d8000a40d5593fe0d1d9f513d6ef383c10a912a000a2158fd0869058d981bd` |
+  | `armeabi-v7a` | 18,062,344 | `b0a7362fcb2b2f79a039ec2a772d15de560ba164012d9a550352864b3e1cea5f` |
+  | `x86_64` | 29,830,352 | `65f8f33f2631888a35a740fed1fb7f1ef561eca5e40288d0fcc799f77be91a61` |
 
 - License: Apache-2.0 (the sherpa-onnx project itself; its statically-linked copy of ONNX Runtime,
   MIT-licensed, is separate from and in addition to the `onnxruntime-android` Maven dependency
   used by Silero VAD — see "Known cost" below). That statically linked ONNX Runtime is 1.28.2 in
-  v2.0.1 (1.27.1 in v1.13.7), upstream's own build, without the telemetry SDK's strings.
+  v2.0.1 and v2.0.4 (1.27.1 in v1.13.7), upstream's own build, without the telemetry SDK's strings.
 - **Why 2.0.1: what is linked in, not what is called.** The prebuilt library is one binary for
   every sherpa-onnx feature, text-to-speech included. Up to v1.13.x that meant espeak-ng and
   piper-phonemize, which are GPL, inside this MIT app's APK although nothing here calls them
   (`strings` shows `ESPEAK_DATA_PATH` and espeak-ng's phoneme-table names in v1.13.7's library).
   Upstream removed both in v2.0.0 (PR 4055: "sherpa-onnx is GPL-free after this PR"); v2.0.1's
-  library has none of those strings. `DEVELOPMENT_PLAN.md` §60 has the look, §61 the bump.
+  library has none of those strings, nor has v2.0.4's (the only `espeak-ng` text left is a warning that it "is no longer used"). `DEVELOPMENT_PLAN.md` §60 has the look, §61 the bump, §72 the move to v2.0.4.
 - **x86 (32-bit) is deliberately not vendored**: the x86 build under the static-link tarball
   isn't actually statically linked (it ships a separate `libonnxruntime.so`, unlike the other
-  three ABIs; true of v1.13.7 and still of v2.0.1) — the same collision this variant exists to
+  three ABIs; true of v1.13.7 and still of v2.0.1 and v2.0.4) — the same collision this variant exists to
   avoid. x86 has essentially no real modern devices, so TitaNet/embedding extraction simply isn't
   available if the app ever runs there; VAD and everything else still works normally.
 - Only `libsherpa-onnx-jni.so` is called directly, via `System.loadLibrary("sherpa-onnx-jni")` in

@@ -29,9 +29,9 @@ pytest
 scipy==1.17.1     # DCT for MFCC (fftpack), simpleder's Hungarian-algorithm speaker mapping, and
                   # share_error.py's own linear_sum_assignment + the clustering-policy comparison
 simpleder==0.0.5  # standard reference DER implementation (https://github.com/wq2012/SimpleDER)
-# 2.0.1 since 2026-11-16 (DEVELOPMENT_PLAN.md §61), with the app's native library; 1.13.7 before.
+# 2.0.4 since 2026-12-10 (DEVELOPMENT_PLAN.md §72), with the app's native library; 2.0.1 from 2026-11-16 (§61), 1.13.7 before.
 # Its wheel brings its own libonnxruntime.so (1.28.2; 1.27.1 under 1.13.7), separate from the
 # onnxruntime pinned above and without the telemetry SDK. Embeddings are byte-identical to
 # 1.13.7's for all four models in models/ (§60) and on the web parity fixture (§61).
-sherpa-onnx==2.0.1   # feature extraction + inference for the speaker-embedding ONNX models,
+sherpa-onnx==2.0.4   # feature extraction + inference for the speaker-embedding ONNX models,
                      # see models/PROVENANCE_titanet.md for why this instead of hand-rolled features

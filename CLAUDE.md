@@ -195,14 +195,14 @@ card, reviewing the German copy, Play Console).
   in `app/build.gradle.kts` and `ManifestPermissionsTest`; `LaberampelApp.attachBaseContext` sets
   `ORT_DISABLE_TELEMETRY=1`, held by a test that reads it back. A new ContentProvider from any
   dependency fails the build until the allowlist is changed deliberately, like a permission.
-- **sherpa-onnx is at 2.0.1** (§61, 2026-11-16, published with 0.1.5; 1.13.7 before, up to 0.1.4): the
+- **sherpa-onnx is at 2.0.4** (§72, 2026-12-10; 2.0.1 from §61, published with 0.1.5; 1.13.7 before, up to 0.1.4): the
   prebuilt `libsherpa-onnx-jni.so` is one binary for every sherpa feature, and up to 1.13.x that
   linked in GPL code (espeak-ng) this app never called. A bump touches the archive checksum **and
   the three per-ABI checksums** in `app/scripts/fetch_vendored_deps.sh` (a library that fails its
   checksum is refetched; before §61 an existing one was kept silently), `research/requirements.txt`
   and the provenance files. Before one: `strings` for licence surprises, `readelf` alignment, the
   upstream Kotlin and JNI sources against the vendored ones, and embeddings compared before and
-  after **on the Pixel** (§61.2 has the recipe; 2.0.1's were bit-identical to 1.13.7's there).
+  after **on the Pixel** (§61.2 has the recipe; 2.0.1's were bit-identical to 1.13.7's there; 2.0.4's were compared in Python and by the emulator's accuracy tests only, §72).
 - **The speaker model's pin moved on 2026-11-22** (§64): upstream re-uploaded the file under the
   same name and URL; only the `producer_version` string in its header differs, the weights are
   byte-identical. A release asset is not immutable. When a fetch fails its checksum: read the
