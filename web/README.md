@@ -130,12 +130,9 @@ log floor `FLT_EPSILON`, then per-segment global mean subtraction per the model'
 `feature_normalize_type` metadata). The fallback was accepted only because the parity test
 passes: cosine 1.000000 (to six decimals) on all five fixture clips.
 
-`onnxruntime-web` is pinned to **1.29.0**. It was chosen as the nearest release to the app's
-then-1.28.0, which was never published to npm (only a dev build between 1.27.0 and 1.29.0); the
-app moved to 1.32.0 on 2026-11-15 (`DEVELOPMENT_PLAN.md` §59) and this pin did not move with it
-(npm's newest that day was 1.31.1). The Android §13 concern with 1.29.0 (a
-telemetry file on disk) has no counterpart in a wasm build without a filesystem and behind the
-CSP below.
+`onnxruntime-web` is pinned to **1.31.1** (since 2026-12-10, §70), the newest stable on npm; 1.29.0
+before. The Android app runs 1.32.0, which npm does not have. The Android §13 concern (a telemetry
+file on disk) has no counterpart in a wasm build without a filesystem and behind the CSP below.
 
 ## Privacy
 
@@ -156,7 +153,7 @@ CSP below.
   files loaded with `fetch()`, and a policy cannot change after load, so `'self'` is the
   strictest that runs. It blocks every cross-origin request (CDN, analytics, telemetry) — `js/pipeline/ort.js`
   pins onnxruntime-web's `wasmPaths` to the vendored folder (the scan test confirms the vendored
-  1.29.0 wasm build contains no CDN URL at all), and a CDN would be blocked by this directive anyway. `'wasm-unsafe-eval'` is what browsers require for
+  1.31.1 wasm build fetches no CDN URL (one documentation link sits in a warning string)), and a CDN would be blocked by this directive anyway. `'wasm-unsafe-eval'` is what browsers require for
   `WebAssembly.instantiate`; it allows no JavaScript eval. `for-the-room.html` uses
   `connect-src 'none'`. A `<meta>` CSP governs the document; browsers apply a Worker's CSP from
   its own response headers, so **a host should also send the same policy as an HTTP header**

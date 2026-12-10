@@ -11,22 +11,22 @@ VENDOR=vendor
 mkdir -p "$VENDOR/onnxruntime-web" "$VENDOR/models"
 
 # ---------------------------------------------------------------------------------------------
-# onnxruntime-web 1.29.0 (MIT). Runs both ONNX models in the browser (and in the node tests).
-# Why 1.29.0: the Android app ran 1.28.0 when this was chosen (1.32.0 since 2026-11-15, §59; this
-# pin did not move with it), and onnxruntime-web 1.28.0 was never published to npm
-# (only a 1.28.0-dev build exists between 1.27.0 and 1.29.0); 1.29.0 is the nearest stable
-# release above it. The wasm build has no filesystem and the CSP blocks every network request,
-# so the §13 telemetry-file concern with 1.29.0 on Android does not carry over.
+# onnxruntime-web 1.31.1 (MIT). Runs both ONNX models in the browser (and in the node tests).
+# Why 1.31.1 (since 2026-12-10, DEVELOPMENT_PLAN.md §70): the newest stable on npm; 1.32.0 exists
+# for Android and PyPI only. Before, 1.29.0 -- chosen as the nearest stable release above the
+# Android app's then-1.28.0, which was never published to npm (only a 1.28.0-dev build exists
+# between 1.27.0 and 1.29.0). The wasm build has no filesystem and the CSP blocks every network request,
+# so the §13 telemetry-file concern on Android does not carry over.
 # Only the wasm-only ES-module entry and the single-threaded-capable SIMD wasm are vendored:
 # no WebGPU/WebGL/JSEP, no threads (numThreads=1 avoids needing COOP/COEP headers).
 # ---------------------------------------------------------------------------------------------
-ORT_VERSION="1.29.0"
+ORT_VERSION="1.31.1"
 ORT_TGZ_URL="https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-${ORT_VERSION}.tgz"
-ORT_TGZ_SHA256="7a934b7811c3b050ecfb7619722e2b4de771ce6da20520e17a2018a440316ef3"
+ORT_TGZ_SHA256="bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c"
 declare -A ORT_FILES=(
-  [ort.wasm.min.mjs]="14a0a63ad1a0fe8127722929fd16fb26c2e5352ea221bc9034d12daf314d0b92"
-  [ort-wasm-simd-threaded.mjs]="5a15f1fd086b3f6c2baf1f35105b8f502653b567e165cef80028870b39748747"
-  [ort-wasm-simd-threaded.wasm]="ec8580a9d7b9476ceee52e10a7f94124e4dc71a019d666ed6d4726697c109a4d"
+  [ort.wasm.min.mjs]="c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234"
+  [ort-wasm-simd-threaded.mjs]="30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"
+  [ort-wasm-simd-threaded.wasm]="4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
 )
 
 # ---------------------------------------------------------------------------------------------
@@ -64,7 +64,11 @@ trap 'rm -rf "$tmp_dir"' EXIT
 
 # --- onnxruntime-web ---
 need_ort=false
-for f in "${!ORT_FILES[@]}"; do [[ -f "$VENDOR/onnxruntime-web/$f" ]] || need_ort=true; done
+# Missing, or not the pinned bytes (a pin bump must refetch, not fail on the old copy; §64's rule).
+for f in "${!ORT_FILES[@]}"; do
+  [[ -f "$VENDOR/onnxruntime-web/$f" ]] &&
+    [[ "$(sha256sum "$VENDOR/onnxruntime-web/$f" | cut -d' ' -f1)" == "${ORT_FILES[$f]}" ]] || need_ort=true
+done
 if [[ "$need_ort" == true ]]; then
   echo "fetching onnxruntime-web ${ORT_VERSION} from npm..."
   curl -fsSL -o "$tmp_dir/ort.tgz" "$ORT_TGZ_URL"

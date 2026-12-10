@@ -4,7 +4,7 @@
 everything below with SHA-256 verification; re-run it after a clean checkout. Same policy as
 `app/THIRD_PARTY_PROVENANCE.md`. Recorded 2026-09-20.
 
-## `vendor/onnxruntime-web/` — onnxruntime-web 1.29.0 (MIT)
+## `vendor/onnxruntime-web/` — onnxruntime-web 1.31.1 (MIT)
 
 Runs both ONNX models in the browser and in the node tests. Only the wasm-only ES-module entry
 and the single-threaded-capable SIMD wasm are vendored: no WebGPU/WebGL/JSEP builds, no
@@ -12,20 +12,21 @@ threaded/asyncify/jspi variants.
 
 | file | SHA-256 |
 |---|---|
-| npm tarball `https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.29.0.tgz` | `7a934b7811c3b050ecfb7619722e2b4de771ce6da20520e17a2018a440316ef3` |
-| `ort.wasm.min.mjs` (from `package/dist/`) | `14a0a63ad1a0fe8127722929fd16fb26c2e5352ea221bc9034d12daf314d0b92` |
-| `ort-wasm-simd-threaded.mjs` | `5a15f1fd086b3f6c2baf1f35105b8f502653b567e165cef80028870b39748747` |
-| `ort-wasm-simd-threaded.wasm` | `ec8580a9d7b9476ceee52e10a7f94124e4dc71a019d666ed6d4726697c109a4d` |
+| npm tarball `https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz` | `bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c` |
+| `ort.wasm.min.mjs` (from `package/dist/`) | `c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234` |
+| `ort-wasm-simd-threaded.mjs` | `30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3` |
+| `ort-wasm-simd-threaded.wasm` | `4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d` |
 
-npm integrity of the tarball: `sha512-LuQlpX6MFLJZu756erwUeb1mNfoJGbs1kzDwJGNlf5RvfYMdqhcY3vNpDPK40CUV2HoWTkIj+uS0o36GFHjeYw==`.
+npm integrity of the tarball: `sha512-5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7VsPdSQeS7NmuZPXrQ73k82URw== (sha1 `309e196c733e90a038e0380867dde308a994de92`; published 2026-10-26)`.
 
-Why 1.29.0: when it was chosen the Android app ran 1.28.0 (1.32.0 since 2026-11-15,
-`DEVELOPMENT_PLAN.md` §59; this pin did not move with it), and `onnxruntime-web@1.28.0` does not exist on npm
-(the registry lists 1.27.0, `1.28.0-dev.20260624-ba45260eed`, then 1.29.0). 1.29.0 is the nearest
-stable release. The §13 telemetry-file concern with onnxruntime 1.29.0 on Android does not carry
-over to a wasm build (no filesystem) behind the CSP; `js/pipeline/ort.js` pins its `wasmPaths` to the vendored folder (the vendored
-`ort.wasm.min.mjs` contains no CDN URL; `test/no_network.test.mjs` reports this), and
-`connect-src 'self'` would block a CDN regardless.
+Why 1.31.1 (since 2026-12-10, `DEVELOPMENT_PLAN.md` §70): the newest stable on npm; 1.32.0 exists for
+Android and PyPI only. Before, 1.29.0 -- the nearest stable release above the Android app's then-1.28.0,
+which does not exist on npm. The §13 telemetry-file concern with onnxruntime on Android does not carry
+over to a wasm build (no filesystem) behind the CSP; `js/pipeline/ort.js` pins its `wasmPaths` to the
+vendored folder, and `connect-src 'self'` would block a CDN regardless. Checked on 2026-12-10 for
+1.31.1: none of `events.data.microsoft`, `aria.microsoft`, `mat-debug`, `cpp_client_telemetry`,
+`OneDsTelemetry` in the three vendored files. `ort.wasm.min.mjs` contains one documentation link
+(`https://web.dev/cross-origin-isolation-guide/`) inside a warning message; it is text, not a fetch.
 
 Note: the file is named `...-threaded...` upstream for every wasm build; with `numThreads = 1`
 it runs single-threaded and needs no SharedArrayBuffer.
