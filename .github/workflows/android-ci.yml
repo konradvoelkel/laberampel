@@ -90,14 +90,14 @@ jobs:
       # `sdkmanager` is not reliably on PATH on the runner image (first real run, 2026-09-04); this
       # action installs cmdline-tools and sets ANDROID_HOME. `packages` empty on purpose: the next
       # step installs exactly what the build needs, by explicit version -- and note that
-      # compileSdk 37's package is "platforms;android-37.0", with the ".0".
+      # compileSdk 37.1's package is "platforms;android-37.1"; before §69 it was "platforms;android-37.0".
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           packages: ''
 
       - name: Install Android SDK platform and build-tools
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
 
       # The embedding model and sherpa-onnx's native libs are deliberately not committed
       # (THIRD_PARTY_PROVENANCE.md); without them assembleDebug "succeeds" with a model-less APK.
@@ -179,7 +179,7 @@ jobs:
           packages: ''
 
       - name: Install Android SDK platform and build-tools
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
 
       - name: Fetch vendored native deps (embedding model, sherpa-onnx libs)
         run: ./app/scripts/fetch_vendored_deps.sh

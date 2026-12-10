@@ -28,7 +28,10 @@ val hasReleaseSigningConfig = keystorePropertiesFile.exists()
 
 android {
     namespace = "com.example.laberampel"
-    compileSdk = 37
+    // 37.1, not 37: Compose 1.13 (BOM 2026.12.00) requires it (§68, §69). targetSdk stays 37.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         // The Play Store identity. Deliberately different from `namespace` (the Kotlin package,

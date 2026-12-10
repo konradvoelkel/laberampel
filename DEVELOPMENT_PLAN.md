@@ -4493,3 +4493,24 @@ and on both CI jobs, then `compileSdk` as `release(37) { minorApiLevel = 1 }` or
 spelling -- an owner decision, with its own checksum ritual. Others looked at on 2026-12-10 and
 left: sherpa-onnx 2.0.4 (nothing needed), Kotlin 2.5.0, AGP 9.6.0 (alpha only), onnxruntime-web
 1.31.1 (parity tests first).
+
+## 69. Compose BOM 2026.12.00 and compileSdk 37.1 (2026-12-10)
+
+§68's open point, done at the owner's word. Compose 1.13 (ui/foundation/animation 1.13.1,
+material3 1.5.0) requires compiling against API 37.1; `compileSdk` is now
+`release(37) { minorApiLevel = 1 }`, **`targetSdk` stays 37** (compiling against a newer API level
+changes no runtime behaviour). The platform `platforms;android-37.1` was installed locally with
+`sdkmanager` and both `sdkmanager` lines of `.github/workflows/android-ci.yml` name it now
+instead of `37.0`; nothing else in the workflow changed.
+
+Checksums, §36's ritual from an empty Gradle home: 478 -> 491 components, **0 changed for an
+unchanged version**; 64 out, 77 in -- Compose/androidx for the most part, plus Guava, protobuf,
+jsoup and checker-qual versions of the build tooling and a new `netty-bom`. Strict second pass with
+`--rerun-tasks`, no `--write-...`: `assembleDebug`, `assembleRelease`, `assembleDebugAndroidTest`,
+`testDebugUnitTest` (the 24 Paparazzi goldens **unchanged**, not re-recorded) and `lintDebug`
+green. Not run: `connectedDebugAndroidTest`, anything on a device or the emulator.
+
+**Not looked at yet:** whether material3 1.5.0 changes anything on screen that a golden cannot
+see (the goldens render `PreviewMainModel`, not the dialogs on a device), and the release R8 build
+on a device (`drive_release.sh`). The `instrumented` CI job is the first run of the instrumented
+suite on Compose 1.13.
