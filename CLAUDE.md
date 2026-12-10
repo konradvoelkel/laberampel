@@ -52,7 +52,7 @@ a measured accuracy picture. It is in nobody else's hands yet: repo private, no 
 published build at `/download/` is **0.1.5 (versionCode 7) since 2026-11-16** (§61.4, tagged
 `v0.1.5`: onnxruntime 1.32.0 with its telemetry off, sherpa-onnx 2.0.1), and the same bytes are
 on the Pixel; 0.1.4, the first Compose build, was both from 2026-10-08 (§52.2). The tree is at
-8 / 0.1.6, so a pages-only deploy needs `DOWNLOAD_VERSION=0.1.5 KEEP_DOWNLOAD=1`. What
+8 / 0.1.6, so a pages-only deploy needs `DOWNLOAD_VERSION=0.1.5 KEEP_DOWNLOAD=1 APK_BUILD_DATE=2026-11-16 APK_ARM64_BYTES=89738030 APK_UNIVERSAL_BYTES=248106258` (§73). What
 remains needs the owner physically (a TalkBack pass, a 45-minute field run, phone-mic replay
 recordings, a second device, a keystore backup, a licence check on the model checkpoint's model
 card, reviewing the German copy, Play Console).

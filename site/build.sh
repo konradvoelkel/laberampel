@@ -37,14 +37,22 @@ version="${DOWNLOAD_VERSION:-$source_version}"
 [ "$version" = "$source_version" ] ||
   echo "build.sh: describing published version $version (source tree is $source_version)"
 apkdir="$repo/app/build/outputs/apk/release"
-for f in app-arm64-v8a-release.apk app-universal-release.apk; do
-  [ -f "$apkdir/$f" ] || { echo "build.sh: $apkdir/$f missing; run ./gradlew assembleRelease" >&2; exit 1; }
-done
-# Refuse stale APKs: the build's own metadata must carry the version this site claims to serve.
-# With DOWNLOAD_VERSION that is the published one, so the check still bites -- it just compares
-# against the release being described rather than against whatever the tree has moved on to.
-grep -q "\"versionName\": \"$version\"" "$apkdir/output-metadata.json" ||
-  { echo "build.sh: $apkdir/output-metadata.json is not version $version; rebuild${DOWNLOAD_VERSION:+ or correct DOWNLOAD_VERSION}" >&2; exit 1; }
+if [ -n "${KEEP_DOWNLOAD:-}" ]; then
+  # Pages-only deploy: /download/ stays as it is on the server, so the local APKs are not what
+  # the site describes and must not feed it. Before this branch the page's MB figures were read
+  # from whatever release build happened to sit here -- 88 MB for a published 86 MB, 2026-12-10.
+  # The published figures come in explicitly: `curl -sI .../download/<apk>` gives the bytes.
+  for v in APK_BUILD_DATE APK_ARM64_BYTES APK_UNIVERSAL_BYTES; do
+    [ -n "${!v:-}" ] || { echo "build.sh: KEEP_DOWNLOAD=1 needs $v (the published APKs' build date and content-length bytes)" >&2; exit 1; }
+  done
+else
+  for f in app-arm64-v8a-release.apk app-universal-release.apk; do
+    [ -f "$apkdir/$f" ] || { echo "build.sh: $apkdir/$f missing; run ./gradlew assembleRelease" >&2; exit 1; }
+  done
+  # Refuse stale APKs: the build's own metadata must carry the version this site claims to serve.
+  grep -q "\"versionName\": \"$version\"" "$apkdir/output-metadata.json" ||
+    { echo "build.sh: $apkdir/output-metadata.json is not version $version; rebuild" >&2; exit 1; }
+fi
 [ -f "$repo/web/vendor/models/silero_vad.onnx" ] ||
   { echo "build.sh: web/vendor/ is empty; run web/scripts/fetch_vendored_deps.sh" >&2; exit 1; }
 for tool in pandoc rsync zstd brotli sha256sum; do
@@ -137,19 +145,24 @@ grep -q "laberampel-web-$apphash" "$out/app/sw.js" || { echo "build.sh: CACHE_VE
 # --- /download/ ----------------------------------------------------------------------------------
 apk_arm64="laberampel-$version-arm64-v8a.apk"
 apk_universal="laberampel-$version-universal.apk"
-cp -p "$apkdir/app-arm64-v8a-release.apk" "$out/download/$apk_arm64"
-cp -p "$apkdir/app-universal-release.apk" "$out/download/$apk_universal"
-(cd "$out/download" && sha256sum "$apk_arm64" "$apk_universal" > SHA256SUMS)
-mb() { echo $(( ($(stat -c %s "$1") + 524288) / 1048576 )); }
-# The page's "built" date describes the APKs that are *published*, which is not always the local
-# rebuild: a pages-only deploy (deploy.sh KEEP_DOWNLOAD=1, §38.5) leaves /download/ as it is, so
-# the date must stay the published one. Override it explicitly in that case.
-built=${APK_BUILD_DATE:-$(date -u -r "$apkdir/app-arm64-v8a-release.apk" +%Y-%m-%d)}
+if [ -n "${KEEP_DOWNLOAD:-}" ]; then
+  built=$APK_BUILD_DATE
+  mb() { echo $(( ($1 + 524288) / 1048576 )); }
+  mb_arm64=$(mb "$APK_ARM64_BYTES"); mb_universal=$(mb "$APK_UNIVERSAL_BYTES")
+else
+  cp -p "$apkdir/app-arm64-v8a-release.apk" "$out/download/$apk_arm64"
+  cp -p "$apkdir/app-universal-release.apk" "$out/download/$apk_universal"
+  (cd "$out/download" && sha256sum "$apk_arm64" "$apk_universal" > SHA256SUMS)
+  mb() { echo $(( ($(stat -c %s "$1") + 524288) / 1048576 )); }
+  # The page's "built" date describes the APKs that are *published*; APK_BUILD_DATE overrides.
+  built=${APK_BUILD_DATE:-$(date -u -r "$apkdir/app-arm64-v8a-release.apk" +%Y-%m-%d)}
+  mb_arm64=$(mb "$out/download/$apk_arm64"); mb_universal=$(mb "$out/download/$apk_universal")
+fi
 for page in index.html de.html; do
   sed -i -e "s|__VERSION__|$version|g" -e "s|__DATE__|$built|g" \
     -e "s|__APK_ARM64__|$apk_arm64|g" -e "s|__APK_UNIVERSAL__|$apk_universal|g" \
-    -e "s|__APK_ARM64_MB__|$(mb "$out/download/$apk_arm64")|g" \
-    -e "s|__APK_UNIVERSAL_MB__|$(mb "$out/download/$apk_universal")|g" "$out/$page"
+    -e "s|__APK_ARM64_MB__|$mb_arm64|g" \
+    -e "s|__APK_UNIVERSAL_MB__|$mb_universal|g" "$out/$page"
   if grep -q '__[A-Z0-9_]*__' "$out/$page"; then echo "build.sh: unfilled placeholder in $page" >&2; exit 1; fi
 done
 

@@ -15,7 +15,9 @@
 #              copy different bytes under the same laberampel-<version>-*.apk names and rewrite
 #              SHA256SUMS, which is the one thing the landing page asks people to verify against.
 #              Pair it with APK_BUILD_DATE=<the published build's date> so the page keeps saying
-#              when the *published* APKs were built. rsync's --delete does not remove excluded
+#              when the *published* APKs were built.
+#              With KEEP_DOWNLOAD=1 build.sh also needs APK_ARM64_BYTES and APK_UNIVERSAL_BYTES
+#              (the published APKs' content-length; the page's MB figures come from them, §73). rsync's --delete does not remove excluded
 #              paths, so the server-side files survive untouched.
 set -euo pipefail
 cd "$(dirname "$0")"

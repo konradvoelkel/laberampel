@@ -4594,3 +4594,19 @@ together: **46 of 46 instrumented tests**, the accuracy and share-error ones amo
 ran on), armeabi-v7a, a session with real voices. Per §61.2's recipe the five pipeline tests of a
 debug build beside the owner's app (`side_by_side.init.gradle`) are the check that counts; it
 needs the owner's wireless debugging. This tree is unpublished: 0.1.5 carries 2.0.1.
+
+## 73. Pages-only deploys no longer read the local APKs (2026-12-10)
+
+The first pages-only deploy of §70 (onnxruntime-web 1.31.1) went out with the landing page saying
+88 MB and 243 MB for the downloads: `build.sh` took the sizes from the local release build, which
+was already 0.1.6, while `/download/` (kept by `KEEP_DOWNLOAD=1`) holds 0.1.5 at 89,738,030 and
+248,106,258 bytes, i.e. 86 and 237 MB. Found by comparing the page to `curl -sI`, not by any check;
+a second deploy corrected it the same day. The first deploy had also needed the local
+`output-metadata.json` rewritten to 0.1.5 to get past the stale-APK guard, which is the same defect
+seen from the other side.
+
+`build.sh` with `KEEP_DOWNLOAD=1` now ignores the local APKs altogether (no existence check, no
+metadata check, no copy, no `SHA256SUMS`) and requires `APK_BUILD_DATE`, `APK_ARM64_BYTES` and
+`APK_UNIVERSAL_BYTES`, failing without them; the MB figures come from those bytes. Without
+`KEEP_DOWNLOAD` nothing changed. Still no check that the given bytes match the server: they are
+read by hand from the `content-length` headers.
