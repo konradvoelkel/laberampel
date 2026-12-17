@@ -1,5 +1,7 @@
 # Laberampel
 
+**English** · [Deutsch](README.de.md)
+
 On-device speaking-time fairness meter: it listens to a conversation, tells the voices apart, and
 shows live how the talking time and the number of turns are shared. Android app (Kotlin, Jetpack
 Compose) and browser app (static ES modules) run the same pipeline; a Python harness measures how
