@@ -32,3 +32,9 @@ tools/__pycache__/
 
 # Cross-project branding note (owner's, lives outside the repo; ledger in ~/files/personal/orga/)
 BRANDING.md
+
+# The deploy host's address (template: site/site.env.example)
+/site/site.env
+
+# Simulated-persona UX test reports (DEVELOPMENT_PLAN.md §44); working documents, not part of the project
+/web/reports/

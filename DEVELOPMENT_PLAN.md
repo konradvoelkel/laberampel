@@ -4628,3 +4628,20 @@ touches the wrapper and its checksum only.
 **Not done here:** the runner's registration and the machine itself are `~/files/work/ci-server`'s
 (deregister it for this repo there; until then it idles). The repo stays private; this is only a
 precondition. Whether the first run on the new job is green is recorded below once it has run.
+
+## 75. Making the repo ready to go public (2026-12-17)
+
+An audit of the tree and of all 141 commits (every added line, 6.8 MB of diff) found no keys,
+tokens, passwords or keystores, no third-party e-mail addresses, no device serials or pairing
+codes, and nothing embarrassing in commit messages; the only large blobs are three AMI-derived WAV
+fixtures (CC BY 4.0, attributed) and the MIT-licensed Silero model. What changed: `README.md`
+written (the repo had none); `site/site.env` untracked and gitignored, because it names the VPS
+(`site/site.env.example` is the template; `build.sh` and `tools/render_social_card.py` fall back to
+it, `deploy.sh` refuses without the real file); the four simulated-persona UX reports under
+`web/reports/` untracked and gitignored (they stay on disk; `build.sh` already refused to publish
+them, §44); a committed `.pyc` untracked; the merged remote branch `deps-gradle-9.9.3-bom-2026.12`
+deleted. **History is not rewritten:** it still contains the VPS address (also in DNS), the
+reports, and the author address `mail@konradvoelkel.com`; none of it is secret. **Still open
+before the visibility switch:** the ERes2Net checkpoint's licence on ModelScope (STATUS.md), the
+runner `ci-eu` deregistered for this repo in `ci-server`, and a look at the GitHub-side settings
+(issues, Actions secrets, branch rules).

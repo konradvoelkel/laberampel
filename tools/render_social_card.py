@@ -33,7 +33,10 @@ def site_domain():
     still say where it goes -- the cost is that a domain change means re-rendering, which is why
     the string is read rather than typed. site/build.sh checks the HTML against the same file.
     """
-    for line in (ROOT / 'site/site.env').read_text(encoding='utf-8').splitlines():
+    env = ROOT / 'site/site.env'
+    if not env.exists():  # gitignored; a fresh clone reads the template
+        env = ROOT / 'site/site.env.example'
+    for line in env.read_text(encoding='utf-8').splitlines():
         if line.startswith('SITE_DOMAIN='):
             return line.split('=', 1)[1].strip()
     raise SystemExit('render_social_card: no SITE_DOMAIN in site/site.env')

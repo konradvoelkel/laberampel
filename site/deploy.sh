@@ -21,6 +21,7 @@
 #              paths, so the server-side files survive untouched.
 set -euo pipefail
 cd "$(dirname "$0")"
+[ -f ./site.env ] || { echo "deploy.sh: site/site.env missing; copy site.env.example and name your host" >&2; exit 1; }
 . ./site.env
 VPS_HOST=${VPS_HOST:?site.env: VPS_HOST missing}
 VPS_WWW=${VPS_WWW:-/srv/laberampel/www}

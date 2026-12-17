@@ -19,7 +19,9 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 # site.env is the one place that names the domain (its own comment says so). The pages carry
 # absolute og:url/og:image URLs because crawlers resolve nothing relative, so the check at the
 # bottom of this script holds them against SITE_DOMAIN rather than trusting them.
-. "$repo/site/site.env"
+# site.env is gitignored (it names the deploy host); a fresh clone builds from the template.
+envfile="$repo/site/site.env"; [ -f "$envfile" ] || envfile="$repo/site/site.env.example"
+. "$envfile"
 out="${1:-$repo/site/dist}"
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 
