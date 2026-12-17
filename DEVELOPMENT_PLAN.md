@@ -4610,3 +4610,21 @@ metadata check, no copy, no `SHA256SUMS`) and requires `APK_BUILD_DATE`, `APK_AR
 `APK_UNIVERSAL_BYTES`, failing without them; the MB figures come from those bytes. Without
 `KEEP_DOWNLOAD` nothing changed. Still no check that the given bytes match the server: they are
 read by hand from the `content-length` headers.
+
+
+## 74. CI back on GitHub's runner (2026-12-17)
+
+`build` moved from the self-hosted `ci-eu` (§53) to `ubuntu-latest`, the same machine the
+`instrumented` job always used, because the repo is to become public some day and a self-hosted
+runner must not run a public repo's pull requests (ci-server's README says so, and CLAUDE.md
+named it a precondition of the visibility decision). The job is now `checkout`, `setup-java` 25,
+the Android SDK steps, the vendored-deps fetch, `lintDebug`, `testDebugUnitTest`, `assembleDebug`:
+no container, no digest, no `bzip2` install, no `safe.directory`, no workspace cleanup (§55 was
+about a persistent host; a GitHub runner is fresh every run). What this costs: the job took 7 min
+on GitHub's runner against 3 min 19 s on `ci-eu` (§53). What it keeps: an empty Gradle home on every
+run, which is what exposes a hole in `gradle/verification-metadata.xml` (§36). A Gradle bump
+touches the wrapper and its checksum only.
+
+**Not done here:** the runner's registration and the machine itself are `~/files/work/ci-server`'s
+(deregister it for this repo there; until then it idles). The repo stays private; this is only a
+precondition. Whether the first run on the new job is green is recorded below once it has run.

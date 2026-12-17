@@ -62,7 +62,7 @@ card, reviewing the German copy, Play Console).
 - `./gradlew` works without `JAVA_HOME` since §48: `gradle/gradle-daemon-jvm.properties` pins the
   daemon to an installed JDK 25 (`/usr/lib/jvm/java-25-openjdk-amd64`; `java-17`/`java-21` here are
   JREs) and names no download URL, so a missing JDK fails loudly rather than fetching one. CI runs
-  JDK 25 too. AGP 9.5.1 with built-in Kotlin 2.4.21 (§54, §57): never re-add `org.jetbrains.kotlin.android`.
+  JDK 25 too. AGP 9.5.1 with built-in Kotlin 2.5.0 (§54, §57, §71): never re-add `org.jetbrains.kotlin.android`.
   The configuration cache is on (`gradle.properties`, ASCII only there: Java reads `.properties`
   as ISO-8859-1, a `§` in a comment corrupted the line before it once).
 - Emulator: `/home/konrad/Android/Sdk/emulator/emulator -avd Pixel_9_Pro_XL -no-window -no-audio
@@ -103,21 +103,12 @@ card, reviewing the German copy, Play Console).
   at zero), the unit tests, `assembleDebug`, and the 46 instrumented tests on an API 34 emulator
   job; actions are pinned by SHA. A new lint warning therefore fails CI: fix it or add a reasoned
   `tools:ignore` / `lint.disable` entry, never a baseline.
-- **The `build` job runs on the owner's self-hosted runner `ci-eu`** since 2026-11-06 (§53; the
-  runner is built by `~/files/work/ci-server`, whose README is its manual), inside a
-  `gradle:9.9.3-jdk25-noble` container pinned by digest. A Gradle bump therefore touches three
-  places: the wrapper, its checksum, and the image line in the workflow. `instrumented` stays on
-  `ubuntu-latest`: that machine has no KVM, so no emulator. **The runner takes private repos
-  only** -- a fork's pull request would run foreign code as root there. Before this repo goes
-  public, the runner has to go (ci-server's README says how); that is part of the visibility
-  decision, not an afterthought.
-  **That runner is persistent, so the job cleans up after itself** (§55): its last step is a
-  `git clean -xdff`, leaving the checkout and its `.git`. Any step added to that job must leave
-  nothing on the host that a later run does not need -- the host's own `ci-prune` is a weekly timer
-  and does not reliably catch an actively built workspace. Nothing can be carried *across* runs
-  either, and §55.3 is the writeup of believing otherwise: `actions/checkout` begins every run with
-  `git clean -ffdx && git reset --hard HEAD`, so excluding a fetched file from the cleanup only
-  parks it on the host until the next checkout deletes it.
+- **Both CI jobs run on GitHub's `ubuntu-latest` since 2026-12-17** (§74). From 2026-11-06 `build`
+  ran on the owner's self-hosted runner `ci-eu` in a digest-pinned gradle container (§53, §55); it
+  moved back so the repo can go public, because a self-hosted runner must never take a public
+  repo's pull requests. A Gradle bump therefore touches two places again: the wrapper and its
+  checksum. `instrumented` needs the KVM udev rule in the workflow. The runner `ci-eu` itself
+  (registration, removal) belongs to `~/files/work/ci-server`, never to this repo.
 - After a deliberate visual change run `./gradlew recordPaparazziDebug` before `test`. The
   goldens are composables rendered through `PreviewMainModel` (test source set), not layouts.
 - **A Compose test trap that cost a CI run** (§56): `waitUntil` retries a predicate that returns

@@ -181,23 +181,11 @@ JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cac
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
 unit tests and the debug build, and the instrumented suite on an API 34 emulator job, actions
-pinned by SHA, on push to `main`. Since 2026-11-06 (§53) the first of the two jobs runs on the
-owner's self-hosted runner `ci-eu`, in a `gradle:9.9.3-jdk25-noble` container pinned by digest,
-with an empty Gradle home on every run; the emulator job stays on GitHub's runner (no KVM on
-`ci-eu`). First run there green in both jobs (42128696650): `build` 3 min 19 s against 7 min 0 s
-on GitHub's runner, `instrumented` 11 min 17 s as before. The 9.8.2 image's first run
-(42144306412, §54.1) held both figures -- 3 min 17 s and 11 min 34 s -- and its `build` log is
-free of kotlinc warnings and of any Gradle deprecation summary. Since §55 the `build` job
-empties that workspace in its last step (`git clean -xdff`):
-the runner had been keeping 1.9 GB of root-owned build outputs per run, and its own weekly
-`ci-prune` deletes a `_work` entry only seven days after that directory's own mtime last changed.
-Measured on its first run (42527079207): 1.2 GB before, 117 MB after, both jobs green;
-28 MB on run 42772222014 after §55.3 removed two excludes that kept 90 MB for
-nothing -- `actions/checkout` runs `git clean -ffdx` itself at the start of every run, so nothing
-can be kept across runs and the step buys idle-window disk, not a warm cache. That morning's two
-red runs were the fetch step against an unreliable third-party host (503/504 on both runners
-within five minutes, success in between and again in the evening, §55.1); both downloads retry now
-and the model is moved into place only once its checksum holds (§55.2). History: red from the §36 commit until 2026-09-21 (two parent
+pinned by SHA, on push to `main`. Both jobs run on GitHub's `ubuntu-latest` since 2026-12-17 (§74); from 2026-11-06 to then `build`
+ran on the owner's self-hosted runner `ci-eu` (§53, §55), which cannot take a public repo's pull
+requests and was dropped for that reason. The fetch step retries its downloads and moves the model
+into place only once its checksum holds (§55.2: the asset host answered 503/504 on both runners
+within five minutes once). History: red from the §36 commit until 2026-09-21 (two parent
 POMs missing from the verification metadata), the debug-APK artifact upload dropped the same day
 for the account's 500 MB storage quota.
 

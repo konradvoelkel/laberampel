@@ -5,18 +5,14 @@ name: Android CI
 # comment carries the tag the SHA was resolved from on 2026-10-07. No artifact is uploaded: the
 # account's 500 MB quota failed green builds for a while (§36, 2026-09-21).
 #
-# Two jobs on two machines since 2026-11-06 (§53): `build` runs on the owner's self-hosted runner
-# `ci-eu`, in a container; `instrumented` stays on GitHub's runner, because the emulator needs
-# KVM and that machine has none.
-#
-# `ci-eu` is persistent: it keeps its workspace between runs, so the `build` job empties it again
-# in its last step (§55). Nothing here may leave behind on that host what a later run does not
-# need -- the host's own `ci-prune` is a weekly timer and not a brake.
+# Both jobs run on GitHub's own `ubuntu-latest`. From 2026-11-06 to 2026-12-17 `build` ran on the
+# owner's self-hosted runner `ci-eu`, in a pinned gradle container (§53, §55); it moved back
+# before the repo can go public, because a self-hosted runner must never take a public repo's pull
+# requests (§74). The container, its digest and the workspace cleanup went with it.
 #
 # JDK 25 on both jobs: gradle/gradle-daemon-jvm.properties pins the Gradle daemon to 25 and names
-# no download URL, so the JDK has to be there before Gradle starts -- on GitHub's runner
-# setup-java puts it there, in the `build` container the image brings it, on the owner's machine
-# it is installed. Bytecode still targets Java 21 (compileOptions).
+# no download URL, so the JDK has to be there before Gradle starts; setup-java puts it there.
+# Bytecode still targets Java 21 (compileOptions).
 
 on:
   push:
@@ -24,65 +20,25 @@ on:
   pull_request:
     branches: [ "main" ]
 
-# `ci-eu` has exactly one runner for this repo, so `build` runs queue up there instead of running
-# side by side. A newer run for the same ref replaces the older one rather than waiting behind
-# it -- which also stops an emulator job nobody is waiting for any more.
+# A newer run for the same ref replaces the older one rather than running beside it -- which also
+# stops an emulator job nobody is waiting for any more.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    # The owner's own runner (repo `ci-server`; its README is the manual) instead of
-    # ubuntu-latest, since 2026-11-06 (§53). `ci-eu` is the label; the runner has to be registered
-    # for THIS repo there, or the job waits for a runner that never comes.
-    runs-on: [self-hosted, ci-eu]
-    # GitHub's default is 360 minutes, and a hung job would block the repo's only lane for all of
-    # them. The job took 7 minutes on GitHub's runner (§53 has both numbers).
+    runs-on: ubuntu-latest
+    # GitHub's default is 360 minutes; the job takes about 7 minutes (§53 has the number).
     timeout-minutes: 30
-    # In a container and not directly on the host -- decided 2026-11-05, for three reasons:
-    #  1. A job that runs directly on that host is capped at 4 cores and 6 GB while `nproc` still
-    #     says 16. Gradle would size its workers for 16 cores, and its daemon (2 GB heap), the
-    #     Kotlin daemon, lint and the Paparazzi test JVMs do not fit 6 GB with a margin (§53 has
-    #     the measured peak). A container on that host is not capped: 16 cores, 32 GB.
-    #  2. The host has no JDK, no unzip and no sudo, and the runner is persistent: same $HOME as
-    #     the last run. The container starts from the same pinned image every time, so every run
-    #     resolves every dependency into an empty Gradle home -- the only place a hole in
-    #     gradle/verification-metadata.xml shows (§36: a warm cache hides a missing parent POM).
-    #  3. The image pins the JDK build, not just "25".
-    # The image is Docker Hub's official `gradle` image for the wrapper's Gradle version on
-    # Temurin 25 and Ubuntu 24.04, pinned by digest (9.8.2 resolved 2026-11-06, §54). It is chosen for what it
-    # carries besides the JDK -- git and unzip, which temurin's own image lacks. Its Gradle is not
-    # used: ./gradlew still downloads the distribution the wrapper pins by checksum.
-    container:
-      image: gradle:9.9.3-jdk25-noble@sha256:4de4eebdeeaa58e2205e7705caa5260132b246b08ec70f3b154040e0c9a5a59e
-    env:
-      # In a container job $HOME is a directory mounted from the runner, and the job is root. A
-      # Gradle home or an SDK under $HOME would stay behind on the host as root-owned trees the
-      # runner cannot delete, and the next run would find them: a warm cache by accident. These
-      # three paths are in the container's own filesystem and vanish with it.
-      GRADLE_USER_HOME: /opt/ci/gradle-home
-      ANDROID_SDK_ROOT: /opt/ci/android-sdk
-      ANDROID_USER_HOME: /opt/ci/android-user
     steps:
-      # The image has no bzip2, and fetch_vendored_deps.sh unpacks sherpa-onnx's .tar.bz2 with
-      # `tar xjf`. The job is root in the container, so apt works here; on the host itself there
-      # is no sudo, by design.
-      - name: Install bzip2 (the image has none)
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends bzip2
-
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      # The checkout belongs to the runner's user and the job is root, so git refuses the
-      # repository ("detected dubious ownership"). actions/checkout allows it for its own step
-      # only. The build calls `git describe` for the versionCode check (app/build.gradle.kts);
-      # without this it would be skipped because git failed, not because there is no tag.
-      # `--system`, so the entry lands in the container and not in the mounted $HOME.
-      - name: Let git read the checkout
-        run: git config --system --add safe.directory "$GITHUB_WORKSPACE"
-
-      # No setup-java here: the image is the JDK (Temurin 25, JAVA_HOME set), which is what the
-      # daemon pin looks for.
+      - name: Set up JDK 25
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -114,44 +70,8 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
-      # `ci-eu` is persistent and keeps _work/<repo> between runs, and this job is root in the
-      # container, so everything Gradle writes there stays behind as a root-owned tree -- 1.9 GB
-      # after the first run on this host (measured there 2026-11-06, ci-server's CHRONIK).
-      # ci-server's own `ci-prune` is a weekly timer (Sundays 04:00 UTC) and deletes a _work entry
-      # only once that directory's OWN mtime is seven days old, which a checkout into an existing
-      # subdirectory never touches -- so between two Sundays nothing reclaims this. The job that
-      # fills the workspace empties it again.
-      #
-      # `always()`, for two reasons: the run that leaves the most behind is the one that failed,
-      # and `concurrency: cancel-in-progress` above cancels this job on a newer push, where
-      # `always()` still runs the step and `success()` would not.
-      #
-      # Nothing is spared here for the next run to reuse, because nothing can be: `actions/checkout`
-      # runs `git clean -ffdx` and `git reset --hard HEAD` of its own accord (its `clean` input,
-      # true by default). The first version of this step excluded the embedding model and the
-      # sherpa-onnx libs on the theory that keeping them takes a 90 MB third-party download off
-      # every build; run 42719948374 showed the checkout deleting both and the fetch step
-      # downloading them again (§55.3). So this step buys exactly one thing, and it is the thing
-      # that was asked for: the disk stays free while the runner idles, instead of holding 1.2 GB
-      # until something else happens to it. The checkout and its `.git` stay, which is all that
-      # `-x` leaves standing anyway.
-      #
-      # NEVER run this command in a working checkout: `-x` removes ignored files, which there
-      # include BRANDING.md, app/keystore.properties, local.properties and the research corpora.
-      # It is safe here because this workspace holds nothing but a checkout and what the job made.
-      - name: Clean the workspace (this runner keeps it between runs)
-        if: always()
-        continue-on-error: true
-        run: |
-          du -sh "$GITHUB_WORKSPACE" | sed 's/^/workspace before: /'
-          git clean -xdff
-          du -sh "$GITHUB_WORKSPACE" | sed 's/^/workspace after:  /'
-
   instrumented:
-    # Stays on GitHub's runner on purpose (§53): the emulator needs KVM, and `ci-eu` has none --
-    # no /dev/kvm and no vmx/svm CPU flags, measured 2026-11-05 (a virtual server without nested
-    # virtualisation). Without KVM the emulator falls back to software emulation, which does not
-    # boot in any time worth waiting for.
+    # The emulator needs KVM, which GitHub's Linux runner has once the udev rule below is set.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
