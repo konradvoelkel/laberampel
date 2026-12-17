@@ -55,7 +55,7 @@ jobs:
         run: pipx run --spec ruff==0.17.7 ruff check
 
       - name: ShellCheck (warnings and errors)
-        run: shellcheck -x -S warning $(git ls-files '*.sh')
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck -x -S warning
 
       - name: ESLint (browser app)
         working-directory: web
