@@ -21,6 +21,7 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 # bottom of this script holds them against SITE_DOMAIN rather than trusting them.
 # site.env is gitignored (it names the deploy host); a fresh clone builds from the template.
 envfile="$repo/site/site.env"; [ -f "$envfile" ] || envfile="$repo/site/site.env.example"
+# shellcheck source=site/site.env.example
 . "$envfile"
 out="${1:-$repo/site/dist}"
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac

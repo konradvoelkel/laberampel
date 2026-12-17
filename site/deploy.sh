@@ -22,6 +22,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -f ./site.env ] || { echo "deploy.sh: site/site.env missing; copy site.env.example and name your host" >&2; exit 1; }
+# shellcheck source=site/site.env.example
 . ./site.env
 VPS_HOST=${VPS_HOST:?site.env: VPS_HOST missing}
 VPS_WWW=${VPS_WWW:-/srv/laberampel/www}

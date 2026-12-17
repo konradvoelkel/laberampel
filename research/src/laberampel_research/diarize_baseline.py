@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 
 from laberampel_research.clustering import OnlineClusterer, relabel_with_merge
 from laberampel_research.mfcc import mfcc

@@ -20,7 +20,7 @@ Speaker colours are NOT derived from the brand -- see §38.3: they are a functio
 optimised for mutual distinguishability, and the brand hue is already occupied in it by
 Okabe-Ito's reddish purple. tools/speaker_palette.py owns those.
 """
-import argparse, math, re, sys
+import argparse, math, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -130,7 +130,7 @@ PAIRS = [
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='verify contrast ratios only')
-    args = ap.parse_args()
+    ap.parse_args()
     tokens = build()
     print(f'laberampel brand palette -- hue {SEED_H:g}, derived by {Path(__file__).name}\n')
     print(f'{"token":34s} {"hex":9s} {"oklch":26s}')

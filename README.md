@@ -71,8 +71,11 @@ web/scripts/fetch_vendored_deps.sh   # onnxruntime-web, ONNX models
 | Browser app in a browser | `cd web && npm run serve`, open `localhost:8765` | |
 | Python harness | `cd research && PYTHONPATH=src .venv/bin/python -m pytest tests/` | Python 3.13 venv, see [research/README.md](research/README.md) |
 
-CI (`.github/workflows/android-ci.yml`) runs lint, unit tests, `assembleDebug` and the instrumented
-suite on GitHub's `ubuntu-latest`, on pushes and pull requests to `main`. Actions are pinned by commit SHA.
+CI (`.github/workflows/android-ci.yml`) runs on GitHub's `ubuntu-latest` for pushes and pull requests to
+`main` (not for docs-only changes): linters (ruff, ShellCheck, ESLint, actionlint, ktlint), the browser
+app's and the harness's tests plus the palette checks, Android lint with the unit tests and
+`assembleDebug`, and the instrumented suite. `cold-verify.yml` rebuilds everything weekly without
+caches. Actions are pinned by commit SHA.
 
 ## Invariants, and who enforces them
 

@@ -156,7 +156,7 @@ export class SessionClusterer {
   sphericalKMeans(k, initial) {
     const n = this.embeddings.length;
     const dim = this.embeddings[0].length;
-    let current = initial !== null && initial.length === k
+    const current = initial !== null && initial.length === k
       ? initial.map((c) => Float32Array.from(c))
       : Array.from({ length: k }, (_, i) => Float32Array.from(this.embeddings[Math.min(Math.max(Math.trunc((i * n) / k), 0), n - 1)]));
     const assignment = new Int32Array(n);

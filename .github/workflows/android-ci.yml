@@ -14,11 +14,23 @@ name: Android CI
 # no download URL, so the JDK has to be there before Gradle starts; setup-java puts it there.
 # Bytecode still targets Java 21 (compileOptions).
 
+# Docs-only changes (Markdown, the website, the store listing) start nothing: they cannot change what
+# this workflow checks (§78). Gradle's dependency and build caches speed up `build` and
+# `instrumented`; the one thing a warm cache hides, a hole in gradle/verification-metadata.xml
+# (§36), is covered by cold-verify.yml, which runs weekly from an empty Gradle home.
 on:
   push:
     branches: [ "main" ]
+    paths-ignore: &docs_only
+      - '**.md'
+      - 'docs/**'
+      - 'site/**'
+      - 'store_listing/**'
+      - 'LICENSE'
+      - '.idea/**'
   pull_request:
     branches: [ "main" ]
+    paths-ignore: *docs_only
 
 # A newer run for the same ref replaces the older one rather than running beside it -- which also
 # stops an emulator job nobody is waiting for any more.
@@ -26,7 +38,81 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Least privilege: nothing here writes to the repository.
+permissions:
+  contents: read
+
 jobs:
+  # Linters for everything that is not Android Lint's business (§78). Tools are pinned; the two
+  # downloaded binaries are checked against their published SHA-256.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ruff (research/, tools/, web/scripts)
+        run: pipx run --spec ruff==0.17.7 ruff check
+
+      - name: ShellCheck (warnings and errors)
+        run: shellcheck -x -S warning $(git ls-files '*.sh')
+
+      - name: ESLint (browser app)
+        working-directory: web
+        run: npx --yes eslint@9.39.5 -c eslint.config.mjs js test sw.js
+
+      - name: actionlint (workflows)
+        run: |
+          v=1.7.12
+          curl -sSfL -o "$RUNNER_TEMP/actionlint.tgz" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+
+      # Formatting rules are off (.editorconfig); what runs is unused imports, wildcard imports,
+      # trailing spaces and the like. The vendored sherpa-onnx sources are excluded.
+      - name: ktlint (Kotlin)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/ktlint" https://github.com/ktlint/ktlint/releases/download/2.0.0/ktlint
+          echo "863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5  $RUNNER_TEMP/ktlint" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/ktlint"
+          "$RUNNER_TEMP/ktlint" --relative "app/src/**/*.kt" "!app/src/main/java/com/k2fsa/**" "*.kts" "app/*.kts"
+
+  # The browser app's tests and the Python harness's tests have no Android in them, so they run
+  # beside the Android jobs instead of after them. Until §78 CI ran neither.
+  portable-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Fetch the browser app's vendored dependencies
+        run: web/scripts/fetch_vendored_deps.sh
+
+      - name: Browser app tests
+        working-directory: web
+        run: npm test
+
+      - name: Install the research harness's requirements
+        run: pip install -r research/requirements.txt
+
+      - name: Research harness tests
+        working-directory: research
+        env:
+          PYTHONPATH: src
+          ORT_DISABLE_TELEMETRY: '1'
+        run: python -m pytest tests -q
+
+      - name: Palette and sharing-card checks
+        run: |
+          python3 tools/speaker_palette.py --check
+          python3 tools/brand_palette.py --check
+          python3 tools/render_social_card.py --check
+
   build:
     runs-on: ubuntu-latest
     # GitHub's default is 360 minutes; the job takes about 7 minutes (§53 has the number).
@@ -42,6 +128,13 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
+
+      # Dependency and build caches; only main writes them, pull requests read. A warm cache
+      # hides a hole in the verification metadata, which cold-verify.yml catches weekly (§78).
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # `sdkmanager` is not reliably on PATH on the runner image (first real run, 2026-09-04); this
       # action installs cmdline-tools and sets ANDROID_HOME. `packages` empty on purpose: the next
@@ -60,15 +153,11 @@ jobs:
       - name: Fetch vendored native deps (embedding model, sherpa-onnx libs)
         run: ./app/scripts/fetch_vendored_deps.sh
 
+      # One invocation, so the three tasks share the configuration, the daemon and the compiled
+      # classes; --continue reports a lint failure and the test results from the same run.
       # warningsAsErrors is on (app/build.gradle.kts): a new lint warning fails here.
-      - name: Lint
-        run: ./gradlew lintDebug
-
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
-
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
+      - name: Lint, unit tests, debug build
+        run: ./gradlew --continue lintDebug testDebugUnitTest assembleDebug
 
   instrumented:
     # The emulator needs KVM, which GitHub's Linux runner has once the udev rule below is set.
@@ -84,6 +173,11 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # Hardware acceleration for the emulator (playbook §3.7): the runner has KVM, but the device
       # node is root-only until this rule.

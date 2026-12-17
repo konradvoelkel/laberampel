@@ -1,0 +1,8 @@
+# Python lint for research/ and tools/ (DEVELOPMENT_PLAN.md §78). Only the rules that find bugs:
+# pyflakes (unused or undefined names, f-strings without placeholders) and syntax errors. Style
+# rules are deliberately off; the harness is research code with long, aligned lines and
+# semicolon-joined one-liners that nobody wants reformatted. CI runs it pinned (see the workflow).
+line-length = 120
+
+[lint]
+select = ["F", "E9"]

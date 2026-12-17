@@ -386,7 +386,7 @@ def summarise(rows: list[dict]) -> list[str]:
         f"  ({pp(_select(base, corpus='libricss'))} → {pp(_select(seeded[3.0], corpus='libricss'))} pp): with every slot pre-filled the hard limit stops being a cliff.",
         "  The composed set barely moves -- its five voices each carry a different meeting's room",
         "  acoustic, which a single seed per person does not fix.",
-        f"* **Length: 2 s is too short, 3 s is enough, 5 s is safe, 10 s buys nothing.** Matched share",
+        "* **Length: 2 s is too short, 3 s is enough, 5 s is safe, 10 s buys nothing.** Matched share",
         f"  error is flat from 2 s on ({', '.join(f'{s:g} s: {pp(seeded[s])}' for s in ENROLMENT_SECONDS)} pp), but the *named* error -- the number next",
         f"  to the name on the tile -- is not: {pp(seeded[2.0], 'named_share_err_mean')} pp at 2 s (worst {pp(seeded[2.0], 'named_share_err_worst')}), {pp(seeded[3.0], 'named_share_err_mean')} at 3 s (worst {pp(seeded[3.0], 'named_share_err_worst')}),",
         f"  {pp(seeded[5.0], 'named_share_err_mean')} at 5 s (worst {pp(seeded[5.0], 'named_share_err_worst')}), {pp(seeded[10.0], 'named_share_err_mean')} at 10 s. A 2 s seed is a single chunk embedding and",
