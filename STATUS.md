@@ -9,7 +9,7 @@ same name on 2026-11-19, which turned CI red; the two files differ in one header
 weights are byte-identical and the embeddings bit-identical. §63: the site and the browser app
 checked against Google's Modern Web Guidance, 24 deviations listed, none fixed. §61.5: the privacy policy now says that the APK contains
 onnxruntime's telemetry SDK, switched off, and why it cannot run -- approved by the owner and
-live on `/privacy`; the matching licence notices wait for 0.1.6. §61.4: **0.1.5 published** -- `/download/` serves the signed APKs,
+live on `/privacy`; the matching licence notices wait for the next published build. §61.4: **0.1.5 published** -- `/download/` serves the signed APKs,
 tagged `v0.1.5`, the arm64 file driven on the Pixel and the x86_64 one on the emulator before the
 deploy, checksums verified live, tree moved to versionCode 8 / 0.1.6. §61: **sherpa-onnx 1.13.7 -> 2.0.1**, which takes the GPL-licensed
 espeak-ng out of the vendored library; on the Pixel, arm64, 28 of 28 embeddings and both accuracy
@@ -176,7 +176,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
 Build: AGP 9.5.3 / Kotlin 2.5.0 (+ its Compose compiler plugin) / Gradle 9.9.4 (§48, §54, §57, §68, §69, §71, §76), Compose BOM
 2026.12.00 (ui 1.13.1, material3 1.5.0), compileSdk 37.1 (§69), targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
-`applicationId de.konradvoelkel.laberampel`, published at `versionCode 7` / `0.1.5` (§61.4), tree at 8 / 0.1.6; R8 on release
+`applicationId de.konradvoelkel.laberampel`, published at `versionCode 7` / `0.1.5` (§61.4), tree at 9 / 0.1.7 (§79; the 0.1.6 name was never published); R8 on release
 (verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
@@ -243,7 +243,7 @@ both apps ship (§35.1).
   build), live since 2026-11-26; whether Google honours it is unobserved too.
 - **The licence notices in a released build** (§61.5): the disclosure of the switched-off
   telemetry SDK is approved by the owner and **live on `/privacy` since 2026-11-16**; the three
-  new entries in `open_source_notices.txt` are in the tree only and reach users with 0.1.6.
+  new entries in `open_source_notices.txt` are in the tree only and reach users with the next published build (0.1.7).
   There is no German version of the policy.
 - **sherpa-onnx 2.0.4 (§72, in the tree, unpublished) on arm64 and a phone**: 96 of 96 embeddings byte-identical to 2.0.1's in Python, all 46 instrumented tests and the x86_64 release drive green on the emulator. Not done: the five pipeline tests and the arm64 release slice on the Pixel (needs the owner's wireless debugging), where a different CPU path could round differently; armeabi-v7a anywhere. The next published build (0.1.6) is the first with it.
 - **sherpa-onnx 2.0.1 and onnxruntime 1.32.0 in real use** (§61): published as 0.1.5 on
@@ -313,7 +313,7 @@ both apps ship (§35.1).
   web parity fixture (embeddings bit-identical), 86 web, 65 research and 157 Android unit tests
   and a debug build; CI run 45020346082 (2026-11-22) fetched the new file on both runners and
   passed, the instrumented suite on the API 34 emulator included. The Pixel has not run with the
-  new file; 0.1.6 will be the first published build that contains it.
+  new file; the next published build (0.1.7) will be the first that contains it.
 - **The site and the browser app against Google's "Modern Web Guidance"** (§63, 2026-11-21, guides
   at commit `64a6d70`): checked by reading the source, computing contrast and running the app in
   Chrome 156 in replay mode. 41 points met, 12 deliberately different, 24 deviations (§63.2 lists

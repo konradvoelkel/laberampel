@@ -58,8 +58,10 @@ android {
         // 1.32.0 with its telemetry off, sherpa-onnx 2.0.1 (§61.4). 8 since then, by the same rule
         // each of those was set under: the working version, nothing published at it, and the
         // versionName moves with it because 0.1.5 now names bytes people can checksum (§38.5).
-        versionCode = 8
-        versionName = "0.1.6"
+        // 9 / 0.1.7 since 2026-12-17: the tree at the moment the repository went public, tagged
+        // v0.1.7 (§79); 8 / 0.1.6 was never published, so no APK carries that name.
+        versionCode = 9
+        versionName = "0.1.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

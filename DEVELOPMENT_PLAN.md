@@ -4721,3 +4721,15 @@ suite (compile and boot would be paid twice for 3 minutes of tests). A public re
 GitHub runners, which may help the Kotlin compile on its own.
 
 Whether the new workflow is green and what it saves is recorded below once it has run.
+
+## 79. The tree goes public as 0.1.7 (2026-12-17)
+
+The repository was made public after §75's audit, §77's licence settlement and §78's CI. The tag
+`v0.1.7` marks that source state; **no APK has been published at 0.1.7 yet**, `/download/` still
+serves 0.1.5. `versionCode` moved 8 -> 9 and `versionName` 0.1.6 -> 0.1.7 in the same commit,
+because a `v*` tag makes `verifyVersionCodeBumped` demand a higher code for every release build
+after it, and 0.1.6 (code 8) was never built for users. Consequence to remember: the in-app licence
+list and the sherpa-onnx 2.0.4 / ORT changes in the tree reach users with the next published build,
+which now carries 0.1.7, and its deploy command still needs `DOWNLOAD_VERSION=0.1.5 KEEP_DOWNLOAD=1`
+and the three `APK_*` variables until then (§73). The history was not rewritten (still contains the
+VPS address, the removed UX reports and the author address, §75).
