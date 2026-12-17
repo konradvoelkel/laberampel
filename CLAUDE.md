@@ -48,11 +48,10 @@ It has a brand theme (magenta, §38), a session timer, a listening indicator, a 
 bystanders, German strings awaiting the owner's review, count chips, a live rotary threshold knob,
 per-speaker colours, blended-row detection, R8-minified per-ABI release builds signed with the
 owner's keystore, Play-ready listing assets, and a research harness with four public corpora and
-a measured accuracy picture. It is in nobody else's hands yet: repo private, no Play track, `laberampel.de` live since 2026-09-20 (§37). The
-published build at `/download/` is **0.1.5 (versionCode 7) since 2026-11-16** (§61.4, tagged
-`v0.1.5`: onnxruntime 1.32.0 with its telemetry off, sherpa-onnx 2.0.1), and the same bytes are
-on the Pixel; 0.1.4, the first Compose build, was both from 2026-10-08 (§52.2). The tree is at
-9 / 0.1.7 (§79; 0.1.6 was never published), so a pages-only deploy needs `DOWNLOAD_VERSION=0.1.5 KEEP_DOWNLOAD=1 APK_BUILD_DATE=2026-11-16 APK_ARM64_BYTES=89738030 APK_UNIVERSAL_BYTES=248106258` (§73). What
+a measured accuracy picture. The repo has been **public since 2026-12-17** (§79; rulesets protect `main` against deletion and force-push and `v*` tags against moving; fork PRs wait for approval; private vulnerability reporting is on); no Play track, `laberampel.de` live since 2026-09-20 (§37). The
+published build at `/download/` is **0.1.8 (versionCode 10) since 2026-12-17** (§80, tagged
+`v0.1.8`: sherpa-onnx 2.0.4, Kotlin 2.5.0, AGP 9.5.3; driven on the x86_64 emulator, not yet on the Pixel). 0.1.5 (code 7, §61.4) was the build before; 0.1.6 and 0.1.7 were never published (§79). The tree is
+at 10 / 0.1.8, so a pages-only deploy needs `DOWNLOAD_VERSION=0.1.8 KEEP_DOWNLOAD=1 APK_BUILD_DATE=2026-12-17 APK_ARM64_BYTES=92181880 APK_UNIVERSAL_BYTES=254590140` (§73) until the next bump. What
 remains needs the owner physically (a TalkBack pass, a 45-minute field run, phone-mic replay
 recordings, a second device, a keystore backup, a licence check on the model checkpoint's model
 card, reviewing the German copy, Play Console).

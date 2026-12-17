@@ -176,7 +176,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
 Build: AGP 9.5.3 / Kotlin 2.5.0 (+ its Compose compiler plugin) / Gradle 9.9.4 (§48, §54, §57, §68, §69, §71, §76), Compose BOM
 2026.12.00 (ui 1.13.1, material3 1.5.0), compileSdk 37.1 (§69), targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
-`applicationId de.konradvoelkel.laberampel`, published at `versionCode 7` / `0.1.5` (§61.4), tree at 9 / 0.1.7 (§79; the 0.1.6 name was never published); R8 on release
+`applicationId de.konradvoelkel.laberampel`, published at `versionCode 10` / `0.1.8` on 2026-12-17 (§80; 0.1.5 before, 0.1.6 and 0.1.7 never published, §79), tree at the same; R8 on release
 (verified by hand with the §34 classes, §35.2),
 ABI splits, signed with the owner's keystore; a permission allowlist and a versionCode check run
 as part of every build; lint gates with warnings as errors (0 at §48). CI (§48) runs lint, the
@@ -245,7 +245,7 @@ both apps ship (§35.1).
   telemetry SDK is approved by the owner and **live on `/privacy` since 2026-11-16**; the three
   new entries in `open_source_notices.txt` are in the tree only and reach users with the next published build (0.1.7).
   There is no German version of the policy.
-- **sherpa-onnx 2.0.4 (§72, in the tree, unpublished) on arm64 and a phone**: 96 of 96 embeddings byte-identical to 2.0.1's in Python, all 46 instrumented tests and the x86_64 release drive green on the emulator. Not done: the five pipeline tests and the arm64 release slice on the Pixel (needs the owner's wireless debugging), where a different CPU path could round differently; armeabi-v7a anywhere. The next published build (0.1.6) is the first with it.
+- **sherpa-onnx 2.0.4 (§72, published in 0.1.8 on 2026-12-17 without this check) on arm64 and a phone**: 96 of 96 embeddings byte-identical to 2.0.1's in Python, all 46 instrumented tests and the x86_64 release drive green on the emulator. Not done: the five pipeline tests and the arm64 release slice on the Pixel (needs the owner's wireless debugging), where a different CPU path could round differently; armeabi-v7a anywhere. The next published build (0.1.6) is the first with it.
 - **sherpa-onnx 2.0.1 and onnxruntime 1.32.0 in real use** (§61): published as 0.1.5 on
   2026-11-16. Before the deploy the arm64 release slice was driven on the Pixel (fourteen
   screens, a Voices and a Level-only session, no crash) and a debug build had shown 28 of 28

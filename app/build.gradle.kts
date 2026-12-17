@@ -59,9 +59,11 @@ android {
         // each of those was set under: the working version, nothing published at it, and the
         // versionName moves with it because 0.1.5 now names bytes people can checksum (§38.5).
         // 9 / 0.1.7 since 2026-12-17: the tree at the moment the repository went public, tagged
-        // v0.1.7 (§79); 8 / 0.1.6 was never published, so no APK carries that name.
-        versionCode = 9
-        versionName = "0.1.7"
+        // v0.1.7 (§79); 8 / 0.1.6 was never published, so no APK carries that name. 10 / 0.1.8
+        // since the same day: the tag v0.1.7 (code 9) made a release build at 9 impossible, so the
+        // first build published after the repository went public is 0.1.8 (§80).
+        versionCode = 10
+        versionName = "0.1.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

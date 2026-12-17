@@ -4733,3 +4733,25 @@ list and the sherpa-onnx 2.0.4 / ORT changes in the tree reach users with the ne
 which now carries 0.1.7, and its deploy command still needs `DOWNLOAD_VERSION=0.1.5 KEEP_DOWNLOAD=1`
 and the three `APK_*` variables until then (§73). The history was not rewritten (still contains the
 VPS address, the removed UX reports and the author address, §75).
+
+## 80. 0.1.8 published (2026-12-17)
+
+The first build published after the repository went public. **Why 0.1.8 and not 0.1.7:** the tag
+`v0.1.7` (§79) sits on a commit with versionCode 9, and `verifyVersionCodeBumped` refuses a
+release build whose code is not above the last `v*` tag's, so the next build had to be 10; a tag
+that names a source state and not bytes costs a version number. `versionName` follows the code
+(0.1.8); `v0.1.8` tags the commit that was built.
+
+**Content since 0.1.5** (all in the tree before, §61 onwards): sherpa-onnx 2.0.4 (§72), Kotlin
+2.5.0 (§71), AGP 9.5.3 and Gradle 9.9.4 (§76), core-ktx 1.20.0, lifecycle 2.11.1, the model's
+re-uploaded header (§64), the in-app licence list naming the telemetry SDK (§61.5), and §78's
+lint-driven clean-ups. **Checks run:** lint, unit tests, the 46 instrumented tests (CI, emulator),
+the signed x86_64 release build driven through every screen on the emulator (`drive_release.sh`,
+14 screenshots, no crash). Signature: CN=Konrad Voelkel, the same certificate as before
+(SHA-256 442aefdb...0654a). **Not done, by decision of the owner** (he tests right after a
+release and problems are fixed afterwards): the arm64 slice on the Pixel, and with it the §61.2
+comparison of embeddings before and after sherpa 2.0.4 on a phone. `/download/` serves arm64
+(92,181,880 bytes, sha256 78a740e6...e858c) and universal (254,590,140 bytes, 274bcc35...43831),
+checksums verified live by downloading the arm64 file; the 0.1.5 files are gone from the server
+(`deploy.sh` deletes what is not in the build), and `v0.1.5` stays as the tag. armeabi-v7a and
+x86_64 are built but not published.
