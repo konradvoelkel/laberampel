@@ -59,7 +59,7 @@ jobs:
 
       - name: ESLint (browser app)
         working-directory: web
-        run: npx --yes eslint@9.39.5 -c eslint.config.mjs js test sw.js
+        run: npx --yes eslint@9.39.5 -c ../tools/eslint.config.mjs js test sw.js
 
       - name: actionlint (workflows)
         run: |

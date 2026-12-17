@@ -4700,7 +4700,7 @@ unused import, missing final newlines). All fixed; `ExampleUnitTest.kt` (Android
 
 **What runs now** (all pinned; downloaded binaries checked against their SHA-256): ruff with only
 `F` and `E9` (`ruff.toml`), ShellCheck at warning level, ESLint 9 with core rules only
-(`web/eslint.config.mjs`, nothing added to `package.json`), actionlint, ktlint 2.0.0 with all
+(`tools/eslint.config.mjs`, nothing added to `package.json`; it cannot live in `web/`, where `no_network.test.mjs` would flag the API names it lists), actionlint, ktlint 2.0.0 with all
 formatting rules off (`.editorconfig`: unused and wildcard imports, trailing spaces, final newline
 and a few more; the vendored sherpa-onnx sources excluded). Formatting is not enforced on purpose:
 it would touch ~1,500 places. Separate job `portable-tests`: `npm test` in `web/`, the research

@@ -1,6 +1,8 @@
 // Lint for the browser app (DEVELOPMENT_PLAN.md §78). No dependencies: only core rules that find
 // bugs (undefined or unused names, unreachable code, duplicate keys, fall-through), run through
-// `npx eslint@<pinned> -c web/eslint.config.mjs` in CI, so nothing is added to package.json.
+// `npx eslint@<pinned> -c ../tools/eslint.config.mjs` from web/ in CI, so nothing is added to
+// package.json. It lives in tools/ and not in web/ because web/test/no_network.test.mjs scans every
+// first-party file under web/ for network and storage API names, which this list contains.
 const browser = ['window', 'document', 'navigator', 'location', 'console', 'fetch', 'URL', 'performance',
   'AudioContext', 'AudioWorkletNode', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate',
   'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame',
