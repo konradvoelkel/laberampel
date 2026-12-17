@@ -62,7 +62,7 @@ card, reviewing the German copy, Play Console).
 - `./gradlew` works without `JAVA_HOME` since §48: `gradle/gradle-daemon-jvm.properties` pins the
   daemon to an installed JDK 25 (`/usr/lib/jvm/java-25-openjdk-amd64`; `java-17`/`java-21` here are
   JREs) and names no download URL, so a missing JDK fails loudly rather than fetching one. CI runs
-  JDK 25 too. AGP 9.5.1 with built-in Kotlin 2.5.0 (§54, §57, §71): never re-add `org.jetbrains.kotlin.android`.
+  JDK 25 too. AGP 9.5.3 with built-in Kotlin 2.5.0 (§54, §57, §71, §76): never re-add `org.jetbrains.kotlin.android`.
   The configuration cache is on (`gradle.properties`, ASCII only there: Java reads `.properties`
   as ISO-8859-1, a `§` in a comment corrupted the line before it once).
 - Emulator: `/home/konrad/Android/Sdk/emulator/emulator -avd Pixel_9_Pro_XL -no-window -no-audio

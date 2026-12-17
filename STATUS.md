@@ -173,7 +173,7 @@ young women (18-25) "child" 45 % of the time and has never seen a 3-6-year-old (
   **`SpeakerColorPicker`** (palette, ink rule, grid and dialog), **`LaberampelTheme`**,
   **`BatteryThermalProfiler`** (debug source set only), vendored `com.k2fsa.sherpa.onnx` bindings.
 
-Build: AGP 9.5.1 / Kotlin 2.5.0 (+ its Compose compiler plugin) / Gradle 9.9.3 (§48, §54, §57, §68, §69, §71), Compose BOM
+Build: AGP 9.5.3 / Kotlin 2.5.0 (+ its Compose compiler plugin) / Gradle 9.9.4 (§48, §54, §57, §68, §69, §71, §76), Compose BOM
 2026.12.00 (ui 1.13.1, material3 1.5.0), compileSdk 37.1 (§69), targetSdk 37, minSdk 29, JVM 21 bytecode on a
 JDK 25 daemon pinned in `gradle/gradle-daemon-jvm.properties`, configuration cache on;
 `applicationId de.konradvoelkel.laberampel`, published at `versionCode 7` / `0.1.5` (§61.4), tree at 8 / 0.1.6; R8 on release
