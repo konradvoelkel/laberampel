@@ -17,7 +17,7 @@ captures and need a real run on the emulator or the Pixel (STATUS.md).
 import re, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from brand_palette import hex_to_rgb, rgb_to_hex, rgb_to_oklab, oklab_to_rgb
+from brand_palette import hex_to_rgb, rgb_to_oklab, oklab_to_rgb
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / 'app/src/main/res/drawable'
@@ -60,7 +60,7 @@ def recolour_feature_graphic():
     oL, oa, ob = rgb_to_oklab(hex_to_rgb(OLD_BRAND))
     nL, na, nb = rgb_to_oklab(hex_to_rgb(NEW_BRAND))
     import math
-    oC, oH = math.hypot(oa, ob), math.atan2(ob, oa)
+    oC = math.hypot(oa, ob)
     nC, nH = math.hypot(na, nb), math.atan2(nb, na)
     cache, px = {}, im.load()
     w, h = im.size

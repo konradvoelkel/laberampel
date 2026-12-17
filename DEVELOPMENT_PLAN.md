@@ -4685,3 +4685,39 @@ bound by them, but nobody here is a lawyer. `app/src/main/assets/open_source_not
 lists the model under "components under the Apache License, version 2.0" with the copyright line
 and source, and carries the full licence text, which is what the maintainer asks for; no change
 was needed there.
+
+## 78. Linters in every language, more checks in CI, a faster CI (2026-12-17)
+
+**What was linted before:** Android Lint only (Kotlin and XML resources, warnings as errors, at
+zero). Python, JavaScript, shell and the workflow had no linter, and CI ran neither the browser
+app's tests, nor the harness's 65 tests, nor the palette checks. An ad-hoc survey found: ruff
+(pyflakes rules) 10 real findings in 65 files (unused imports, f-strings without placeholders, two
+unused variables), ShellCheck 16 (five of them `grep -q` at the end of a pipe under `pipefail`,
+which can fail by SIGPIPE race), ESLint 2 in 32 files (a `let` that is never reassigned, an unused
+import), actionlint none, ktlint 1,508 formatting remarks of which 3 matter (a wildcard import, an
+unused import, missing final newlines). All fixed; `ExampleUnitTest.kt` (Android Studio's
+`2 + 2` template, the wildcard import's home) deleted.
+
+**What runs now** (all pinned; downloaded binaries checked against their SHA-256): ruff with only
+`F` and `E9` (`ruff.toml`), ShellCheck at warning level, ESLint 9 with core rules only
+(`tools/eslint.config.mjs`, nothing added to `package.json`; it cannot live in `web/`, where `no_network.test.mjs` would flag the API names it lists), actionlint, ktlint 2.0.0 with all
+formatting rules off (`.editorconfig`: unused and wildcard imports, trailing spaces, final newline
+and a few more; the vendored sherpa-onnx sources excluded). Formatting is not enforced on purpose:
+it would touch ~1,500 places. Separate job `portable-tests`: `npm test` in `web/`, the research
+harness's pytest, `speaker_palette.py` and `brand_palette.py --check` (not `render_social_card.py --check`: it re-renders PNGs with the machine's fonts). The harness's speaker model is gitignored, so the job downloads it with the pinned checksum; a fresh clone showed two tests failing without it.
+
+**Speed.** Measured on run 50030049355: `instrumented` 11 min (SDK and emulator boot 1.4 min,
+Gradle start and dependency resolution 1.6, `compileDebugKotlin` 2.2, the 46 tests 3.2),
+`build` 8 min (lint 4.8, unit tests 1, `assembleDebug` 2). Changes: docs-only pushes start nothing
+(`paths-ignore`); `build` runs its three tasks in one Gradle invocation with `--continue`;
+`gradle/actions/setup-gradle` caches dependencies and build outputs (main writes, pull requests
+read); `org.gradle.parallel` and `org.gradle.caching` in `gradle.properties`. **Cost of the caches:**
+§36's reason for building from an empty Gradle home was that a warm cache hides a missing parent POM
+in the verification metadata. `cold-verify.yml` restores that guarantee weekly (and on demand) with
+the CI's tasks plus the test-APK and the unsigned release build, no caches. **Not done:** an AVD
+snapshot cache for the emulator (saves under a minute; snapshots trade speed for flakiness, and
+`drive_release.sh` already lost a process once unexplained, §76), and sharding the instrumented
+suite (compile and boot would be paid twice for 3 minutes of tests). A public repo also gets larger
+GitHub runners, which may help the Kotlin compile on its own.
+
+Whether the new workflow is green and what it saves is recorded below once it has run.

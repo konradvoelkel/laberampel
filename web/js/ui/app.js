@@ -10,7 +10,7 @@ import { drawRing } from './ring.js';
 import { Capture, listMicrophones } from '../audio/capture.js';
 import { ReplayCapture } from '../audio/replay_capture.js';
 import { SHOW_ABOVE_DB, MIN_LINE_DB, MAX_LINE_DB, SILENCE_DBFS } from '../pipeline/loudness.js';
-import { SLOT_ADULTS, SLOT_CHILDREN } from '../pipeline/adult_child.js';
+import { SLOT_CHILDREN } from '../pipeline/adult_child.js';
 import { DEFAULT_HARD_MAX_SPEAKERS } from '../pipeline/online_clusterer.js';
 
 // MainActivity's constants: the display cutoff equals the eviction cutoff by construction (§25).

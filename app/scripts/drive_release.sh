@@ -39,15 +39,15 @@ size=$("$ADB" shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+'); W=${size%x*};
 # and only a running session holds the keep-screen-on flag; a dump of a dark screen finds nothing
 # and every later tap misses. Wake before each look, and swipe the keyguard away if it came up.
 awake() { "$ADB" shell input keyevent KEYCODE_WAKEUP
-  if "$ADB" shell dumpsys window 2>/dev/null | grep -q "isKeyguardShowing=true"; then
+  if grep -q "isKeyguardShowing=true" <<<"$("$ADB" shell dumpsys window 2>/dev/null)"; then
     "$ADB" shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/3)) 300; sleep 1; fi; }
 shot() { awake; "$ADB" exec-out screencap -p > "$OUT/$1.png"; echo "  shot $1"; }
 dump() { "$ADB" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; "$ADB" shell cat /sdcard/ui.xml; }
 # Centre of the first node whose attribute equals the value, after up to three dumps.
 centre() {
-  local attr="$1" val="$2" i c
+  local attr="$1" val="$2" c
   awake >/dev/null 2>&1
-  for i in 1 2 3; do
+  for _ in 1 2 3; do
     c=$(dump | python3 -c '
 import sys, re
 xml = sys.stdin.read(); attr = sys.argv[1]; val = re.escape(sys.argv[2])
@@ -159,7 +159,7 @@ if ! centre text "$L_VOICES" >/dev/null; then scroll_chips "$L_LEVEL" right; fi
 tap text "$L_VOICES"; sleep 1
 
 echo "-- logcat"
-if "$ADB" logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|Process: $PKG|E AndroidRuntime" | grep -q .; then
+if [ -n "$("$ADB" logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|Process: $PKG|E AndroidRuntime")" ]; then
   "$ADB" logcat -d | grep -E -A 20 "FATAL EXCEPTION" > "$OUT/crash.log"; echo "  CRASH -- see $OUT/crash.log" >&2; FAIL=1
 else
   echo "  no crash"

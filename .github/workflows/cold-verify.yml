@@ -1,0 +1,46 @@
+name: Cold verification
+
+# Once a week, and on demand: the same Gradle tasks as the Android CI plus the release build and
+# the instrumented-test compilation, from an EMPTY Gradle home with no cache and no build cache
+# (DEVELOPMENT_PLAN.md §78). The CI proper uses Gradle's dependency and build caches for speed, and
+# a warm cache silently supplies a parent POM or artifact that gradle/verification-metadata.xml
+# lacks (§36). This job is where such a hole shows. It builds the release variant unsigned (no
+# keystore here) because R8 and the release-only dependencies belong to the same promise.
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+
+      - name: Install Android SDK platform and build-tools
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
+
+      - name: Fetch vendored native deps (embedding model, sherpa-onnx libs)
+        run: ./app/scripts/fetch_vendored_deps.sh
+
+      - name: Build everything from a cold start
+        run: ./gradlew --no-build-cache --continue lintDebug testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease

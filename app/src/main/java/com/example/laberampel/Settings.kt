@@ -1,6 +1,5 @@
 package com.example.laberampel
 
-
 /**
  * The app's settings as the screen and the ViewModel see them (DEVELOPMENT_PLAN.md §49). Every
  * property is observable: [AppSettings] backs each with snapshot state written through to

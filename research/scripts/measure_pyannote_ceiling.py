@@ -23,7 +23,6 @@ import csv
 import time
 from pathlib import Path
 
-import numpy as np
 import sherpa_onnx
 import simpleder
 import soundfile as sf

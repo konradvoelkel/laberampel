@@ -15,7 +15,7 @@ cp "$src/index.html" "$dst/index.html"
 # or external resource on this page would be blocked when it's opened from within the app.
 # <meta property="og:..."> and <link rel="canonical"> name absolute URLs by definition (§45);
 # no renderer ever fetches them, so they are not external *resources*. Everything else is.
-if grep -vhiE '<(meta property="og:|link rel="(canonical|alternate)")' "$dst"/*.html | grep -qiE '<script|https?://'; then
+if grep -qiE '<script|https?://' <<<"$(grep -vhiE '<(meta property="og:|link rel="(canonical|alternate)")' "$dst"/*.html)"; then
   echo "warning: the rationale page references scripts or external URLs; the CSP will block them" >&2
 fi
 echo "copied to $dst"

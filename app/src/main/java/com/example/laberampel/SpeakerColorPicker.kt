@@ -73,7 +73,7 @@ object SpeakerColorPicker {
      * It was 0.35 until 2026-09-24; that put a 2.85:1 check mark on the grey swatch, under the
      * 3:1 WCAG 1.4.11 asks of a graphical object (DEVELOPMENT_PLAN.md 38.3, 38.7).
      */
-    const val INK_CROSSOVER_LUMINANCE = 0.17912878474779202  // sqrt(1.05 * 0.05) - 0.05
+    const val INK_CROSSOVER_LUMINANCE = 0.17912878474779202 // sqrt(1.05 * 0.05) - 0.05
 
     /** Black or white, whichever reads on [color] -- for the check mark on the chosen swatch. */
     fun contrastingInk(color: Int): Int {

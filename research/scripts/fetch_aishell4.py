@@ -30,7 +30,6 @@ Run:  PYTHONPATH=src .venv/bin/python scripts/fetch_aishell4.py
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
 
 from laberampel_research.corpus_index import DATA_DIR, read_rttm, to_mono_16k, write_index
 from laberampel_research.dataset_fetch import download, write_checksums

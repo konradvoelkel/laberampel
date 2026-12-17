@@ -236,7 +236,6 @@ class DiarizationAccuracyTest {
         // displayed speakers on a 75s 4-person clip would be a real regression, not noise.
         const val PRIOR_OVERSHOOT_TOLERANCE = 1
 
-
         // Empirically measured, not guessed (DEVELOPMENT_PLAN.md §13's "measure first" approach):
         // a real run on the emulator (API 36) on 2026-09-04 found all 4 speaker slots and scored
         // overlap=0.731 against AMI ground truth (found proportions [0.471, 0.034, 0.104, 0.391]
