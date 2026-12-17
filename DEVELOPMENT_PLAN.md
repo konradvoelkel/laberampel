@@ -121,7 +121,7 @@ asserted:
 | Overlapping speech | Measured: barely moves share error, does move DER (§30.5) |
 | Cold start | First minute is unreliable by construction; the UI says "Learning voices…" |
 | Processing bystanders' voices | Notification, in-app note, "For the room" screen (§32); legal opinion still advisable for organisational use (§31.2) |
-| Model licensing | Silero MIT, sherpa-onnx Apache-2.0, ERes2Net repo Apache-2.0; **the checkpoint's own model-card terms on ModelScope have not been read** (§31.1) |
+| Model licensing | Silero MIT, sherpa-onnx Apache-2.0, ERes2Net repo Apache-2.0; the checkpoint itself is Apache-2.0 on ModelScope too (§77, 2026-12-17) |
 | Platform tightening of background mic | `targetSdk` 36; re-test the foreground-service path on each bump |
 | Device fragmentation | Only one physical device so far |
 
@@ -4642,7 +4642,7 @@ it, `deploy.sh` refuses without the real file); the four simulated-persona UX re
 them, §44); a committed `.pyc` untracked; the merged remote branch `deps-gradle-9.9.3-bom-2026.12`
 deleted. **History is not rewritten:** it still contains the VPS address (also in DNS), the
 reports, and the author address `mail@konradvoelkel.com`; none of it is secret. **Still open
-before the visibility switch:** the ERes2Net checkpoint's licence on ModelScope (STATUS.md), the
+before the visibility switch:** the
 runner `ci-eu` deregistered for this repo in `ci-server`, and a look at the GitHub-side settings
 (issues, Actions secrets, branch rules).
 
@@ -4668,3 +4668,20 @@ failure (the app's process had vanished after the ring/list toggle, no crash in 
 logcat check) came first, directly after the long Gradle runs, and did not repeat in three reruns
 with logcat captured (the one fatal signal in those logs is the emulator's own Bluetooth process).
 Cause unknown, so it is a watch item, not a finding. No code change. Not on a phone.
+
+## 77. The speaker model's licence is settled (2026-12-17)
+
+The one item STATUS.md listed as gating any distribution -- the ERes2Net checkpoint's own terms on
+ModelScope, which could differ from the repository's Apache-2.0 -- is closed. ModelScope's metadata
+for `iic/speech_eres2net_sv_en_voxceleb_16k`, the checkpoint behind the shipped
+`3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx`, says Apache License 2.0, and the owner pointed
+at modelscope/3D-Speaker issue #268, where a maintainer confirms Apache-2.0 for the weights, ONNX
+conversion, public and commercial use and runtime download, on condition of the licence text and an
+attribution line in the app's licence section. Two limits, stated so nobody over-reads it: the
+issue is about the zh-cn sibling, so for our checkpoint the metadata is the evidence, and the
+answer is a maintainer's comment on GitHub, not a signed statement. The VoxCeleb training data's
+own terms are a separate question this section does not settle; model weights are not normally
+bound by them, but nobody here is a lawyer. `app/src/main/assets/open_source_notices.txt` already
+lists the model under "components under the Apache License, version 2.0" with the copyright line
+and source, and carries the full licence text, which is what the maintainer asks for; no change
+was needed there.

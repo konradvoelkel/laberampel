@@ -69,3 +69,14 @@ margin** and is even or slightly behind on clean close-talk. See `DEVELOPMENT_PL
    here, and that is exactly the §27 Phase 0 check that has to pass first.
 3. **On-device latency and APK size** would need measuring, not assuming — smaller file does not
    automatically mean faster inference on a phone.
+
+## Licence of the chosen checkpoint, confirmed 2026-12-17 (DEVELOPMENT_PLAN.md §77)
+
+`iic/speech_eres2net_sv_en_voxceleb_16k` on ModelScope: its metadata (`modelscope.cn/api/v1/models/…`)
+names **Apache License 2.0**, as it does for the sibling `iic/speech_eres2net_base_sv_zh-cn_3dspeaker_16k`.
+modelscope/3D-Speaker issue #268 (asked 2026-10-15 by a third party about the zh-cn sibling and its
+ONNX conversion; answered 2026-10-19 by a maintainer, `yfchenlucky`, closed) says the pretrained
+weights on ModelScope are Apache-2.0 and that converting to ONNX, public and commercial use and a
+runtime download are permitted, with a copy of the licence and attribution ("Derived from / based on
+3D-Speaker by ModelScope, licensed under Apache-2.0") in the app's licence section. The answer
+names the zh-cn checkpoint, not ours; for ours the metadata above is the direct evidence.

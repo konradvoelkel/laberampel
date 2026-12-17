@@ -69,5 +69,5 @@ MIT, see [LICENSE](LICENSE). Third-party components, models and test audio keep 
 licences: [app/THIRD_PARTY_PROVENANCE.md](app/THIRD_PARTY_PROVENANCE.md),
 [web/THIRD_PARTY_PROVENANCE.md](web/THIRD_PARTY_PROVENANCE.md), `research/models/PROVENANCE*.md`
 and the `*_ATTRIBUTION.md` files next to the audio fixtures (AMI Meeting Corpus, CC BY 4.0). The
-licence of the speaker-embedding checkpoint's model card is still to be confirmed
-([STATUS.md](STATUS.md)).
+speaker-embedding model is 3D-Speaker's ERes2Net (Apache-2.0; attribution in the app's licence
+list).

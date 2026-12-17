@@ -292,8 +292,6 @@ both apps ship (§35.1).
   (§32)~~ seen on the Pixel on 2026-10-08 with the published 0.1.4: "0:29 Sitzungsdauer · davon
   0:10 gesprochen", one card with five turns, "Neue Sitzung" (§52.3).
 - **The German strings** (`values-de`, §32): drafted by a session, not yet reviewed by the owner.
-- **The embedding checkpoint's own licence terms** on ModelScope (§31.1 item 2): the repository is
-  Apache-2.0; the model card has not been read. Gates any distribution.
 - **Phone-microphone far-field recordings** (§29.4 W0.3, ~15 minutes of the owner's time) and the
   on-device capture-source comparison (W1.4): the only far-field data is public arrays, not a
   phone's mic, AGC and codec.
@@ -343,9 +341,8 @@ both apps ship (§35.1).
 2. **Owner, one evening**: a real 45-minute session with the profiler on (§14.1), on the Pixel and
    ideally a second phone; try the remember/forget round trip and the "For the room" screen with
    real people in the same session.
-3. **Owner, ten minutes**: back up the keystore and its password (§14.2); read the ERes2Net
-   checkpoint's model card on ModelScope and record the licence outcome in
-   `research/models/PROVENANCE_embedding_candidates.md`; review `values-de/strings.xml`.
+3. **Owner, ten minutes**: back up the keystore and its password (§14.2); review `values-de/strings.xml`.
+   (The checkpoint's licence question is settled, §77.)
 4. **Owner decisions still open**: make the repo public or add collaborators; whether the speaker
    count stays a required input (§30.5); whether to re-enable whole-session re-clustering for
    large groups once a runtime signal exists (§30.9).
