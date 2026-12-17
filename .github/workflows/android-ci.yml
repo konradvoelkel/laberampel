@@ -100,6 +100,15 @@ jobs:
       - name: Install the research harness's requirements
         run: pip install -r research/requirements.txt
 
+      # The harness reads the speaker model from research/models/, where it is gitignored. Same
+      # file and pin as app/scripts/fetch_vendored_deps.sh (a release asset is not immutable,
+      # §64, hence the checksum).
+      - name: Fetch the speaker model for the harness
+        run: |
+          f=research/models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx
+          curl -sSfL -o "$f" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx
+          echo "c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee  $f" | sha256sum -c -
+
       - name: Research harness tests
         working-directory: research
         env:
@@ -107,11 +116,12 @@ jobs:
           ORT_DISABLE_TELEMETRY: '1'
         run: python -m pytest tests -q
 
-      - name: Palette and sharing-card checks
+      # The sharing-card check (tools/render_social_card.py --check) is left out: it re-renders PNGs
+      # with fonts and Pillow, and a runner's fonts are not the owner's.
+      - name: Palette checks
         run: |
           python3 tools/speaker_palette.py --check
           python3 tools/brand_palette.py --check
-          python3 tools/render_social_card.py --check
 
   build:
     runs-on: ubuntu-latest

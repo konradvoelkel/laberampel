@@ -4704,7 +4704,7 @@ unused import, missing final newlines). All fixed; `ExampleUnitTest.kt` (Android
 formatting rules off (`.editorconfig`: unused and wildcard imports, trailing spaces, final newline
 and a few more; the vendored sherpa-onnx sources excluded). Formatting is not enforced on purpose:
 it would touch ~1,500 places. Separate job `portable-tests`: `npm test` in `web/`, the research
-harness's pytest, `speaker_palette.py`, `brand_palette.py` and `render_social_card.py --check`.
+harness's pytest, `speaker_palette.py` and `brand_palette.py --check` (not `render_social_card.py --check`: it re-renders PNGs with the machine's fonts). The harness's speaker model is gitignored, so the job downloads it with the pinned checksum; a fresh clone showed two tests failing without it.
 
 **Speed.** Measured on run 50030049355: `instrumented` 11 min (SDK and emulator boot 1.4 min,
 Gradle start and dependency resolution 1.6, `compileDebugKotlin` 2.2, the 46 tests 3.2),
