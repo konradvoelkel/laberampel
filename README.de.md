@@ -117,4 +117,4 @@ Lizenzen: [app/THIRD_PARTY_PROVENANCE.md](app/THIRD_PARTY_PROVENANCE.md),
 [web/THIRD_PARTY_PROVENANCE.md](web/THIRD_PARTY_PROVENANCE.md), `research/models/PROVENANCE*.md`
 und die `*_ATTRIBUTION.md`-Dateien neben den Audio-Fixtures (AMI Meeting Corpus, CC BY 4.0). Das
 Sprecher-Embedding-Modell ist 3D-Speakers ERes2Net unter Apache-2.0, in der Lizenzliste der App
-genannt. Kontakt: kontakt@laberampel.de.
+genannt. Kontakt: kontakt@laberampel.de. Siehe [CONTRIBUTING.md](CONTRIBUTING.md) und [SECURITY.md](SECURITY.md) (englisch).

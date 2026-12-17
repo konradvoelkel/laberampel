@@ -112,4 +112,4 @@ MIT, see [LICENSE](LICENSE). Third-party code, models and test audio keep their 
 [web/THIRD_PARTY_PROVENANCE.md](web/THIRD_PARTY_PROVENANCE.md), `research/models/PROVENANCE*.md`,
 and the `*_ATTRIBUTION.md` files next to the audio fixtures (AMI Meeting Corpus, CC BY 4.0). The
 speaker-embedding model is 3D-Speaker's ERes2Net, Apache-2.0, credited in the app's licence list.
-Contact: kontakt@laberampel.de.
+Contact: kontakt@laberampel.de. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
